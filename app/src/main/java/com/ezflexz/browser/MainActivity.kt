@@ -190,19 +190,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setPadding(dp(8),dp(6),dp(8),dp(6)); background=rounded(Color.parseColor("#E6101729"),32f); elevation=dp(12).toFloat()
         }
         fun nav(g:String,t:String,fn:()->Unit) {
-            val v=LinearLayout(this).apply {
-                orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-                minimumHeight=dp(56); minimumWidth=dp(48); setPadding(dp(1),dp(4),dp(1),dp(4))
-                isClickable=true; isFocusable=true
-                setBackgroundResource(android.R.drawable.list_selector_background)
-                contentDescription=t
-                setOnClickListener {
-                    animate().scaleX(.96f).scaleY(.96f).setDuration(70).withEndAction {
-                        animate().scaleX(1f).scaleY(1f).setDuration(90).start()
-                    }.start()
-                    fn()
-                }
-            }
             val iconRes = when (t) {
                 "Back" -> R.drawable.ic_back
                 "Forward" -> R.drawable.ic_forward
@@ -212,17 +199,39 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 "Side panel" -> R.drawable.ic_side_panel
                 else -> R.drawable.ic_menu
             }
-            v.addView(ImageView(this).apply {
+            val v=LinearLayout(this).apply {
+                orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
+                minimumHeight=dp(58); minimumWidth=dp(42); setPadding(dp(1),dp(4),dp(1),dp(4))
+                isClickable=true; isFocusable=true
+                contentDescription=t
+                background=rounded(Color.TRANSPARENT,14f)
+                setOnClickListener {
+                    if (prefs.getBoolean("haptics", true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                    animate().scaleX(.93f).scaleY(.93f).setDuration(65).withEndAction {
+                        animate().scaleX(1f).scaleY(1f).setDuration(105).start()
+                    }.start()
+                    fn()
+                }
+            }
+            val iconHolder=FrameLayout(this).apply {
+                background=rounded(if(t=="Home") Color.parseColor("#263B67") else Color.parseColor("#18243A"),13f)
+                elevation=dp(2).toFloat()
+            }
+            iconHolder.addView(ImageView(this).apply {
                 setImageResource(iconRes)
                 imageTintList = android.content.res.ColorStateList.valueOf(if (t == "Home") accent else textColor())
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(24), dp(26)))
+                scaleType=ImageView.ScaleType.CENTER_INSIDE
+            },FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER))
+            v.addView(iconHolder,LinearLayout.LayoutParams(dp(38),dp(34)))
             v.addView(TextView(this).apply {
-                text=t; textSize=9f; gravity=Gravity.CENTER; setTextColor(if(t=="Home") accent else muted)
+                text=if(t=="Tabs") "Tabs " + tabs.size else t
+                textSize=8.5f; gravity=Gravity.CENTER
+                setTextColor(if(t=="Home") accent else muted)
                 maxLines=1; includeFontPadding=false
                 importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(-1,dp(16)))
-            bottom.addView(v,LinearLayout.LayoutParams(0,dp(56),1f))
+            }, LinearLayout.LayoutParams(-1,dp(17)))
+            bottom.addView(v,LinearLayout.LayoutParams(0,dp(58),1f))
         }
         nav("‹","Back"){active()?.let{if(it.canGoBack())it.goBack()}}
         nav("›","Forward"){active()?.let{if(it.canGoForward())it.goForward()}}
@@ -1116,9 +1125,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         dialog.show()
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
-            setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), -1)
-            setGravity(Gravity.START)
+            setLayout((resources.displayMetrics.widthPixels * 0.88f).toInt(), -1)
+            setGravity(Gravity.END)
+            setDimAmount(0.42f)
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         }
+        content.translationX = dp(24).toFloat()
+        content.alpha = 0f
+        content.animate().translationX(0f).alpha(1f).setDuration(190)
+            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
 
     private fun configureSplitView() {
