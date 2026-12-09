@@ -381,6 +381,7 @@ class MainActivity : Activity() {
     private fun showActive() {
         setChromeVisible(true)
         host.removeAllViews()
+        tabs.forEach { web -> (web.parent as? ViewGroup)?.removeView(web) }
         if (splitMode && tabs.size >= 2 && splitFirst in tabs.indices && splitSecond in tabs.indices && splitFirst != splitSecond) {
             val split = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
             fun pane(index: Int, weight: Float) {
