@@ -1249,48 +1249,160 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun settingsDialog() {
-        val options = arrayOf(
-            "Appearance: ${if (isDark) "Dark" else "Light"}",
-            "Accent colour",
-            "Search engine: $searchEngine",
-            "Homepage",
-            "Text size: ${prefs.getInt("font", 16)}",
-            "Desktop site: ${if (isDesktop) "On" else "Off"}",
-            "JavaScript: ${if (prefs.getBoolean("javascript", true)) "On" else "Off"}",
-            "AMOLED black: ${if (prefs.getBoolean("amoled", false)) "On" else "Off"}",
-            "Haptic feedback: ${if (prefs.getBoolean("haptics", true)) "On" else "Off"}"
-        )
-        AlertDialog.Builder(this).setTitle("Make it yours").setItems(options) { _, which ->
-            when (which) {
-                0 -> AlertDialog.Builder(this).setTitle("Appearance").setSingleChoiceItems(arrayOf("Dark", "Light"), if (isDark) 0 else 1) { d, n ->
-                    isDark = n == 0; prefs.edit().putBoolean("dark", isDark).apply(); d.dismiss(); recreate()
-                }.setNegativeButton("Cancel", null).show()
-                1 -> {
-                    val colors = intArrayOf(Color.parseColor("#2F7BFF"), Color.parseColor("#7DB2FF"), Color.parseColor("#35D0BA"), Color.parseColor("#0B4BD6"))
-                    val names = arrayOf("EZ Blue", "Sky", "Work Teal", "Deep Blue")
-                    AlertDialog.Builder(this).setTitle("Accent colour").setItems(names) { d, n ->
-                        accent = colors[n]; prefs.edit().putInt("accent", accent).apply(); d.dismiss(); recreate()
-                    }.show()
-                }
-                2 -> AlertDialog.Builder(this).setTitle("Search engine").setSingleChoiceItems(arrayOf("Google", "Bing", "DuckDuckGo", "Brave"), arrayOf("Google","Bing","DuckDuckGo","Brave").indexOf(searchEngine).coerceAtLeast(0)) { d, n ->
-                    searchEngine = arrayOf("Google","Bing","DuckDuckGo","Brave")[n]; prefs.edit().putString("engine", searchEngine).apply(); d.dismiss()
-                }.setNegativeButton("Cancel", null).show()
-                3 -> {
-                    val e = EditText(this).apply { setText(homePage); hint = "https://example.com"; setTextColor(textColor()) }
-                    AlertDialog.Builder(this).setTitle("Set homepage").setView(e).setPositiveButton("Save") { _, _ ->
-                        val v=e.text.toString().trim()
-                        if (v.startsWith("https://") || v.startsWith("http://")) { homePage=v; prefs.edit().putString("home",v).apply() } else Toast.makeText(this,"Enter a valid http or https URL",Toast.LENGTH_SHORT).show()
-                    }.setNegativeButton("Cancel",null).show()
-                }
-                4 -> AlertDialog.Builder(this).setTitle("Text size").setSingleChoiceItems(arrayOf("Small · 14","Default · 16","Large · 18","Extra large · 20"), (prefs.getInt("font",16)-14).div(2).coerceIn(0,3)) { d,n ->
-                    prefs.edit().putInt("font",14+n*2).apply(); d.dismiss(); Toast.makeText(this,"Applies to new tabs",Toast.LENGTH_SHORT).show()
-                }.setNegativeButton("Cancel",null).show()
-                5 -> setDesktopMode(!isDesktop)
-                6 -> { val enabled=!prefs.getBoolean("javascript",true); prefs.edit().putBoolean("javascript",enabled).apply(); Toast.makeText(this,"JavaScript ${if(enabled) "enabled" else "disabled"} for new tabs",Toast.LENGTH_SHORT).show() }
-                7 -> { val enabled = !prefs.getBoolean("amoled", false); prefs.edit().putBoolean("amoled", enabled).apply(); recreate() }
-                8 -> { val enabled = !prefs.getBoolean("haptics", true); prefs.edit().putBoolean("haptics", enabled).apply(); Toast.makeText(this, "Haptic feedback ${if (enabled) "on" else "off"}", Toast.LENGTH_SHORT).show() }
+        val dialog = android.app.Dialog(this)
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(background())
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(14), dp(18), dp(12))
+            setBackgroundColor(Color.parseColor("#0B1222"))
+        }
+        val back = TextView(this).apply {
+            text = "‹"; textSize = 30f; gravity = Gravity.CENTER
+            setTextColor(fg); contentDescription = "Back"
+            setOnClickListener { dialog.dismiss() }
+        }
+        header.addView(back, LinearLayout.LayoutParams(dp(42), dp(46)))
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, 0, 0) }
+        heading.addView(TextView(this).apply { text = "Settings"; textSize = 21f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
+        heading.addView(TextView(this).apply { text = "MAKE EZ BROWSER YOURS"; textSize = 9f; letterSpacing = 1.2f; setTextColor(muted) })
+        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply {
+            text = "DONE"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(accent); gravity = Gravity.CENTER
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setOnClickListener { dialog.dismiss() }
+        })
+        page.addView(header)
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(28))
+        }
+        fun group(title: String, description: String = ""): LinearLayout {
+            content.addView(TextView(this).apply {
+                text = title.uppercase(); textSize = 10f; letterSpacing = 1.15f
+                typeface = Typeface.DEFAULT_BOLD; setTextColor(accent)
+                setPadding(dp(3), dp(18), 0, dp(8))
+            })
+            if (description.isNotBlank()) content.addView(TextView(this).apply {
+                text = description; textSize = 11f; setTextColor(muted)
+                setPadding(dp(3), 0, 0, dp(8))
+            })
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = rounded(Color.parseColor("#111B2D"), 18f)
+                setPadding(dp(12), dp(4), dp(12), dp(4))
+                content.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
             }
-        }.setNegativeButton("Close", null).show()
+        }
+        fun row(container: LinearLayout, title: String, detail: String, value: String = "", action: () -> Unit) {
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(7), dp(13), dp(7), dp(13))
+                isClickable = true; isFocusable = true
+                setBackgroundResource(android.R.drawable.list_selector_background)
+                setOnClickListener { action() }
+            }
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            labels.addView(TextView(this).apply { text = title; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
+            labels.addView(TextView(this).apply { text = detail; textSize = 10f; setTextColor(muted); setPadding(0, dp(3), 0, 0) })
+            line.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            if (value.isNotBlank()) line.addView(TextView(this).apply {
+                text = value; textSize = 11f; setTextColor(accent); gravity = Gravity.CENTER
+                maxWidth = dp(116); setPadding(dp(8), dp(6), dp(8), dp(6))
+                background = rounded(Color.parseColor("#202F49"), 12f)
+            })
+            line.addView(TextView(this).apply { text = "›"; textSize = 23f; setTextColor(muted); setPadding(dp(8), 0, 0, 0) })
+            container.addView(line)
+            container.addView(View(this).apply { setBackgroundColor(Color.parseColor("#26344A")) }, LinearLayout.LayoutParams(-1, dp(1)))
+        }
+
+        var appearance = group("Appearance", "Control the browser's look and reading comfort.")
+        row(appearance, "Theme", "Choose dark or light appearance", if (isDark) "Dark" else "Light") {
+            AlertDialog.Builder(this).setTitle("Appearance")
+                .setSingleChoiceItems(arrayOf("Dark", "Light"), if (isDark) 0 else 1) { d, n ->
+                    isDark = n == 0; prefs.edit().putBoolean("dark", isDark).apply(); d.dismiss(); dialog.dismiss(); recreate()
+                }.setNegativeButton("Cancel", null).show()
+        }
+        row(appearance, "Accent colour", "Personalise highlights and controls", "Custom") {
+            val colors = intArrayOf(Color.parseColor("#2F7BFF"), Color.parseColor("#7DB2FF"), Color.parseColor("#35D0BA"), Color.parseColor("#0B4BD6"))
+            val names = arrayOf("EZ Blue", "Sky", "Work Teal", "Deep Blue")
+            AlertDialog.Builder(this).setTitle("Accent colour").setItems(names) { d, n ->
+                accent = colors[n]; prefs.edit().putInt("accent", accent).apply(); d.dismiss(); dialog.dismiss(); recreate()
+            }.show()
+        }
+        row(appearance, "AMOLED black", "Use a deeper black browser surface", if (prefs.getBoolean("amoled", false)) "On" else "Off") {
+            prefs.edit().putBoolean("amoled", !prefs.getBoolean("amoled", false)).apply()
+            dialog.dismiss(); recreate()
+        }
+        row(appearance, "Text size", "Default website text for new tabs", prefs.getInt("font", 16).toString()) {
+            AlertDialog.Builder(this).setTitle("Website text size")
+                .setSingleChoiceItems(arrayOf("Small · 14", "Default · 16", "Large · 18", "Extra large · 20"), ((prefs.getInt("font", 16) - 14) / 2).coerceIn(0, 3)) { d, n ->
+                    prefs.edit().putInt("font", 14 + n * 2).apply(); d.dismiss(); Toast.makeText(this, "Applies to new tabs", Toast.LENGTH_SHORT).show()
+                }.setNegativeButton("Cancel", null).show()
+        }
+
+        val browsing = group("Browsing", "Search, startup and website behaviour.")
+        row(browsing, "Search engine", "Choose your default search provider", searchEngine) {
+            val engines = arrayOf("Google", "Bing", "DuckDuckGo", "Brave")
+            AlertDialog.Builder(this).setTitle("Search engine").setSingleChoiceItems(engines, engines.indexOf(searchEngine).coerceAtLeast(0)) { d, n ->
+                searchEngine = engines[n]; prefs.edit().putString("engine", searchEngine).apply(); d.dismiss(); dialog.dismiss(); settingsDialog()
+            }.setNegativeButton("Cancel", null).show()
+        }
+        row(browsing, "Homepage", "Set the page opened by Home and new tabs", Uri.parse(homePage).host ?: homePage) {
+            val field = EditText(this).apply { setText(homePage); hint = "https://example.com"; setTextColor(fg) }
+            AlertDialog.Builder(this).setTitle("Homepage").setView(field).setPositiveButton("Save") { _, _ ->
+                val value = field.text.toString().trim()
+                if (value.startsWith("https://") || value.startsWith("http://")) {
+                    homePage = value; prefs.edit().putString("home", value).apply()
+                    dialog.dismiss(); settingsDialog()
+                } else Toast.makeText(this, "Enter a valid http or https URL", Toast.LENGTH_SHORT).show()
+            }.setNegativeButton("Cancel", null).show()
+        }
+        row(browsing, "Desktop site", "Request desktop layouts from websites", if (isDesktop) "On" else "Off") { setDesktopMode(!isDesktop); dialog.dismiss() }
+        row(browsing, "JavaScript", "Enable scripts for websites in new tabs", if (prefs.getBoolean("javascript", true)) "On" else "Off") {
+            val enabled = !prefs.getBoolean("javascript", true)
+            prefs.edit().putBoolean("javascript", enabled).apply()
+            dialog.dismiss(); settingsDialog()
+        }
+
+        val controls = group("Controls", "Fine-tune how EZ Browser responds.")
+        row(controls, "Haptic feedback", "Touch feedback preference", if (prefs.getBoolean("haptics", true)) "On" else "Off") {
+            val enabled = !prefs.getBoolean("haptics", true)
+            prefs.edit().putBoolean("haptics", enabled).apply()
+            dialog.dismiss(); settingsDialog()
+        }
+        row(controls, "Workspace & branches", "Manage separate browser profiles", activeWorkspace) { dialog.dismiss(); workspaceDialog() }
+        row(controls, "Navigation bars", "Show or hide browser toolbars", if (chromeVisible) "Visible" else "Hidden") {
+            dialog.dismiss(); setChromeVisible(!chromeVisible)
+        }
+
+        val privacy = group("Privacy & data", "Review stored browsing data and privacy options.")
+        row(privacy, "Privacy centre", "Clear history, cookies and cache", "Open") { dialog.dismiss(); privacyDialog() }
+        row(privacy, "Downloads", "View downloaded files and status", "Open") { dialog.dismiss(); downloadsDialog() }
+        row(privacy, "Permissions", "Website camera and microphone requests", "Manage") {
+            dialog.dismiss()
+            AlertDialog.Builder(this).setTitle("Website permissions")
+                .setMessage("Camera and microphone access is requested by websites when needed. Android will ask you to allow or deny each request.")
+                .setPositiveButton("OK", null).show()
+        }
+        content.addView(TextView(this).apply {
+            text = "EZ Browser · Settings"; textSize = 10f; setTextColor(muted)
+            gravity = Gravity.CENTER; setPadding(0, dp(22), 0, dp(8))
+        })
+        scroll.addView(content)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        dialog.setContentView(page)
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(-1, -1)
+            setGravity(Gravity.CENTER)
+        }
     }
 
     private fun privacyDialog() {
