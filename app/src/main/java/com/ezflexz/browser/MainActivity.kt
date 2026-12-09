@@ -66,7 +66,8 @@ class MainActivity : Activity() {
         isDesktop = prefs.getBoolean("desktop", false)
         searchEngine = prefs.getString("engine", "Google") ?: "Google"
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
-        activeWorkspace = prefs.getString("workspace_active", "Default") ?: "Default"
+        activeWorkspace = (prefs.getString("workspace_active", "Personal") ?: "Personal").let { if (it == "Default") "Personal" else it }
+        prefs.edit().putString("workspace_active", activeWorkspace).apply()
         window.statusBarColor = background()
         window.navigationBarColor = panel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -191,7 +192,7 @@ class MainActivity : Activity() {
     @Suppress("SetJavaScriptEnabled")
     private fun addTab(url: String, incognito: Boolean = false) {
         val web = WebView(this)
-        if (!incognito && activeWorkspace != "Default" && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+        if (!incognito && !activeWorkspace.equals("Personal", true) && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             try { WebViewCompat.setProfile(web, profileId(activeWorkspace)) } catch (_: Exception) { Toast.makeText(this, "Could not open isolated profile", Toast.LENGTH_LONG).show() }
         }
         web.setBackgroundColor(background())
@@ -532,7 +533,12 @@ class MainActivity : Activity() {
     private fun profileId(name: String): String = "ezflexz_" + name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(32)
 
     private fun workspaceNames(): MutableSet<String> =
-        (prefs.getStringSet("workspaces", setOf("Default")) ?: setOf("Default")).toMutableSet().apply { add("Default") }
+        (prefs.getStringSet("workspaces", setOf("Personal", "Work")) ?: setOf("Personal", "Work")).toMutableSet().apply {
+            remove("Default")
+            add("Personal")
+            add("Work")
+            prefs.edit().putStringSet("workspaces", this).apply()
+        }
 
     private fun workspaceDialog() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
@@ -541,7 +547,7 @@ class MainActivity : Activity() {
                 .setPositiveButton("OK", null).show()
             return
         }
-        val names = workspaceNames().toList().sortedWith(compareBy<String> { it != "Default" }.thenBy { it.lowercase() })
+        val names = workspaceNames().toList().sortedWith(compareBy<String> { it != "Personal" }.thenBy { it.lowercase() })
         AlertDialog.Builder(this).setTitle("Workspaces · separate logins")
             .setItems(names.map { if (it == activeWorkspace) "✓  $it  (current)" else it }.toTypedArray()) { _, which ->
                 activeWorkspace = names[which]
@@ -561,7 +567,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Create separate workspace").setMessage("Each workspace gets its own website login, cookies and site data.")
             .setView(field).setPositiveButton("Create") { _, _ ->
                 val name = field.text.toString().trim().take(40)
-                if (name.isBlank() || name.equals("Default", true)) {
+                if (name.isBlank() || name.equals("Personal", true) || name.equals("Work", true)) {
                     Toast.makeText(this, "Choose another workspace name", Toast.LENGTH_SHORT).show()
                 } else {
                     val names = workspaceNames(); names.add(name)
