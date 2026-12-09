@@ -310,12 +310,23 @@ class MainActivity : Activity() {
                     if (requested.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) androidPermissions.add(Manifest.permission.RECORD_AUDIO)
                     if (androidPermissions.isEmpty()) {
                         request.deny()
-                    } else if (androidPermissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
-                        request.grant(requested)
                     } else {
                         pendingWebPermission?.deny()
                         pendingWebPermission = request
-                        requestPermissions(androidPermissions.toTypedArray(), webPermissionRequestCode)
+                        val origin = request.origin?.host ?: "This website"
+                        val labels = mutableListOf<String>()
+                        if (requested.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) labels.add("camera")
+                        if (requested.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) labels.add("microphone")
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Website permission request")
+                            .setMessage(origin + " wants access to your " + labels.joinToString(" and ") + ". Allow only if you trust this website.")
+                            .setPositiveButton("Continue") { _, _ ->
+                                if (androidPermissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) request.grant(requested)
+                                else requestPermissions(androidPermissions.toTypedArray(), webPermissionRequestCode)
+                            }
+                            .setNegativeButton("Deny") { _, _ -> pendingWebPermission = null; request.deny() }
+                            .setOnCancelListener { pendingWebPermission = null; request.deny() }
+                            .show()
                     }
                 }
             }
