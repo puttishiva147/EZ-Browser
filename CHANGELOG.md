@@ -1,0 +1,16 @@
+# Changelog
+
+Notable changes to EZ Browser.
+
+## Unreleased
+- Added a native personalised homepage with wallpaper and shortcut controls.
+- Added two-page split browsing with orientation-aware layout.
+- Added tab switcher actions and in-memory recently closed restoration.
+- Added an Android DownloadManager-backed downloads list.
+- Added per-origin camera and microphone permission confirmation.
+- Added EZ Side Panel shortcuts for bookmarks, history, downloads, notes, tabs, home and privacy.
+- Added appearance preference controls and workspace interface refinements.
+- Refreshed repository documentation and GitHub presentation.
+
+## 1.2.0
+- Version currently declared in the Android Gradle configuration.
