@@ -13,10 +13,13 @@
         <item name="android:buttonStyle">@style/EZflexzButton</item>
         <item name="android:editTextStyle">@style/EZflexzEditText</item>
     </style>
-    <style name="EZflexzDialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+    <style name="EZflexzDialog" parent="@android:style/Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">#FF7D37</item>
         <item name="android:colorControlActivated">#FF7D37</item>
         <item name="android:windowBackground">@drawable/ez_dialog_background</item>
+        <item name="android:colorBackground">#171D2B</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
         <item name="android:textColorPrimary">#F5F7FC</item>
         <item name="android:textColorSecondary">#A0A8BA</item>
         <item name="android:buttonStyle">@style/EZflexzDialogButton</item>
