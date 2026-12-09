@@ -543,7 +543,7 @@ class MainActivity : Activity() {
         .workspace{margin-top:23px;padding:16px;border-radius:17px;background:linear-gradient(130deg,${ac}30,${ac}08);border:1px solid ${ac}55}
         .workspace b{font-size:14px}.workspace p{font-size:12px;color:$mutedHtml;margin:7px 0 0}
         .foot{text-align:center;color:$mutedHtml;font-size:10px;letter-spacing:1px;margin-top:27px}
-        </style></head><body><div class="eyebrow">WELCOME TO</div><h1>Browse beyond.<br><span style="color:$ac">EZflexz.</span></h1>
+        </style></head><body><div class="eyebrow">WELCOME TO</div><h1>Browse beyond.<br><span style="color:$ac">EZ Browser.</span></h1>
         <div class="sub">Your space for work, discovery and everything online.</div>
         <form action="ezflexz://search" method="get"><input name="q" type="search" placeholder="Search anything or enter a URL" autocomplete="off"><button type="submit">Search</button></form>
         <div class="heading">Quick access <small>YOUR EVERYDAY WEB</small></div><div class="grid">
@@ -554,7 +554,7 @@ class MainActivity : Activity() {
         <a class="tile" href="https://app.netlify.com/"><span class="ico">◆</span><span class="name">Netlify dashboard</span></a>
         <a class="tile" href="https://vercel.com/dashboard"><span class="ico">▲</span><span class="name">Vercel</span></a></div>
         <div class="workspace"><b>▣  $activeWorkspace workspace</b><p>Tap the workspace chip above to switch between separate account sessions.</p></div>
-        <div class="foot">EZFLEXZ BROWSER  ·  MADE FOR YOUR FLOW</div></body></html>
+        <div class="foot">EZ BROWSER  ·  MADE FOR YOUR FLOW</div></body></html>
         """.trimIndent()
     }
 
