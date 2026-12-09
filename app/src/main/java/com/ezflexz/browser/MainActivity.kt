@@ -115,13 +115,13 @@ class MainActivity : Activity() {
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.ic_launcher_foreground)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            contentDescription = "EZflexz Browser official logo"
+            contentDescription = "EZ Browser official logo"
             background = rounded(Color.parseColor("#0B0D12"), 14f)
             elevation = dp(5).toFloat()
         }
         brand.addView(logo,LinearLayout.LayoutParams(dp(42),dp(42)))
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(11),0,0,0) }
-        titleText=TextView(this).apply { text="EZflexz Browser"; textSize=15f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
+        titleText=TextView(this).apply { text="EZ Browser"; textSize=15f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brand.addView(info,LinearLayout.LayoutParams(0,-2,1f))
@@ -215,7 +215,7 @@ class MainActivity : Activity() {
     private fun addTab(url: String, incognito: Boolean = false) {
         if (!incognito && !activeWorkspace.equals("Personal", true) && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             AlertDialog.Builder(this).setTitle("Branch isolation unavailable")
-                .setMessage("This Android System WebView does not support separate browser profiles. EZflexz Browser will return to Personal rather than silently sharing cookies or website sessions.")
+                .setMessage("This Android System WebView does not support separate browser profiles. EZ Browser will return to Personal rather than silently sharing cookies or website sessions.")
                 .setPositiveButton("OK", null).show()
             activeWorkspace = "Personal"
             prefs.edit().putString("workspace_active", activeWorkspace).apply()
@@ -372,13 +372,13 @@ class MainActivity : Activity() {
         if (tabHome.getOrNull(current) == true) {
             host.addView(buildNativeHome(), FrameLayout.LayoutParams(-1, -1))
             address.setText("")
-            titleText.text = "EZflexz Browser"
+            titleText.text = "EZ Browser"
         } else active()?.let {
             host.addView(it, FrameLayout.LayoutParams(-1, -1))
             it.alpha = 0.94f
             it.animate().alpha(1f).setDuration(140).start()
             address.setText(it.url ?: "")
-            titleText.text = if (tabPrivate.getOrNull(current) == true) "Private browsing" else (it.title ?: "EZflexz Browser")
+            titleText.text = if (tabPrivate.getOrNull(current) == true) "Private browsing" else (it.title ?: "EZ Browser")
         }
     }
 
@@ -390,103 +390,78 @@ class MainActivity : Activity() {
     }
 
     private fun buildNativeHome(): View {
+        val palette = when (prefs.getInt("home_wallpaper", 0)) {
+            1 -> intArrayOf(Color.rgb(7,38,57), Color.rgb(23,79,91), Color.rgb(7,16,32))
+            2 -> intArrayOf(Color.rgb(48,26,72), Color.rgb(22,43,79), Color.rgb(7,14,31))
+            3 -> intArrayOf(Color.rgb(74,42,29), Color.rgb(37,59,72), Color.rgb(8,16,29))
+            else -> intArrayOf(Color.rgb(13,31,54), Color.rgb(28,49,78), Color.rgb(7,14,29))
+        }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(Color.TRANSPARENT)
-            setOnScrollChangeListener { _, _, y, _, oldY ->
-                if (y > oldY + dp(8)) setChromeVisible(false)
-                else if (y < oldY - dp(8)) setChromeVisible(true)
-            }
+            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, palette)
+            setOnScrollChangeListener { _, _, y, _, oldY -> if (y > oldY + dp(8)) setChromeVisible(false) else if (y < oldY - dp(8)) setChromeVisible(true) }
         }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(22), dp(20), dp(28))
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(28)) }
+        fun text(value: String, size: Float, color: Int = Color.WHITE, bold: Boolean = false) = TextView(this).apply {
+            text = value; textSize = size; setTextColor(color); if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
-        fun label(value: String, size: Float, color: Int, bold: Boolean = false): TextView = TextView(this).apply {
-            text = value; textSize = size; setTextColor(color)
-            if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        fun glass() = rounded(Color.argb(40,255,255,255),22f).apply { setStroke(dp(1),Color.argb(38,255,255,255)) }
+        val head = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+        head.addView(text("EZ BROWSER",11f,Color.WHITE,true),LinearLayout.LayoutParams(0,-2,1f))
+        head.addView(text("PERSONALIZE  ⚙",10f).apply { setPadding(dp(12),dp(10),dp(12),dp(10)); background=glass(); setOnClickListener { homePersonalizeDialog() } })
+        body.addView(head)
+        val hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        body.addView(text(when(hour){in 5..11->"Good morning";in 12..16->"Good afternoon";in 17..21->"Good evening";else->"Welcome back"},15f).apply { gravity=Gravity.CENTER; setPadding(0,dp(35),0,dp(4)) })
+        body.addView(TextClock(this).apply { format12Hour="h:mm";format24Hour="HH:mm";textSize=58f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);typeface=Typeface.create("sans-serif-light",0);includeFontPadding=false },LinearLayout.LayoutParams(-1,-2))
+        body.addView(TextClock(this).apply { format12Hour="EEEE, d MMMM";format24Hour="EEEE, d MMMM";textSize=13f;gravity=Gravity.CENTER;setTextColor(Color.argb(210,255,255,255));setPadding(0,dp(4),0,dp(24)) })
+        val search=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;background=glass();setPadding(dp(15),dp(4),dp(12),dp(4));isClickable=true;setOnClickListener { address.requestFocus();(getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(address,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) } }
+        search.addView(text("⌕",25f),LinearLayout.LayoutParams(dp(34),dp(48)))
+        search.addView(text("Search the web or enter a website",14f,Color.argb(230,255,255,255)),LinearLayout.LayoutParams(0,-2,1f))
+        search.addView(text("↗",19f))
+        body.addView(search,LinearLayout.LayoutParams(-1,dp(58)).apply { bottomMargin=dp(22) })
+        body.addView(text("YOUR DOCK",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(9) })
+        val dock=android.widget.GridLayout(this).apply { columnCount=4;background=glass();setPadding(dp(7),dp(9),dp(7),dp(9)) }
+        data class Dock(val name:String,val url:String,val icon:Int)
+        val links= mutableListOf(
+            Dock("YouTube","https://youtube.com",R.drawable.brand_youtube),Dock("Gmail","https://mail.google.com",R.drawable.brand_google),
+            Dock("Google","https://google.com",R.drawable.brand_google),Dock("GitHub","https://github.com",R.drawable.ic_open_in_new),
+            Dock("Drive","https://drive.google.com",R.drawable.ic_open_in_new),Dock("ChatGPT","https://chatgpt.com",R.drawable.brand_openai),
+            Dock("Claude","https://claude.ai",R.drawable.brand_claude),Dock("Add","",R.drawable.ic_add))
+        links.addAll(readPinnedShortcuts().map { Dock(it.first,it.second,R.drawable.ic_open_in_new) })
+        links.forEachIndexed { i,item ->
+            val tile=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true;setPadding(dp(2),dp(7),dp(2),dp(7));setOnClickListener { if(item.name=="Add")createShortcutDialog() else {tabHome[current]=false;navigate(item.url)} } }
+            tile.addView(ImageView(this).apply { setImageResource(item.icon);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=item.name },LinearLayout.LayoutParams(dp(29),dp(30)))
+            tile.addView(text(item.name,10f).apply { gravity=Gravity.CENTER;maxLines=1 })
+            dock.addView(tile,android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(i/4),android.widget.GridLayout.spec(i%4,1f)).apply { width=0;height=dp(65) })
         }
-        content.addView(label("YOUR WEB, YOUR SPACE", 10f, muted, true))
-        val headline = TextView(this).apply {
-            text = android.text.SpannableString("Browse beyond.\\nEZflexz.").apply {
-                setSpan(android.text.style.ForegroundColorSpan(Color.parseColor("#7DB2FF")), 16, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-            textSize = 31f; setTextColor(fg); typeface = Typeface.create("sans-serif", Typeface.BOLD); setLineSpacing(dp(2).toFloat(), 1f)
-        }
-        content.addView(headline, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        content.addView(label("A calmer space for everything you do online.", 13f, muted).apply { setPadding(0, dp(8), 0, dp(22)) })
-        val quickTitle = label("Quick access", 16f, fg, true)
-        content.addView(quickTitle, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-        val grid = android.widget.GridLayout(this).apply { columnCount = 3; useDefaultMargins = false }
-        data class Shortcut(val title: String, val url: String, val icon: Int)
-        val links = mutableListOf(
-            Shortcut("Google", "https://www.google.com", R.drawable.brand_google),
-            Shortcut("YouTube", "https://www.youtube.com", R.drawable.brand_youtube),
-            Shortcut("ChatGPT", "https://chatgpt.com", R.drawable.brand_openai),
-            Shortcut("Claude", "https://claude.ai", R.drawable.brand_claude),
-            Shortcut("Netlify", "https://app.netlify.com", R.drawable.brand_netlify),
-            Shortcut("Vercel", "https://vercel.com/dashboard", R.drawable.brand_vercel)
-        )
-        links.addAll(readPinnedShortcuts().map { Shortcut(it.first, it.second, 0) })
-        links.add(Shortcut("Bookmarks", "ezflexz://bookmarks", 0))
-        links.add(Shortcut("Add", "", 0))
-        links.forEachIndexed { index, item ->
-            val tile = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                background = rounded(Color.parseColor("#12FFFFFF"), 18f)
-                isClickable = true; isFocusable = true; setPadding(dp(3), dp(12), dp(3), dp(10))
-                contentDescription = item.title
-                setOnClickListener {
-                    when {
-                        item.title == "Add" -> createShortcutDialog()
-                        item.url == "ezflexz://bookmarks" -> showSaved("bookmarks", "Bookmarks")
-                        item.url.isNotEmpty() -> { tabHome[current] = false; navigate(item.url) }
-                    }
-                }
-            }
-            if (item.icon != 0) {
-                tile.addView(ImageView(this).apply {
-                    setImageResource(item.icon); scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = "${item.title} brand icon"
-                }, LinearLayout.LayoutParams(dp(28), dp(30)))
-            } else {
-                tile.addView(ImageView(this).apply {
-                    setImageResource(when (item.title) {
-                        "Add" -> R.drawable.ic_add
-                        "Bookmarks" -> R.drawable.ic_bookmark
-                        else -> R.drawable.ic_open_in_new
-                    })
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    imageTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#7DB2FF"))
-                }, LinearLayout.LayoutParams(dp(28), dp(30)))
-            }
-            tile.addView(TextView(this).apply { text = item.title; textSize = 10f; gravity = Gravity.CENTER; setTextColor(fg); maxLines = 1 }, LinearLayout.LayoutParams(-1, dp(22)))
-            val lp = android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(index / 3), android.widget.GridLayout.spec(index % 3, 1f)).apply {
-                width = 0; height = dp(88); setMargins(dp(4), dp(4), dp(4), dp(8))
-            }
-            grid.addView(tile, lp)
-        }
-        content.addView(grid)
-        content.addView(label("Continue", 16f, fg, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22); bottomMargin = dp(10) })
-        val recent = tabs.indices.filter { it != current && tabHome.getOrNull(it) != true }.takeLast(2).reversed()
-        if (recent.isEmpty()) content.addView(label("Your recent pages will appear here.", 12f, muted))
-        else recent.forEach { index ->
-            val web = tabs[index]
-            val item = TextView(this).apply {
-                text = "◉   ${web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "Open tab"}"
-                textSize = 13f; setTextColor(fg); setPadding(dp(15), dp(15), dp(15), dp(15)); background = rounded(Color.parseColor("#12FFFFFF"), 16f)
-                isClickable = true; setOnClickListener { current = index; showActive() }
-            }
-            content.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        }
-        val note = TextView(this).apply {
-            text = "PERSONAL / WORK\\nThis branch keeps its browsing profile separate when Android System WebView supports multi-profile. Switch branches to keep work and personal browsing apart."
-            textSize = 11f; setTextColor(muted); setPadding(dp(15), dp(15), dp(15), dp(15)); background = rounded(Color.parseColor("#102F7BFF"), 18f); setLineSpacing(dp(3).toFloat(), 1f)
-        }
-        content.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
-        scroll.addView(content)
-        return scroll
+        body.addView(dock)
+        body.addView(text("AT A GLANCE",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(22);bottomMargin=dp(9) })
+        val row=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
+        val battery=registerReceiver(null,android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level=battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL,-1)?:-1
+        val scale=battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE,100)?:100
+        val pct=if(level>=0&&scale>0) "${level*100/scale}%" else "—"
+        row.addView(text("▰  BATTERY\n$pct",13f).apply { background=glass();setPadding(dp(14),dp(16),dp(14),dp(16)) },LinearLayout.LayoutParams(0,dp(78),1f).apply { marginEnd=dp(6) })
+        row.addView(text("▦  CALENDAR\nOpen calendar",13f).apply { background=glass();setPadding(dp(14),dp(16),dp(14),dp(16));isClickable=true;setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)) } } },LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(6) })
+        body.addView(row)
+        body.addView(text("QUICK NOTES",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(20);bottomMargin=dp(8) })
+        body.addView(EditText(this).apply {
+            hint="Write a thought or reminder…";setText(prefs.getString("home_note","")?: "");setTextColor(Color.WHITE);setHintTextColor(Color.argb(170,255,255,255));textSize=13f;minLines=2;maxLines=4;background=glass();setPadding(dp(14),dp(12),dp(14),dp(12))
+            addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){prefs.edit().putString("home_note",s.toString()).apply()};override fun afterTextChanged(e:android.text.Editable?) {}})
+        },LinearLayout.LayoutParams(-1,-2))
+        body.addView(text("RECENTLY OPENED",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(20);bottomMargin=dp(8) })
+        val recent=tabs.indices.filter { it!=current&&tabHome.getOrNull(it)!=true }.takeLast(3).reversed()
+        if(recent.isEmpty()) body.addView(text("Your recent websites will appear here.",12f,Color.argb(200,255,255,255)))
+        recent.forEach { index -> body.addView(text(tabs[index].title?:tabs[index].url?: "Website",13f).apply { background=glass();setPadding(dp(14),dp(13),dp(14),dp(13));isClickable=true;setOnClickListener { current=index;showActive() } },LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(7) }) }
+        scroll.addView(body);return scroll
+    }
+
+    private fun homePersonalizeDialog() {
+        val options=arrayOf("Midnight landscape","Ocean blue","Aurora dusk","Warm sunset","Choose photo wallpaper")
+        AlertDialog.Builder(this).setTitle("Personalize EZ Browser").setItems(options){_,which->
+            if(which<4){prefs.edit().putInt("home_wallpaper",which).apply();showActive()}
+            else { val pick=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="image/*";addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)};startActivityForResult(pick,604) }
+        }.show()
     }
 
     private fun readPinnedShortcuts(): List<Pair<String, String>> {
@@ -703,7 +678,7 @@ class MainActivity : Activity() {
             "Reload page",
             "Home"
         )
-        AlertDialog.Builder(this).setTitle("EZflexz Browser").setItems(items) { _, i ->
+        AlertDialog.Builder(this).setTitle("EZ Browser").setItems(items) { _, i ->
             when (i) {
                 0 -> workspaceDialog()
                 1 -> bookmark()
@@ -751,7 +726,7 @@ class MainActivity : Activity() {
     private fun workspaceDialog() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             AlertDialog.Builder(this).setTitle("Multi-account workspaces")
-                .setMessage("Your Android System WebView does not support isolated profiles yet. Update Android System WebView or Chrome, then reopen EZflexz Browser.")
+                .setMessage("Your Android System WebView does not support isolated profiles yet. Update Android System WebView or Chrome, then reopen EZ Browser.")
                 .setPositiveButton("OK", null).show()
             return
         }
