@@ -121,7 +121,7 @@ class MainActivity : Activity() {
         }
         brand.addView(logo,LinearLayout.LayoutParams(dp(42),dp(42)))
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(11),0,0,0) }
-        titleText=TextView(this).apply { text="EZflexz Browser"; textSize=17f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD }
+        titleText=TextView(this).apply { text="EZflexz Browser"; textSize=17f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END }
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brand.addView(info,LinearLayout.LayoutParams(0,-2,1f))
@@ -237,7 +237,7 @@ class MainActivity : Activity() {
         web.settings.useWideViewPort = true
         web.settings.loadWithOverviewMode = true
         web.settings.defaultFontSize = prefs.getInt("font", 16)
-        web.settings.userAgentString = if (isDesktop) WebSettings.getDefaultUserAgent(this).replace("Mobile", "Desktop").replace("Android", "X11") else WebSettings.getDefaultUserAgent(this)
+        applyDesktopSettings(web, isDesktop)
         if (incognito) { web.settings.cacheMode = WebSettings.LOAD_NO_CACHE; web.clearCache(true) }
         web.webViewClient = object : WebViewClient() {
             @Suppress("DEPRECATION")
@@ -623,26 +623,59 @@ class MainActivity : Activity() {
         Toast.makeText(this, "Pinned to Home", Toast.LENGTH_SHORT).show()
     }
 
+    private fun applyDesktopSettings(web: WebView, enabled: Boolean) {
+        val settings = web.settings
+        settings.useWideViewPort = true
+        settings.loadWithOverviewMode = true
+        settings.setSupportZoom(true)
+        settings.builtInZoomControls = enabled
+        settings.displayZoomControls = false
+        // A real desktop UA; replacing "Mobile" in the Android UA leaves sites
+        // detecting Android and continuing to serve their mobile experience.
+        settings.userAgentString = if (enabled)
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        else WebSettings.getDefaultUserAgent(this)
+        web.setInitialScale(if (enabled) 1 else 0)
+    }
+
     private fun setDesktopMode(enabled: Boolean) {
         isDesktop = enabled
         prefs.edit().putBoolean("desktop", enabled).apply()
-        val ua = WebSettings.getDefaultUserAgent(this)
-        tabs.forEach { web -> web.settings.userAgentString = if (enabled) ua.replace("Mobile", "Desktop").replace("Android", "X11") else ua }
-        active()?.reload()
-        Toast.makeText(this, if (enabled) "Desktop site enabled" else "Mobile site enabled", Toast.LENGTH_SHORT).show()
+        tabs.forEach { applyDesktopSettings(it, enabled) }
+        active()?.let { web ->
+            if (tabHome.getOrNull(current) != true) web.reload()
+        }
+        setChromeVisible(true)
+        Toast.makeText(this, if (enabled) "Desktop site enabled — page reloading" else "Mobile site enabled — page reloading", Toast.LENGTH_SHORT).show()
     }
 
     private fun setChromeVisible(visible: Boolean) {
         if (!::top.isInitialized || !::bottom.isInitialized || chromeVisible == visible) return
         chromeVisible = visible
-        top.animate().cancel(); bottom.animate().cancel()
+        top.animate().cancel()
+        bottom.animate().cancel()
         if (visible) {
-            top.visibility = View.VISIBLE; bottom.visibility = View.VISIBLE
-            top.animate().translationY(0f).alpha(1f).setDuration(180).start()
-            bottom.animate().translationY(0f).alpha(1f).setDuration(180).start()
+            // GONE (not INVISIBLE) removes the chrome from the vertical layout.
+            // Reset translations before revealing to avoid a blank top/bottom gap.
+            top.translationY = 0f
+            bottom.translationY = 0f
+            top.alpha = 1f
+            bottom.alpha = 1f
+            top.visibility = View.VISIBLE
+            bottom.visibility = View.VISIBLE
         } else {
-            top.animate().translationY(-top.height.toFloat()).alpha(0f).setDuration(180).withEndAction { if (!chromeVisible) top.visibility = View.INVISIBLE }.start()
-            bottom.animate().translationY(bottom.height.toFloat()).alpha(0f).setDuration(180).withEndAction { if (!chromeVisible) bottom.visibility = View.INVISIBLE }.start()
+            top.animate().alpha(0f).setDuration(140).withEndAction {
+                if (!chromeVisible) {
+                    top.visibility = View.GONE
+                    top.alpha = 1f
+                }
+            }.start()
+            bottom.animate().alpha(0f).setDuration(140).withEndAction {
+                if (!chromeVisible) {
+                    bottom.visibility = View.GONE
+                    bottom.alpha = 1f
+                }
+            }.start()
         }
     }
 
