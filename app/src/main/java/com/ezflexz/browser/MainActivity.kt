@@ -1120,6 +1120,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         addItem("▦", "All tabs", tabs.size.toString() + " open") { showTabs() }
         addItem("⌂", "Homepage", "Open browser home") { openHome() }
         addItem("◈", "Privacy centre", "Permissions and browsing data") { privacyDialog() }
+        addItem("⚙", "Browser settings", "Appearance, search and controls") { settingsDialog() }
+        addItem("▣", "Branches & accounts", activeWorkspace + " workspace") { workspaceDialog() }
         val scroll = ScrollView(this).apply { addView(content) }
         dialog.setView(scroll)
         dialog.show()
