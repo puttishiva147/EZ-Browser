@@ -628,18 +628,88 @@ class MainActivity : Activity() {
     private fun showTabs() {
         if (tabs.isEmpty()) return
         val labels = tabs.mapIndexed { i, web ->
-            (if (tabPrivate[i]) "PRIVATE · " else "TAB " + (i + 1) + " · ") + (web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab")
+            (if (tabPrivate[i]) "PRIVATE · " else "TAB " + (i + 1) + " · ") +
+                (if (branchGuard.isProtected("tab:" + tabGuardIds[i])) "🔒 " else "") +
+                (web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab")
         }.toTypedArray()
-        val actions = arrayOf("Switch to tab", "Close tab")
         AlertDialog.Builder(this).setTitle("Your tabs · " + tabs.size).setItems(labels) { _, index ->
+            val actions = arrayOf("Switch to tab", "Protect tab with PIN", "Remove tab protection", "Close tab")
             AlertDialog.Builder(this).setTitle(labels[index]).setItems(actions) { _, action ->
-                if (action == 0) { current = index; showActive() } else closeTabAt(index)
+                val scope = "tab:" + tabGuardIds[index]
+                when (action) {
+                    0 -> switchToTab(index)
+                    1 -> configureTabProtection(index)
+                    2 -> removeTabProtection(index)
+                    3 -> closeTabAt(index)
+                }
             }.setNegativeButton("Cancel", null).show()
         }.setNeutralButton(if (recentlyClosedTabs.isEmpty()) "New tab" else "Restore closed tab") { _, _ ->
             if (recentlyClosedTabs.isEmpty()) addTab("ezflexz://home") else {
                 val url = recentlyClosedTabs.removeAt(recentlyClosedTabs.lastIndex); addTab(url)
             }
         }.setPositiveButton("Done", null).show()
+    }
+
+    private fun switchToTab(index: Int) {
+        if (index !in tabs.indices) return
+        val scope = "tab:" + tabGuardIds[index]
+        if (!branchGuard.isProtected(scope)) { current = index; showActive(); return }
+        val pin = EditText(this).apply {
+            hint = "Enter tab PIN"; inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+        }
+        AlertDialog.Builder(this).setTitle("Protected tab")
+            .setMessage("Enter the PIN to open this tab.")
+            .setView(pin).setPositiveButton("Unlock") { _, _ ->
+                when (branchGuard.verifyPin(scope, pin.text.toString())) {
+                    is BranchGuardStore.VerifyResult.Success -> { current = index; showActive() }
+                    is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
+                    else -> Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
+                }
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun configureTabProtection(index: Int) {
+        if (index !in tabs.indices) return
+        val digits = arrayOf("4-digit PIN", "6-digit PIN")
+        AlertDialog.Builder(this).setTitle("Protect tab")
+            .setItems(digits) { _, selected ->
+                val count = if (selected == 0) 4 else 6
+                val pin = EditText(this).apply {
+                    hint = "Create $count-digit PIN"
+                    inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                    setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+                }
+                AlertDialog.Builder(this).setTitle("Set tab PIN").setMessage("This PIN protects access to this tab on this device.")
+                    .setView(pin).setPositiveButton("Save") { _, _ ->
+                        val value = pin.text.toString()
+                        if (value.length != count || value.any { !it.isDigit() }) {
+                            Toast.makeText(this, "Enter exactly $count digits", Toast.LENGTH_SHORT).show()
+                        } else {
+                            runCatching { branchGuard.configure("tab:" + tabGuardIds[index], value, count, false, false) }
+                                .onSuccess { Toast.makeText(this, "Tab protected", Toast.LENGTH_SHORT).show(); showTabs() }
+                                .onFailure { Toast.makeText(this, "Could not save tab protection", Toast.LENGTH_LONG).show() }
+                        }
+                    }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun removeTabProtection(index: Int) {
+        if (index !in tabs.indices) return
+        val scope = "tab:" + tabGuardIds[index]
+        if (!branchGuard.isProtected(scope)) {
+            Toast.makeText(this, "This tab is not protected", Toast.LENGTH_SHORT).show(); return
+        }
+        val pin = EditText(this).apply {
+            hint = "Enter current PIN"; inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+        }
+        AlertDialog.Builder(this).setTitle("Remove tab protection").setView(pin)
+            .setPositiveButton("Remove") { _, _ ->
+                if (branchGuard.disable(scope, pin.text.toString())) {
+                    Toast.makeText(this, "Tab protection removed", Toast.LENGTH_SHORT).show(); showTabs()
+                } else Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun closeTabAt(index: Int) {
