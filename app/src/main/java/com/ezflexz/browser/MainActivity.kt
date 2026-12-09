@@ -30,7 +30,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import java.util.UUID
 
-class MainActivity : Activity() {
+class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val fg = Color.parseColor("#F4F7FF")
     private val muted = Color.parseColor("#A9B6D3")
     private lateinit var address: EditText
