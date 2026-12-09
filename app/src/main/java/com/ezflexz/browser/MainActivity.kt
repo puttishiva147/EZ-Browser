@@ -76,20 +76,21 @@ class MainActivity : Activity() {
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brand.addView(info,LinearLayout.LayoutParams(0,-2,1f))
-        brand.addView(TextView(this).apply { text="▣  "+activeWorkspace; textSize=11f; setTextColor(accent); setPadding(11,9,11,9); background=rounded(panel(),16f); setOnClickListener{workspaceDialog()} })
+        brand.addView(TextView(this).apply { text="▣  "+activeWorkspace; textSize=12f; setTextColor(accent); maxWidth=124; maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(12,12,12,12); background=rounded(panel(),16f); minHeight=48; minWidth=72; setOnClickListener{workspaceDialog()} })
         top.addView(brand)
         val bar=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(12,0,8,0); background=rounded(panel(),16f) }
         bar.addView(TextView(this).apply{text="⌕";textSize=22f;setTextColor(muted);gravity=Gravity.CENTER},LinearLayout.LayoutParams(28,48))
         address=EditText(this).apply { hint="Search or enter website";setHintTextColor(muted);setTextColor(textColor());textSize=14f;isSingleLine=true;imeOptions=EditorInfo.IME_ACTION_GO;setPadding(6,0,4,0);background=null }
         address.setOnEditorActionListener{_,act,_->if(act==EditorInfo.IME_ACTION_GO||act==EditorInfo.IME_ACTION_DONE){navigate(address.text.toString());true}else false}
-        bar.addView(address,LinearLayout.LayoutParams(0,48,1f))
-        bar.addView(TextView(this).apply{text="↻";textSize=21f;setTextColor(accent);gravity=Gravity.CENTER;setOnClickListener{active()?.reload()}},LinearLayout.LayoutParams(32,48))
-        val bp=LinearLayout.LayoutParams(-1,50);bp.topMargin=13;top.addView(bar,bp)
+        address.minHeight=48
+        bar.addView(address,LinearLayout.LayoutParams(0,52,1f))
+        bar.addView(TextView(this).apply{text="↻";textSize=23f;setTextColor(accent);gravity=Gravity.CENTER;minWidth=48;minHeight=48;setOnClickListener{active()?.reload()}},LinearLayout.LayoutParams(48,52))
+        val bp=LinearLayout.LayoutParams(-1,54);bp.topMargin=13;top.addView(bar,bp)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
         top.addView(progressBar,LinearLayout.LayoutParams(-1,2));root.addView(top)
         host=FrameLayout(this);root.addView(host,LinearLayout.LayoutParams(-1,0,1f))
         bottom=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER;setPadding(4,5,4,5);setBackgroundColor(panel())}
-        fun nav(g:String,t:String,fn:()->Unit){val v=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setOnClickListener{fn()}};v.addView(TextView(this).apply{text=g;textSize=21f;gravity=Gravity.CENTER;setTextColor(textColor())});v.addView(TextView(this).apply{text=t;textSize=9f;gravity=Gravity.CENTER;setTextColor(muted)});bottom.addView(v,LinearLayout.LayoutParams(0,52,1f))}
+        fun nav(g:String,t:String,fn:()->Unit){val v=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;minimumHeight=60;setPadding(2,5,2,5);isClickable=true;isFocusable=true;setBackgroundResource(android.R.drawable.list_selector_background);setOnClickListener{fn()}};v.addView(TextView(this).apply{text=g;textSize=22f;gravity=Gravity.CENTER;setTextColor(textColor())});v.addView(TextView(this).apply{text=t;textSize=10f;gravity=Gravity.CENTER;setTextColor(muted);maxLines=1});bottom.addView(v,LinearLayout.LayoutParams(0,60,1f))}
         nav("‹","Back"){active()?.let{if(it.canGoBack())it.goBack()}}
         nav("›","Next"){active()?.let{if(it.canGoForward())it.goForward()}}
         nav("⌂","Home"){addTab("ezflexz://home")}
@@ -125,6 +126,14 @@ class MainActivity : Activity() {
         web.settings.userAgentString = if (isDesktop) WebSettings.getDefaultUserAgent(this).replace("Mobile", "Desktop").replace("Android", "X11") else WebSettings.getDefaultUserAgent(this)
         if (incognito) { web.settings.cacheMode = WebSettings.LOAD_NO_CACHE; web.clearCache(true) }
         web.webViewClient = object : WebViewClient() {
+            @Suppress("DEPRECATION")
+            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                if (url == null) return false
+                val parsed = Uri.parse(url)
+                if (parsed.scheme == "ezflexz" && parsed.host == "search") { navigate(parsed.getQueryParameter("q") ?: ""); return true }
+                if (parsed.scheme == "ezflexz" && parsed.host == "home") { view?.loadDataWithBaseURL("https://ezflexz.local/",homeHtml(),"text/html","UTF-8",null); return true }
+                return parsed.scheme != "http" && parsed.scheme != "https"
+            }
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { if(view==active()){address.setText(if(url?.startsWith("data:")==true) "" else url ?: "");progressBar.progress=5} }
             override fun onPageFinished(view: WebView?, url: String?) {
                 if (view == active()) { address.setText(if(url?.startsWith("data:")==true) "" else url ?: ""); progressBar.progress=100 }
@@ -184,24 +193,21 @@ class MainActivity : Activity() {
         *{box-sizing:border-box}body{margin:0;padding:25px 18px;background:$bg;color:$fg;font-family:Arial}
         .eyebrow{font-size:11px;color:$mutedHtml;letter-spacing:2px;font-weight:bold;margin-top:10px}
         h1{font-size:32px;line-height:1.1;margin:10px 0 8px;letter-spacing:-1px}.sub{font-size:13px;color:$mutedHtml;margin-bottom:24px}
-        form{display:flex;padding:7px;background:$card;border:1px solid ${ac}66;border-radius:17px}
-        input{flex:1;min-width:0;background:transparent;color:$fg;border:0;outline:0;padding:10px;font-size:14px}
-        button{border:0;background:$ac;color:white;border-radius:12px;padding:0 16px;font-weight:bold}
+        form{display:flex;align-items:center;gap:8px;padding:7px;background:$card;border:1px solid ${ac}66;border-radius:17px;min-height:64px;width:100%}input{flex:1;width:0;min-width:0;background:transparent;color:$fg;border:0;outline:0;padding:12px 10px;font-size:16px}button{border:0;background:$ac;color:white;border-radius:13px;padding:0 18px;font-weight:bold;min-height:50px;min-width:92px;font-size:14px;touch-action:manipulation}
         .heading{display:flex;justify-content:space-between;margin:27px 2px 13px;font-size:14px;font-weight:bold}.heading small{color:$mutedHtml;font-size:10px}
-        .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.tile{background:$card;border:1px solid ${ac}22;border-radius:16px;text-decoration:none;color:$fg;text-align:center;padding:17px 4px;min-height:88px}
-        .ico{display:block;font-size:23px;margin-bottom:8px}.name{font-size:12px;font-weight:bold}
+        .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.tile{background:$card;border:1px solid ${ac}22;border-radius:18px;text-decoration:none;color:$fg;text-align:center;padding:18px 10px;min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;touch-action:manipulation}.ico{display:block;font-size:27px;line-height:1.2}.name{font-size:14px;font-weight:bold}.tile:active{transform:scale(.98);border-color:$ac}@media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
         .workspace{margin-top:23px;padding:16px;border-radius:17px;background:linear-gradient(130deg,${ac}30,${ac}08);border:1px solid ${ac}55}
         .workspace b{font-size:14px}.workspace p{font-size:12px;color:$mutedHtml;margin:7px 0 0}
         .foot{text-align:center;color:$mutedHtml;font-size:10px;letter-spacing:1px;margin-top:27px}
         </style></head><body><div class="eyebrow">WELCOME TO</div><h1>Browse beyond.<br><span style="color:$ac">EZflexz.</span></h1>
         <div class="sub">Your space for work, discovery and everything online.</div>
-        <form action="ezflexz://search"><input name="q" placeholder="Search anything or enter a URL"><button>Search</button></form>
+        <form action="ezflexz://search" method="get"><input name="q" type="search" placeholder="Search anything or enter a URL" autocomplete="off"><button type="submit">Search</button></form>
         <div class="heading">Quick access <small>YOUR EVERYDAY WEB</small></div><div class="grid">
         <a class="tile" href="https://www.google.com"><span class="ico">⌕</span><span class="name">Google</span></a>
         <a class="tile" href="https://www.youtube.com"><span class="ico">▶</span><span class="name">YouTube</span></a>
         <a class="tile" href="https://chatgpt.com"><span class="ico">✦</span><span class="name">ChatGPT</span></a>
         <a class="tile" href="https://claude.ai"><span class="ico">✳</span><span class="name">Claude</span></a>
-        <a class="tile" href="https://app.netlify.com"><span class="ico">◆</span><span class="name">Netlify</span></a>
+        <a class="tile" href="https://app.netlify.com/"><span class="ico">◆</span><span class="name">Netlify dashboard</span></a>
         <a class="tile" href="https://vercel.com/dashboard"><span class="ico">▲</span><span class="name">Vercel</span></a></div>
         <div class="workspace"><b>▣  $activeWorkspace workspace</b><p>Tap the workspace chip above to switch between separate account sessions.</p></div>
         <div class="foot">EZFLEXZ BROWSER  ·  MADE FOR YOUR FLOW</div></body></html>
