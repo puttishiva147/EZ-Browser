@@ -65,8 +65,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
-        isDark = true
-        accent = Color.parseColor("#2F7BFF")
+        isDark = prefs.getBoolean("dark", true)
+        accent = prefs.getInt("accent", Color.parseColor("#2F7BFF"))
         isDesktop = prefs.getBoolean("desktop", false)
         searchEngine = prefs.getString("engine", "Google") ?: "Google"
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
@@ -383,7 +383,7 @@ class MainActivity : Activity() {
         host.removeAllViews()
         tabs.forEach { web -> (web.parent as? ViewGroup)?.removeView(web) }
         if (splitMode && tabs.size >= 2 && splitFirst in tabs.indices && splitSecond in tabs.indices && splitFirst != splitSecond) {
-            val split = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
+            val split = LinearLayout(this).apply { orientation = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; setBackgroundColor(background()) }
             fun pane(index: Int, weight: Float) {
                 val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
                 val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)); background = rounded(panel(), 14f) }
@@ -397,7 +397,7 @@ class MainActivity : Activity() {
                 val page = tabs[index]
                 (page.parent as? ViewGroup)?.removeView(page)
                 shell.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
-                split.addView(shell, LinearLayout.LayoutParams(-1, 0, weight))
+                split.addView(shell, if (split.orientation == LinearLayout.HORIZONTAL) LinearLayout.LayoutParams(0, -1, weight) else LinearLayout.LayoutParams(-1, 0, weight))
             }
             pane(splitFirst, 1f)
             pane(splitSecond, 1f)
@@ -830,7 +830,9 @@ class MainActivity : Activity() {
             "Homepage",
             "Text size: ${prefs.getInt("font", 16)}",
             "Desktop site: ${if (isDesktop) "On" else "Off"}",
-            "JavaScript: ${if (prefs.getBoolean("javascript", true)) "On" else "Off"}"
+            "JavaScript: ${if (prefs.getBoolean("javascript", true)) "On" else "Off"}",
+            "AMOLED black: ${if (prefs.getBoolean("amoled", false)) "On" else "Off"}",
+            "Haptic feedback: ${if (prefs.getBoolean("haptics", true)) "On" else "Off"}"
         )
         AlertDialog.Builder(this).setTitle("Make it yours").setItems(options) { _, which ->
             when (which) {
@@ -859,6 +861,8 @@ class MainActivity : Activity() {
                 }.setNegativeButton("Cancel",null).show()
                 5 -> setDesktopMode(!isDesktop)
                 6 -> { val enabled=!prefs.getBoolean("javascript",true); prefs.edit().putBoolean("javascript",enabled).apply(); Toast.makeText(this,"JavaScript ${if(enabled) "enabled" else "disabled"} for new tabs",Toast.LENGTH_SHORT).show() }
+                7 -> { val enabled = !prefs.getBoolean("amoled", false); prefs.edit().putBoolean("amoled", enabled).apply(); recreate() }
+                8 -> { val enabled = !prefs.getBoolean("haptics", true); prefs.edit().putBoolean("haptics", enabled).apply(); Toast.makeText(this, "Haptic feedback ${if (enabled) "on" else "off"}", Toast.LENGTH_SHORT).show() }
             }
         }.setNegativeButton("Close", null).show()
     }
