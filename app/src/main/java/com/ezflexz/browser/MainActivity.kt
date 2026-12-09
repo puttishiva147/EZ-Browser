@@ -407,7 +407,10 @@ class MainActivity : Activity() {
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, palette)
+            val selectedWallpaper = prefs.getString("home_wallpaper_uri", null)
+            val photo = selectedWallpaper?.let { uri -> runCatching { contentResolver.openInputStream(Uri.parse(uri))?.use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull() }
+            background = if (photo != null) android.graphics.drawable.BitmapDrawable(resources, photo)
+                else android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, palette)
             setOnScrollChangeListener { _, _, y, _, oldY -> if (y > oldY + dp(8)) setChromeVisible(false) else if (y < oldY - dp(8)) setChromeVisible(true) }
         }
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(28)) }
