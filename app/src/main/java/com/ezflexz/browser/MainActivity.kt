@@ -121,7 +121,7 @@ class MainActivity : Activity() {
         }
         brand.addView(logo,LinearLayout.LayoutParams(dp(42),dp(42)))
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(11),0,0,0) }
-        titleText=TextView(this).apply { text="EZflexz Browser"; textSize=15f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; singleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
+        titleText=TextView(this).apply { text="EZflexz Browser"; textSize=15f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brand.addView(info,LinearLayout.LayoutParams(0,-2,1f))
