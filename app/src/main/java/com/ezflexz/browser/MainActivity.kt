@@ -191,6 +191,13 @@ class MainActivity : Activity() {
 
     @Suppress("SetJavaScriptEnabled")
     private fun addTab(url: String, incognito: Boolean = false) {
+        if (!incognito && !activeWorkspace.equals("Personal", true) && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            AlertDialog.Builder(this).setTitle("Branch isolation unavailable")
+                .setMessage("This Android System WebView does not support separate browser profiles. EZflexz Browser will return to Personal rather than silently sharing cookies or website sessions.")
+                .setPositiveButton("OK", null).show()
+            activeWorkspace = "Personal"
+            prefs.edit().putString("workspace_active", activeWorkspace).apply()
+        }
         val web = WebView(this)
         if (!incognito && !activeWorkspace.equals("Personal", true) && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             try { WebViewCompat.setProfile(web, profileId(activeWorkspace)) } catch (_: Exception) { Toast.makeText(this, "Could not open isolated profile", Toast.LENGTH_LONG).show() }
