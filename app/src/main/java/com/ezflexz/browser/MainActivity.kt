@@ -145,7 +145,7 @@ class MainActivity : Activity() {
         fun nav(g:String,t:String,fn:()->Unit) {
             val v=LinearLayout(this).apply {
                 orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-                minimumHeight=dp(56); minWidth=dp(48); setPadding(1,4,1,4)
+                minimumHeight=dp(56); minimumWidth=dp(48); setPadding(dp(1),dp(4),dp(1),dp(4))
                 isClickable=true; isFocusable=true
                 setBackgroundResource(android.R.drawable.list_selector_background)
                 contentDescription=t
