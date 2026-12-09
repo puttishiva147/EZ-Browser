@@ -348,6 +348,7 @@ class MainActivity : Activity() {
     }
 
     private fun showActive() {
+        setChromeVisible(true)
         host.removeAllViews()
         if (tabHome.getOrNull(current) == true) {
             host.addView(buildNativeHome(), FrameLayout.LayoutParams(-1, -1))
