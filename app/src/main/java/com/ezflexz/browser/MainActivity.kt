@@ -25,6 +25,9 @@ import android.view.WindowInsets
 import android.window.OnBackInvokedCallback
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import java.util.UUID
 
 class MainActivity : Activity() {
@@ -654,19 +657,67 @@ class MainActivity : Activity() {
         if (index !in tabs.indices) return
         val scope = "tab:" + tabGuardIds[index]
         if (!branchGuard.isProtected(scope)) { current = index; showActive(); return }
-        val pin = EditText(this).apply {
-            hint = "Enter tab PIN"; inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+        unlockProtectedScope(scope, "Unlock protected tab") {
+            current = index
+            showActive()
         }
-        AlertDialog.Builder(this).setTitle("Protected tab")
-            .setMessage("Enter the PIN to open this tab.")
-            .setView(pin).setPositiveButton("Unlock") { _, _ ->
-                when (branchGuard.verifyPin(scope, pin.text.toString())) {
-                    is BranchGuardStore.VerifyResult.Success -> { current = index; showActive() }
-                    is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
-                    else -> Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun unlockProtectedScope(scope: String, title: String, onUnlocked: () -> Unit) {
+        val policy = branchGuard.policy(scope)
+        if (policy == null || !policy.enabled) { onUnlocked(); return }
+        fun askPin() {
+            val pin = EditText(this).apply {
+                hint = "Enter " + policy.pinDigits + "-digit PIN"
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+            }
+            AlertDialog.Builder(this).setTitle(title).setMessage("Enter your PIN to continue.")
+                .setView(pin).setPositiveButton("Unlock") { _, _ ->
+                    when (branchGuard.verifyPin(scope, pin.text.toString())) {
+                        is BranchGuardStore.VerifyResult.Success -> onUnlocked()
+                        is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
+                        else -> Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
+                    }
+                }.setNegativeButton("Cancel", null).show()
+        }
+        if (!policy.biometric) { askPin(); return }
+        val manager = BiometricManager.from(this)
+        if (manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
+            Toast.makeText(this, "Fingerprint is unavailable. Use your PIN.", Toast.LENGTH_SHORT).show()
+            askPin()
+            return
+        }
+        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    if (branchGuard.verifyBiometric(scope) !is BranchGuardStore.VerifyResult.Success) {
+                        Toast.makeText(this@MainActivity, "Biometric unlock is not configured for this item.", Toast.LENGTH_SHORT).show()
+                        askPin()
+                    } else if (policy.requirePinAndBiometric) {
+                        askPin()
+                    } else {
+                        onUnlocked()
+                    }
                 }
-            }.setNegativeButton("Cancel", null).show()
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) askPin()
+                    else Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
+                }
+                override fun onAuthenticationFailed() {
+                    super.onAuthenticationFailed()
+                    Toast.makeText(this@MainActivity, "Fingerprint not recognised. Try again.", Toast.LENGTH_SHORT).show()
+                }
+            })
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle(if (policy.requirePinAndBiometric) "Authenticate, then enter your PIN" else "Use your enrolled fingerprint")
+            .setNegativeButtonText("Use PIN instead")
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            .build()
+        prompt.authenticate(info)
     }
 
     private fun configureTabProtection(index: Int) {
