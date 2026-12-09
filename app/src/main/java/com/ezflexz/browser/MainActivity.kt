@@ -121,7 +121,7 @@ class MainActivity : Activity() {
         }
         brand.addView(logo,LinearLayout.LayoutParams(dp(42),dp(42)))
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(11),0,0,0) }
-        titleText=TextView(this).apply { text="EZflexz Browser"; textSize=17f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END }
+        titleText=TextView(this).apply { text="EZflexz Browser"; textSize=15f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; singleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brand.addView(info,LinearLayout.LayoutParams(0,-2,1f))
@@ -252,6 +252,7 @@ class MainActivity : Activity() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { if(view==active()){address.setText(if(url?.startsWith("data:")==true) "" else url ?: "");progressBar.progress=5} }
             override fun onPageFinished(view: WebView?, url: String?) {
                 if (view == active()) { address.setText(if(url?.startsWith("data:")==true) "" else url ?: ""); progressBar.progress=100 }
+                if (view != null && isDesktop && url?.startsWith("http") == true) applyDesktopViewport(view)
                 val tabIndex = if (view == null) -1 else tabs.indexOf(view)
                 if (tabIndex >= 0 && url != null && !tabPrivate[tabIndex] && !url.startsWith("data:")) {
                     val h = prefs.getStringSet("history", emptySet())?.toMutableSet() ?: mutableSetOf()
@@ -635,15 +636,21 @@ class MainActivity : Activity() {
         settings.userAgentString = if (enabled)
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
         else WebSettings.getDefaultUserAgent(this)
-        web.setInitialScale(if (enabled) 1 else 0)
+        web.setInitialScale(0)
+        settings.textZoom = 100
+    }
+
+    private fun applyDesktopViewport(web: WebView) {
+        val script = "(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.setAttribute('content','width=1280, initial-scale=1, maximum-scale=3, user-scalable=yes');document.documentElement.style.minWidth='1024px';document.body.style.minWidth='1024px';window.dispatchEvent(new Event('resize'));})();"
+        web.evaluateJavascript(script, null)
     }
 
     private fun setDesktopMode(enabled: Boolean) {
         isDesktop = enabled
         prefs.edit().putBoolean("desktop", enabled).apply()
-        tabs.forEach { applyDesktopSettings(it, enabled) }
-        active()?.let { web ->
-            if (tabHome.getOrNull(current) != true) web.reload()
+        tabs.forEachIndexed { index, web ->
+            applyDesktopSettings(web, enabled)
+            if (tabHome.getOrNull(index) != true) web.reload()
         }
         setChromeVisible(true)
         Toast.makeText(this, if (enabled) "Desktop site enabled — page reloading" else "Mobile site enabled — page reloading", Toast.LENGTH_SHORT).show()
