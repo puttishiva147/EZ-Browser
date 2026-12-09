@@ -18,6 +18,9 @@ import android.webkit.*
 import android.widget.*
 import android.graphics.drawable.GradientDrawable
 import android.view.ViewGroup
+import android.os.Build
+import android.view.WindowInsets
+import android.window.OnBackInvokedCallback
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
@@ -42,6 +45,7 @@ class MainActivity : Activity() {
     private var isDark = true
     private var accent = Color.rgb(255, 125, 55)
     private var activeWorkspace = "Default"
+    private var backCallback: OnBackInvokedCallback? = null
 
     private fun background(): Int = if (isDark) Color.rgb(8, 10, 16) else Color.rgb(244, 246, 250)
     private fun panel(): Int = if (isDark) Color.rgb(22, 26, 38) else Color.WHITE
@@ -58,7 +62,18 @@ class MainActivity : Activity() {
         activeWorkspace = prefs.getString("workspace_active", "Default") ?: "Default"
         window.statusBarColor = background()
         window.navigationBarColor = panel()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isStatusBarContrastEnforced = false
+                window.isNavigationBarContrastEnforced = false
+            }
+        }
         buildUi()
+        if (Build.VERSION.SDK_INT >= 33) {
+            backCallback = OnBackInvokedCallback { handleSystemBack() }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(0, backCallback!!)
+        }
         addTab("ezflexz://home")
     }
 
@@ -67,9 +82,18 @@ class MainActivity : Activity() {
 
     private fun buildUi() {
         root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(background()) }
-        // Android 15/16 edge-to-edge: keep browser controls clear of status and navigation bars.
+        // Respect status bar, gesture/3-button navigation, display cutouts and the keyboard.
+        // Insets are applied once to the app root so controls never sit beneath system UI.
+        root.clipToPadding = false
         root.setOnApplyWindowInsetsListener { view, insets ->
-            view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                val ime = insets.getInsets(WindowInsets.Type.ime())
+                view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            } else {
+                view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            }
             insets
         }
         top = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,12,16,10); setBackgroundColor(background()) }
@@ -393,15 +417,42 @@ class MainActivity : Activity() {
         }.show()
     }
 
-    @Deprecated("Deprecated in Android API")
-    override fun onBackPressed() {
+    private fun handleSystemBack() {
         val web = active()
-        if (web?.canGoBack() == true) web.goBack() else if (tabs.size > 1) closeCurrentTab() else super.onBackPressed()
+        when {
+            web?.canGoBack() == true -> web.goBack()
+            tabs.size > 1 -> closeCurrentTab()
+            else -> finish()
+        }
     }
 
-    override fun onPause() { tabs.forEach { it.onPause() }; super.onPause() }
-    override fun onResume() { super.onResume(); tabs.forEach { it.onResume() } }
-    override fun onDestroy() { tabs.forEach { it.stopLoading(); it.destroy() }; super.onDestroy() }
+    @Deprecated("Deprecated in Android API")
+    override fun onBackPressed() {
+        handleSystemBack()
+    }
+
+    override fun onPause() {
+        tabs.toList().forEach { web -> try { web.onPause() } catch (_: Exception) { } }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        tabs.toList().forEach { web -> try { web.onResume() } catch (_: Exception) { } }
+    }
+
+    override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33) backCallback?.let {
+            try { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) } catch (_: Exception) { }
+        }
+        tabs.toList().forEach { web ->
+            try { web.stopLoading() } catch (_: Exception) { }
+            try { web.destroy() } catch (_: Exception) { }
+        }
+        tabs.clear()
+        tabPrivate.clear()
+        super.onDestroy()
+    }
 
     private fun Boolean?.orFalse(): Boolean = this ?: false
 }
