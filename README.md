@@ -140,7 +140,8 @@ Preferences are stored in SharedPreferences under the internal file name `ezflex
 
 - Enter a website address or search query in the address field.
 - Use tab controls to create, switch and close tabs.
-- Use the bottom **Side panel** shortcut or browser menu for EZ Side Panel. Open the browser menu for bookmarks, history, downloads, workspaces, split view and settings.
+- Use the bottom **Side panel** shortcut or the animated navigation drawer for EZ Side Panel, bookmarks, history, downloads, workspaces, split view and settings.
+- Tap the hide-bars control in the top bar to expand the page. Tap **SHOW BARS** to restore the browser controls at any time.
 - Open **EZ Side Panel** from the bottom navigation or browser menu for quick access to library items, notes, tabs and privacy settings.
 - In the tab switcher, choose **Protect tab** to select a 4-digit PIN, 6-digit PIN, fingerprint with PIN fallback, or PIN + fingerprint. In Workspaces, choose a branch and select **Protect branch** for the same options.
 - Use Homepage personalisation for supported wallpaper and shortcut options.
