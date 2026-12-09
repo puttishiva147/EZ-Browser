@@ -27,8 +27,8 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
 class MainActivity : Activity() {
-    private val fg = Color.rgb(245, 247, 252)
-    private val muted = Color.rgb(155, 163, 180)
+    private val fg = Color.parseColor("#F4F7FF")
+    private val muted = Color.parseColor("#A9B6D3")
     private lateinit var address: EditText
     private lateinit var host: FrameLayout
     private lateinit var prefs: android.content.SharedPreferences
@@ -45,7 +45,7 @@ class MainActivity : Activity() {
     private var searchEngine = "Google"
     private var isDesktop = false
     private var isDark = true
-    private var accent = Color.rgb(255, 125, 55)
+    private var accent = Color.parseColor("#2F7BFF")
     private var activeWorkspace = "Default"
     private var backCallback: OnBackInvokedCallback? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
@@ -53,15 +53,15 @@ class MainActivity : Activity() {
     private val fileChooserRequestCode = 502
     private val webPermissionRequestCode = 501
 
-    private fun background(): Int = if (isDark) Color.rgb(8, 10, 16) else Color.rgb(244, 246, 250)
-    private fun panel(): Int = if (isDark) Color.rgb(22, 26, 38) else Color.WHITE
-    private fun textColor(): Int = if (isDark) fg else Color.rgb(25, 29, 39)
+    private fun background(): Int = Color.parseColor("#050A18")
+    private fun panel(): Int = Color.parseColor("#16FFFFFF")
+    private fun textColor(): Int = fg
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
-        isDark = prefs.getBoolean("dark", true)
-        accent = prefs.getInt("accent", Color.rgb(255, 125, 55))
+        isDark = true
+        accent = Color.parseColor("#2F7BFF")
         isDesktop = prefs.getBoolean("desktop", false)
         searchEngine = prefs.getString("engine", "Google") ?: "Google"
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
@@ -111,7 +111,8 @@ class MainActivity : Activity() {
         }
         val logo = TextView(this).apply {
             text="EZ"; textSize=17f; gravity=Gravity.CENTER; setTextColor(Color.WHITE)
-            typeface=Typeface.DEFAULT_BOLD; background=rounded(accent,14f)
+            typeface=Typeface.create("sans-serif-black", Typeface.NORMAL); background=rounded(Color.parseColor("#0B0D12"),14f)
+            elevation = dp(5).toFloat()
             contentDescription = "EZflexz Browser"
         }
         brand.addView(logo,LinearLayout.LayoutParams(dp(42),dp(42)))
@@ -120,11 +121,11 @@ class MainActivity : Activity() {
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brand.addView(info,LinearLayout.LayoutParams(0,-2,1f))
-        brand.addView(TextView(this).apply { text="▣  "+activeWorkspace; textSize=12f; setTextColor(accent); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(12),dp(12),dp(12),dp(12)); background=rounded(panel(),16f); minHeight=dp(48); minWidth=dp(72); setOnClickListener{workspaceDialog()} })
+        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(if(activeWorkspace.equals("Work", true)) Color.parseColor("#35D0BA") else Color.parseColor("#7DB2FF")); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(12),dp(12),dp(12),dp(12)); background=rounded(panel(),16f); minHeight=dp(48); minWidth=dp(72); setOnClickListener{workspaceDialog()} })
         top.addView(brand)
         val bar=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
-            setPadding(dp(12),0,dp(8),0); background=rounded(panel(),18f)
+            setPadding(dp(12),0,dp(8),0); background=rounded(Color.parseColor("#12FFFFFF"),18f)
             elevation = dp(2).toFloat()
             contentDescription = "Search or enter a website address"
         }
@@ -140,7 +141,7 @@ class MainActivity : Activity() {
         host=FrameLayout(this);root.addView(host,LinearLayout.LayoutParams(-1,0,1f))
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(dp(4),dp(4),dp(4),dp(4)); setBackgroundColor(panel()); elevation=dp(8).toFloat()
+            setPadding(dp(8),dp(6),dp(8),dp(6)); background=rounded(Color.parseColor("#E6101729"),32f); elevation=dp(12).toFloat()
         }
         fun nav(g:String,t:String,fn:()->Unit) {
             val v=LinearLayout(this).apply {
@@ -168,11 +169,11 @@ class MainActivity : Activity() {
             bottom.addView(v,LinearLayout.LayoutParams(0,dp(56),1f))
         }
         nav("‹","Back"){active()?.let{if(it.canGoBack())it.goBack()}}
-        nav("›","Next"){active()?.let{if(it.canGoForward())it.goForward()}}
+        nav("›","Forward"){active()?.let{if(it.canGoForward())it.goForward()}}
         nav("⌂","Home"){navigate(homePage)}
         nav("+","New tab"){addTab("ezflexz://home")}
         nav("▢","Tabs"){showTabs()}
-        nav("•••","More"){menu()}
+        nav("⋯","Menu"){menu()}
         root.addView(bottom);setContentView(root)
     }
 
@@ -504,8 +505,8 @@ class MainActivity : Activity() {
                     isDark = n == 0; prefs.edit().putBoolean("dark", isDark).apply(); d.dismiss(); recreate()
                 }.setNegativeButton("Cancel", null).show()
                 1 -> {
-                    val colors = intArrayOf(Color.rgb(255,125,55), Color.rgb(240,65,105), Color.rgb(235,190,55), Color.rgb(70,170,130), Color.rgb(110,130,245), Color.WHITE)
-                    val names = arrayOf("Orange", "Rose", "Gold", "Mint", "Indigo", "Monochrome")
+                    val colors = intArrayOf(Color.parseColor("#2F7BFF"), Color.parseColor("#7DB2FF"), Color.parseColor("#35D0BA"), Color.parseColor("#0B4BD6"))
+                    val names = arrayOf("EZ Blue", "Sky", "Work Teal", "Deep Blue")
                     AlertDialog.Builder(this).setTitle("Accent colour").setItems(names) { d, n ->
                         accent = colors[n]; prefs.edit().putInt("accent", accent).apply(); d.dismiss(); recreate()
                     }.show()
