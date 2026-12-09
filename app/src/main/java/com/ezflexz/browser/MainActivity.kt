@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     private lateinit var progressBar: ProgressBar
     private val tabs = mutableListOf<WebView>()
     private val tabPrivate = mutableListOf<Boolean>()
+    private val tabHome = mutableListOf<Boolean>()
     private var current = 0
     private var pageProgress = 0
     private var homePage = "https://www.google.com"
@@ -170,7 +171,7 @@ class MainActivity : Activity() {
         }
         nav("‹","Back"){active()?.let{if(it.canGoBack())it.goBack()}}
         nav("›","Forward"){active()?.let{if(it.canGoForward())it.goForward()}}
-        nav("⌂","Home"){navigate(homePage)}
+        nav("⌂","Home"){openHome()}
         nav("+","New tab"){addTab("ezflexz://home")}
         nav("▢","Tabs"){showTabs()}
         nav("⋯","Menu"){menu()}
@@ -178,6 +179,7 @@ class MainActivity : Activity() {
     }
 
     private fun active(): WebView? = tabs.getOrNull(current)
+    private fun showActiveIfNeeded() { if (::host.isInitialized && current in tabHome.indices) showActive() }
     private fun updateTabCount() {
         if (::bottom.isInitialized) {
             val tabItem = bottom.getChildAt(4) as? LinearLayout
@@ -295,9 +297,9 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Download started", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) { Toast.makeText(this, "Download could not start", Toast.LENGTH_SHORT).show() }
         }
-        tabs.add(web); tabPrivate.add(incognito); current = tabs.lastIndex
+        tabs.add(web); tabPrivate.add(incognito); tabHome.add(url == "ezflexz://home"); current = tabs.lastIndex
         showActive()
-        if(url=="ezflexz://home") web.loadDataWithBaseURL("https://ezflexz.local/",homeHtml(),"text/html","UTF-8",null) else web.loadUrl(url)
+        if (url != "ezflexz://home") web.loadUrl(url)
         updateTabCount()
     }
 
@@ -331,13 +333,91 @@ class MainActivity : Activity() {
 
     private fun showActive() {
         host.removeAllViews()
-        active()?.let {
+        if (tabHome.getOrNull(current) == true) {
+            host.addView(buildNativeHome(), FrameLayout.LayoutParams(-1, -1))
+            address.setText("")
+            titleText.text = "EZflexz Browser"
+        } else active()?.let {
             host.addView(it, FrameLayout.LayoutParams(-1, -1))
             it.alpha = 0.94f
             it.animate().alpha(1f).setDuration(140).start()
             address.setText(it.url ?: "")
+            titleText.text = if (tabPrivate.getOrNull(current) == true) "Private browsing" else (it.title ?: "EZflexz Browser")
         }
-        titleText.text = if (tabPrivate.getOrNull(current) == true) "Private browsing" else "EZflexz Browser"
+    }
+
+    private fun openHome() {
+        if (tabs.isEmpty()) { addTab("ezflexz://home"); return }
+        tabHome[current] = true
+        active()?.stopLoading()
+        showActive()
+    }
+
+    private fun buildNativeHome(): View {
+        val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(Color.TRANSPARENT) }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(28))
+        }
+        fun label(value: String, size: Float, color: Int, bold: Boolean = false): TextView = TextView(this).apply {
+            text = value; textSize = size; setTextColor(color)
+            if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+        content.addView(label("YOUR WEB, YOUR SPACE", 10f, muted, true))
+        val headline = TextView(this).apply {
+            text = android.text.SpannableString("Browse beyond.\\nEZflexz.").apply {
+                setSpan(android.text.style.ForegroundColorSpan(Color.parseColor("#7DB2FF")), 16, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            textSize = 31f; setTextColor(fg); typeface = Typeface.create("sans-serif", Typeface.BOLD); setLineSpacing(dp(2).toFloat(), 1f)
+        }
+        content.addView(headline, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        content.addView(label("A calmer space for everything you do online.", 13f, muted).apply { setPadding(0, dp(8), 0, dp(22)) })
+        val quickTitle = label("Quick access", 16f, fg, true)
+        content.addView(quickTitle, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        val grid = android.widget.GridLayout(this).apply { columnCount = 4; useDefaultMargins = false }
+        val links = listOf(Triple("G", "Google", "https://www.google.com"), Triple("▶", "YouTube", "https://www.youtube.com"), Triple("✦", "ChatGPT", "https://chatgpt.com"), Triple("✳", "Claude", "https://claude.ai"), Triple("N", "Netlify", "https://app.netlify.com"), Triple("▲", "Vercel", "https://vercel.com/dashboard"), Triple("+", "Add", ""))
+        links.forEachIndexed { index, item ->
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                background = rounded(Color.parseColor("#12FFFFFF"), 18f)
+                isClickable = true; isFocusable = true; setPadding(dp(3), dp(12), dp(3), dp(10))
+                setOnClickListener { if (item.third.isNotEmpty()) { tabHome[current] = false; navigate(item.third) } else createShortcutDialog() }
+            }
+            tile.addView(TextView(this).apply { text = item.first; textSize = 22f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#7DB2FF")); typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(-1, dp(34)))
+            tile.addView(TextView(this).apply { text = item.second; textSize = 10f; gravity = Gravity.CENTER; setTextColor(fg); maxLines = 1 }, LinearLayout.LayoutParams(-1, dp(22)))
+            val lp = android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(index / 4), android.widget.GridLayout.spec(index % 4, 1f)).apply {
+                width = 0; height = dp(82); setMargins(dp(3), dp(3), dp(3), dp(7))
+            }
+            grid.addView(tile, lp)
+        }
+        content.addView(grid)
+        content.addView(label("Continue", 16f, fg, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22); bottomMargin = dp(10) })
+        val recent = tabs.indices.filter { it != current && tabHome.getOrNull(it) != true }.takeLast(2).reversed()
+        if (recent.isEmpty()) content.addView(label("Your recent pages will appear here.", 12f, muted))
+        else recent.forEach { index ->
+            val web = tabs[index]
+            val item = TextView(this).apply {
+                text = "◉   ${web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "Open tab"}"
+                textSize = 13f; setTextColor(fg); setPadding(dp(15), dp(15), dp(15), dp(15)); background = rounded(Color.parseColor("#12FFFFFF"), 16f)
+                isClickable = true; setOnClickListener { current = index; showActive() }
+            }
+            content.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+        val note = TextView(this).apply {
+            text = "PERSONAL / WORK\\nThis branch keeps its browsing profile separate when Android System WebView supports multi-profile. Switch branches to keep work and personal browsing apart."
+            textSize = 11f; setTextColor(muted); setPadding(dp(15), dp(15), dp(15), dp(15)); background = rounded(Color.parseColor("#102F7BFF"), 18f); setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        content.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        scroll.addView(content)
+        return scroll
+    }
+
+    private fun createShortcutDialog() {
+        val field = EditText(this).apply { hint = "Shortcut name"; setTextColor(fg); setHintTextColor(muted) }
+        AlertDialog.Builder(this).setTitle("Add quick access").setView(field)
+            .setMessage("Enter a website in the address bar to open it, then add it to bookmarks.")
+            .setPositiveButton("OK", null).show()
     }
 
     private fun homeHtml(): String {
@@ -388,7 +468,9 @@ class MainActivity : Activity() {
                 base + Uri.encode(q)
             }
         }
+        tabHome[current] = false
         active()?.loadUrl(url)
+        showActiveIfNeeded()
     }
 
     private fun showTabs() {
@@ -402,7 +484,7 @@ class MainActivity : Activity() {
     private fun closeCurrentTab() {
         if (tabs.size <= 1) { active()?.loadUrl(homePage); return }
         tabs[current].stopLoading(); tabs[current].destroy()
-        tabs.removeAt(current); tabPrivate.removeAt(current); current = (current - 1).coerceAtLeast(0)
+        tabs.removeAt(current); tabPrivate.removeAt(current); tabHome.removeAt(current); current = (current - 1).coerceAtLeast(0)
         showActive(); updateTabCount()
     }
 
@@ -580,6 +662,7 @@ class MainActivity : Activity() {
         pendingWebPermission = null
         tabs.clear()
         tabPrivate.clear()
+        tabHome.clear()
         super.onDestroy()
     }
 
