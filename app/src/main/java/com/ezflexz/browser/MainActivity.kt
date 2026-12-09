@@ -1020,20 +1020,98 @@ class MainActivity : Activity() {
 
     private fun workspaceDialog() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            AlertDialog.Builder(this).setTitle("Multi-account workspaces")
-                .setMessage("Your Android System WebView does not support isolated profiles yet. Update Android System WebView or Chrome, then reopen EZ Browser.")
+            AlertDialog.Builder(this).setTitle("Branches & accounts")
+                .setMessage("Separate branch sessions require Android System WebView multi-profile support. Update Android System WebView or Chrome to enable isolated logins.")
                 .setPositiveButton("OK", null).show()
             return
         }
         val names = workspaceNames().toList().sortedWith(compareBy<String> { it != "Personal" }.thenBy { it.lowercase() })
-        AlertDialog.Builder(this).setTitle("Workspaces · separate logins")
-            .setItems(names.map { if (it == activeWorkspace) "✓  $it  (current)" else it }.toTypedArray()) { _, which ->
-                activeWorkspace = names[which]
-                prefs.edit().putString("workspace_active", activeWorkspace).apply()
-                addTab(homePage)
-            }
-            .setNeutralButton("Create workspace") { _, _ -> createWorkspaceDialog() }
+        val labels = names.map { name ->
+            (if (branchGuard.isProtected("branch:" + name)) "🔒  " else "") +
+                if (name == activeWorkspace) "$name  ·  Current" else name
+        }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Branches · separate sessions").setItems(labels) { _, which ->
+            val name = names[which]
+            val actions = arrayOf("Open branch", "Protect branch with PIN", "Remove branch protection")
+            AlertDialog.Builder(this).setTitle(name).setItems(actions) { _, action ->
+                when (action) {
+                    0 -> switchWorkspace(name)
+                    1 -> configureBranchProtection(name)
+                    2 -> removeBranchProtection(name)
+                }
+            }.setNegativeButton("Cancel", null).show()
+        }.setNeutralButton("Create branch") { _, _ -> createWorkspaceDialog() }
             .setNegativeButton("Close", null).show()
+    }
+
+    private fun switchWorkspace(name: String) {
+        val scope = "branch:" + name
+        if (!branchGuard.isProtected(scope)) {
+            activeWorkspace = name
+            prefs.edit().putString("workspace_active", name).apply()
+            addTab(homePage)
+            return
+        }
+        val pin = EditText(this).apply {
+            hint = "Enter branch PIN"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+        }
+        AlertDialog.Builder(this).setTitle("Protected branch")
+            .setMessage("Enter the PIN to open $name.")
+            .setView(pin).setPositiveButton("Unlock") { _, _ ->
+                when (branchGuard.verifyPin(scope, pin.text.toString())) {
+                    is BranchGuardStore.VerifyResult.Success -> {
+                        activeWorkspace = name
+                        prefs.edit().putString("workspace_active", name).apply()
+                        addTab(homePage)
+                    }
+                    is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
+                    else -> Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
+                }
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun configureBranchProtection(name: String) {
+        val choices = arrayOf("4-digit PIN", "6-digit PIN")
+        AlertDialog.Builder(this).setTitle("Protect branch · $name").setItems(choices) { _, selected ->
+            val count = if (selected == 0) 4 else 6
+            val pin = EditText(this).apply {
+                hint = "Create $count-digit PIN"
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+            }
+            AlertDialog.Builder(this).setTitle("Set branch PIN")
+                .setMessage("The branch PIN is stored in the encrypted BranchGuard vault on this device.")
+                .setView(pin).setPositiveButton("Save") { _, _ ->
+                    val value = pin.text.toString()
+                    if (value.length != count || value.any { !it.isDigit() }) {
+                        Toast.makeText(this, "Enter exactly $count digits", Toast.LENGTH_SHORT).show()
+                    } else {
+                        runCatching { branchGuard.configure("branch:" + name, value, count, false, false) }
+                            .onSuccess { Toast.makeText(this, "Branch protected", Toast.LENGTH_SHORT).show() }
+                            .onFailure { Toast.makeText(this, "Could not save branch protection", Toast.LENGTH_LONG).show() }
+                    }
+                }.setNegativeButton("Cancel", null).show()
+        }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun removeBranchProtection(name: String) {
+        val scope = "branch:" + name
+        if (!branchGuard.isProtected(scope)) {
+            Toast.makeText(this, "This branch is not protected", Toast.LENGTH_SHORT).show(); return
+        }
+        val pin = EditText(this).apply {
+            hint = "Enter current PIN"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+        }
+        AlertDialog.Builder(this).setTitle("Remove branch protection").setView(pin)
+            .setPositiveButton("Remove") { _, _ ->
+                if (branchGuard.disable(scope, pin.text.toString())) {
+                    Toast.makeText(this, "Branch protection removed", Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun createWorkspaceDialog() {
