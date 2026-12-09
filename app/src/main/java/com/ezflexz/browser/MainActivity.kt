@@ -25,6 +25,7 @@ import android.view.WindowInsets
 import android.window.OnBackInvokedCallback
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import java.util.UUID
 
 class MainActivity : Activity() {
     private val fg = Color.parseColor("#F4F7FF")
@@ -40,6 +41,8 @@ class MainActivity : Activity() {
     private val tabs = mutableListOf<WebView>()
     private val tabPrivate = mutableListOf<Boolean>()
     private val tabHome = mutableListOf<Boolean>()
+    private val tabGuardIds = mutableListOf<String>()
+    private lateinit var branchGuard: BranchGuardStore
     private var current = 0
     private var pageProgress = 0
     private var homePage = "https://www.google.com"
@@ -65,6 +68,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
+        branchGuard = BranchGuardStore(this)
         isDark = prefs.getBoolean("dark", true)
         accent = prefs.getInt("accent", Color.parseColor("#2F7BFF"))
         isDesktop = prefs.getBoolean("desktop", false)
@@ -110,10 +114,10 @@ class MainActivity : Activity() {
             }
             insets
         }
-        top = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(12),dp(16),dp(10)); setBackgroundColor(background()) }
+        top = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(14),dp(6),dp(14),dp(5)); setBackgroundColor(background()) }
         val brand = LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
-            setPadding(2, 2, 2, 10)
+            setPadding(2, 2, 2, 5)
         }
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.ic_launcher_foreground)
@@ -122,18 +126,17 @@ class MainActivity : Activity() {
             background = rounded(Color.parseColor("#0B0D12"), 14f)
             elevation = dp(5).toFloat()
         }
-        brand.addView(logo,LinearLayout.LayoutParams(dp(42),dp(42)))
+        brand.addView(logo,LinearLayout.LayoutParams(dp(36),dp(36)))
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(11),0,0,0) }
-        titleText=TextView(this).apply { text="EZ Browser"; textSize=15f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
+        titleText=TextView(this).apply { text="EZ Browser"; textSize=14f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brand.addView(info,LinearLayout.LayoutParams(0,-2,1f))
-        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(if(activeWorkspace.equals("Work", true)) Color.parseColor("#35D0BA") else Color.parseColor("#7DB2FF")); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(12),dp(12),dp(12),dp(12)); background=rounded(panel(),16f); minHeight=dp(48); minWidth=dp(72); setOnClickListener{workspaceDialog()} })
+        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(if(activeWorkspace.equals("Work", true)) Color.parseColor("#35D0BA") else Color.parseColor("#7DB2FF")); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(Color.parseColor("#111827"),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
         top.addView(brand)
         val bar=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
-            setPadding(dp(12),0,dp(8),0); background=rounded(Color.parseColor("#12FFFFFF"),18f)
-            elevation = dp(2).toFloat()
+            setPadding(dp(10),0,dp(6),0); background=rounded(Color.parseColor("#111827"),15f)
             contentDescription = "Search or enter a website address"
         }
         bar.addView(ImageView(this).apply {
@@ -144,14 +147,14 @@ class MainActivity : Activity() {
         address=EditText(this).apply { hint="Search or enter website";setHintTextColor(muted);setTextColor(textColor());textSize=14f;isSingleLine=true;imeOptions=EditorInfo.IME_ACTION_GO;setPadding(dp(6),0,dp(4),0);background=null }
         address.setOnEditorActionListener{_,act,_->if(act==EditorInfo.IME_ACTION_GO||act==EditorInfo.IME_ACTION_DONE){navigate(address.text.toString());true}else false}
         address.minHeight=dp(48)
-        bar.addView(address,LinearLayout.LayoutParams(0,dp(52),1f))
+        bar.addView(address,LinearLayout.LayoutParams(0,dp(46),1f))
         bar.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_refresh)
             imageTintList = android.content.res.ColorStateList.valueOf(accent)
             contentDescription = "Reload page"
             setOnClickListener { active()?.reload() }
-        }, LinearLayout.LayoutParams(dp(48), dp(52)))
-        val bp=LinearLayout.LayoutParams(-1,dp(54));bp.topMargin=dp(13);top.addView(bar,bp)
+        }, LinearLayout.LayoutParams(dp(42), dp(46)))
+        val bp=LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(7);top.addView(bar,bp)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
         top.addView(progressBar,LinearLayout.LayoutParams(-1,dp(2)));root.addView(top)
         host=FrameLayout(this);root.addView(host,LinearLayout.LayoutParams(-1,0,1f))
@@ -179,6 +182,7 @@ class MainActivity : Activity() {
                 "Home" -> R.drawable.ic_home
                 "New tab" -> R.drawable.ic_add
                 "Tabs" -> R.drawable.ic_tabs
+                "Side panel" -> R.drawable.ic_bookmark
                 else -> R.drawable.ic_menu
             }
             v.addView(ImageView(this).apply {
@@ -198,6 +202,7 @@ class MainActivity : Activity() {
         nav("⌂","Home"){openHome()}
         nav("+","New tab"){addTab("ezflexz://home")}
         nav("▢","Tabs"){showTabs()}
+        nav("▤","Side panel"){sidePanelDialog()}
         nav("⋯","Menu"){menu()}
         root.addView(bottom);setContentView(root)
         top.setOnClickListener { setChromeVisible(true) }
@@ -645,7 +650,7 @@ class MainActivity : Activity() {
             if (recentlyClosedTabs.size > 10) recentlyClosedTabs.removeAt(0)
         }
         web.stopLoading(); (web.parent as? ViewGroup)?.removeView(web); web.destroy()
-        tabs.removeAt(index); tabPrivate.removeAt(index); tabHome.removeAt(index)
+        tabs.removeAt(index); tabPrivate.removeAt(index); tabHome.removeAt(index); tabGuardIds.removeAt(index)
         if (tabs.isEmpty()) addTab("ezflexz://home") else {
             current = when { current > index -> current - 1; current == index -> (index - 1).coerceAtLeast(0); else -> current }
             showActive(); updateTabCount()
@@ -1076,6 +1081,7 @@ class MainActivity : Activity() {
         tabs.clear()
         tabPrivate.clear()
         tabHome.clear()
+        tabGuardIds.clear()
         super.onDestroy()
     }
 
