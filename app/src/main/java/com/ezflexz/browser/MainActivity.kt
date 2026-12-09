@@ -236,6 +236,15 @@ class MainActivity : Activity() {
         host.setOnClickListener { setChromeVisible(true) }
     }
 
+    private fun attachChromeReveal() {
+        if (!::chromeReveal.isInitialized) return
+        (chromeReveal.parent as? ViewGroup)?.removeView(chromeReveal)
+        host.addView(chromeReveal, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(12); marginEnd = dp(12)
+        })
+        chromeReveal.visibility = if (chromeVisible) View.GONE else View.VISIBLE
+    }
+
     private fun active(): WebView? = tabs.getOrNull(current)
     private fun showActiveIfNeeded() { if (::host.isInitialized && current in tabHome.indices) showActive() }
     private fun updateTabCount() {
@@ -445,16 +454,19 @@ class MainActivity : Activity() {
             pane(splitFirst, 1f)
             pane(splitSecond, 1f)
             host.addView(split, FrameLayout.LayoutParams(-1, -1))
+            attachChromeReveal()
             address.setText(active()?.url ?: "")
             titleText.text = "Split view · 2 pages"
             return
         }
         if (tabHome.getOrNull(current) == true) {
             host.addView(buildNativeHome(), FrameLayout.LayoutParams(-1, -1))
+            attachChromeReveal()
             address.setText("")
             titleText.text = "EZ Browser"
         } else active()?.let {
             host.addView(it, FrameLayout.LayoutParams(-1, -1))
+            attachChromeReveal()
             it.alpha = 0.94f
             it.animate().alpha(1f).setDuration(140).start()
             address.setText(it.url ?: "")
