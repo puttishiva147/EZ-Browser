@@ -67,6 +67,11 @@ class MainActivity : Activity() {
 
     private fun buildUi() {
         root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(background()) }
+        // Android 15/16 edge-to-edge: keep browser controls clear of status and navigation bars.
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
+            insets
+        }
         top = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,12,16,10); setBackgroundColor(background()) }
         val brand = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
         val logo = TextView(this).apply { text="EZ"; textSize=18f; gravity=Gravity.CENTER; setTextColor(Color.WHITE); typeface=Typeface.DEFAULT_BOLD; background=rounded(Color.rgb(40,105,220),14f) }
@@ -93,7 +98,7 @@ class MainActivity : Activity() {
         fun nav(g:String,t:String,fn:()->Unit){val v=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;minimumHeight=60;setPadding(2,5,2,5);isClickable=true;isFocusable=true;setBackgroundResource(android.R.drawable.list_selector_background);setOnClickListener{fn()}};v.addView(TextView(this).apply{text=g;textSize=22f;gravity=Gravity.CENTER;setTextColor(textColor())});v.addView(TextView(this).apply{text=t;textSize=10f;gravity=Gravity.CENTER;setTextColor(muted);maxLines=1});bottom.addView(v,LinearLayout.LayoutParams(0,60,1f))}
         nav("‹","Back"){active()?.let{if(it.canGoBack())it.goBack()}}
         nav("›","Next"){active()?.let{if(it.canGoForward())it.goForward()}}
-        nav("⌂","Home"){addTab("ezflexz://home")}
+        nav("⌂","Home"){navigate(homePage)}
         nav("+","New tab"){addTab("ezflexz://home")}
         nav("▢","Tabs"){showTabs()}
         nav("•••","More"){menu()}
@@ -103,8 +108,9 @@ class MainActivity : Activity() {
     private fun active(): WebView? = tabs.getOrNull(current)
     private fun updateTabCount() {
         if (::bottom.isInitialized) {
-            val v = bottom.getChildAt(4) as? TextView
-            v?.text = "▢ " + tabs.size
+            val tabItem = bottom.getChildAt(4) as? LinearLayout
+            val label = tabItem?.getChildAt(1) as? TextView
+            label?.text = "Tabs ${tabs.size}"
         }
     }
 
@@ -132,14 +138,17 @@ class MainActivity : Activity() {
                 val parsed = Uri.parse(url)
                 if (parsed.scheme == "ezflexz" && parsed.host == "search") { navigate(parsed.getQueryParameter("q") ?: ""); return true }
                 if (parsed.scheme == "ezflexz" && parsed.host == "home") { view?.loadDataWithBaseURL("https://ezflexz.local/",homeHtml(),"text/html","UTF-8",null); return true }
-                return parsed.scheme != "http" && parsed.scheme != "https"
+                if (parsed.scheme == "http" || parsed.scheme == "https") return false
+                return try { startActivity(Intent(Intent.ACTION_VIEW, parsed)); true } catch (_: Exception) { true }
             }
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { if(view==active()){address.setText(if(url?.startsWith("data:")==true) "" else url ?: "");progressBar.progress=5} }
             override fun onPageFinished(view: WebView?, url: String?) {
                 if (view == active()) { address.setText(if(url?.startsWith("data:")==true) "" else url ?: ""); progressBar.progress=100 }
-                if (view != null && url != null && !tabPrivate.getOrNull(tabs.indexOf(view)).orFalse()) {
+                val tabIndex = if (view == null) -1 else tabs.indexOf(view)
+                if (tabIndex >= 0 && url != null && !tabPrivate[tabIndex] && !url.startsWith("data:")) {
                     val h = prefs.getStringSet("history", emptySet())?.toMutableSet() ?: mutableSetOf()
-                    h.add(url); prefs.edit().putStringSet("history", h).apply()
+                    h.add(url)
+                    prefs.edit().putStringSet("history", h).apply()
                 }
             }
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
