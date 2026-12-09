@@ -18,6 +18,8 @@ import android.webkit.*
 import android.widget.*
 import android.graphics.drawable.GradientDrawable
 import android.view.ViewGroup
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 
 class MainActivity : Activity() {
     private val fg = Color.rgb(245, 247, 252)
@@ -38,6 +40,7 @@ class MainActivity : Activity() {
     private var isDesktop = false
     private var isDark = true
     private var accent = Color.rgb(255, 125, 55)
+    private var activeWorkspace = "Default"
 
     private fun background(): Int = if (isDark) Color.rgb(8, 10, 16) else Color.rgb(244, 246, 250)
     private fun panel(): Int = if (isDark) Color.rgb(22, 26, 38) else Color.WHITE
@@ -51,6 +54,7 @@ class MainActivity : Activity() {
         isDesktop = prefs.getBoolean("desktop", false)
         searchEngine = prefs.getString("engine", "Google") ?: "Google"
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
+        activeWorkspace = prefs.getString("workspace_active", "Default") ?: "Default"
         buildUi()
         addTab(homePage)
     }
@@ -116,6 +120,9 @@ class MainActivity : Activity() {
     @Suppress("SetJavaScriptEnabled")
     private fun addTab(url: String, incognito: Boolean = false) {
         val web = WebView(this)
+        if (!incognito && activeWorkspace != "Default" && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            try { WebViewCompat.setProfile(web, profileId(activeWorkspace)) } catch (_: Exception) { Toast.makeText(this, "Could not open isolated profile", Toast.LENGTH_LONG).show() }
+        }
         web.setBackgroundColor(background())
         web.settings.javaScriptEnabled = prefs.getBoolean("javascript", true)
         web.settings.domStorageEnabled = true
@@ -174,7 +181,7 @@ class MainActivity : Activity() {
     private fun showActive() {
         host.removeAllViews()
         active()?.let { host.addView(it, FrameLayout.LayoutParams(-1, -1)); address.setText(it.url ?: "") }
-        titleText.text = if (tabPrivate.getOrNull(current) == true) "EZFLEXZ  ·  PRIVATE" else "EZFLEXZ"
+        titleText.text = if (tabPrivate.getOrNull(current) == true) "EZFLEXZ  ·  PRIVATE" else "EZFLEXZ  ·  $activeWorkspace"
     }
 
     private fun navigate(raw: String) {
@@ -219,19 +226,20 @@ class MainActivity : Activity() {
     }
 
     private fun menu() {
-        val items = arrayOf("Bookmarks", "History", "Downloads", "New private tab", "Share page", "Find in page", "Customise browser", "Privacy & data", "Reload page", "Home")
+        val items = arrayOf("Workspaces & accounts", "Bookmarks", "History", "Downloads", "New private tab", "Share page", "Find in page", "Customise browser", "Privacy & data", "Reload page", "Home")
         AlertDialog.Builder(this).setTitle("EZflexz Browser").setItems(items) { _, i ->
             when (i) {
-                0 -> showSaved("bookmarks", "Bookmarks")
-                1 -> showSaved("history", "History")
-                2 -> try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { Toast.makeText(this, "Open Downloads from your phone", Toast.LENGTH_SHORT).show() }
-                3 -> addTab(homePage, true)
-                4 -> active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share page")) }
-                5 -> findOnPage()
-                6 -> settingsDialog()
-                7 -> privacyDialog()
-                8 -> active()?.reload()
-                9 -> navigate(homePage)
+                0 -> workspaceDialog()
+                1 -> showSaved("bookmarks", "Bookmarks")
+                2 -> showSaved("history", "History")
+                3 -> try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { Toast.makeText(this, "Open Downloads from your phone", Toast.LENGTH_SHORT).show() }
+                4 -> addTab(homePage, true)
+                5 -> active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share page")) }
+                6 -> findOnPage()
+                7 -> settingsDialog()
+                8 -> privacyDialog()
+                9 -> active()?.reload()
+                10 -> navigate(homePage)
             }
         }.show()
     }
@@ -249,6 +257,48 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle(title).setItems(values.toTypedArray()) { _, i -> addTab(values[i]) }
             .setNeutralButton("Clear list") { _, _ -> prefs.edit().remove(key).apply(); Toast.makeText(this, "$title cleared", Toast.LENGTH_SHORT).show() }
             .setNegativeButton("Close", null).show()
+    }
+
+    private fun profileId(name: String): String = "ezflexz_" + name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(32)
+
+    private fun workspaceNames(): MutableSet<String> =
+        (prefs.getStringSet("workspaces", setOf("Default")) ?: setOf("Default")).toMutableSet().apply { add("Default") }
+
+    private fun workspaceDialog() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            AlertDialog.Builder(this).setTitle("Multi-account workspaces")
+                .setMessage("Your Android System WebView does not support isolated profiles yet. Update Android System WebView or Chrome, then reopen EZflexz Browser.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val names = workspaceNames().toList().sortedWith(compareBy<String> { it != "Default" }.thenBy { it.lowercase() })
+        AlertDialog.Builder(this).setTitle("Workspaces · separate logins")
+            .setItems(names.map { if (it == activeWorkspace) "✓  $it  (current)" else it }.toTypedArray()) { _, which ->
+                activeWorkspace = names[which]
+                prefs.edit().putString("workspace_active", activeWorkspace).apply()
+                addTab(homePage)
+            }
+            .setNeutralButton("Create workspace") { _, _ -> createWorkspaceDialog() }
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun createWorkspaceDialog() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            Toast.makeText(this, "Update Android System WebView to enable isolated profiles", Toast.LENGTH_LONG).show()
+            return
+        }
+        val field = EditText(this).apply { hint = "e.g. Netlify — STG"; setTextColor(textColor()); setPadding(24, 16, 24, 16) }
+        AlertDialog.Builder(this).setTitle("Create separate workspace").setMessage("Each workspace gets its own website login, cookies and site data.")
+            .setView(field).setPositiveButton("Create") { _, _ ->
+                val name = field.text.toString().trim().take(40)
+                if (name.isBlank() || name.equals("Default", true)) {
+                    Toast.makeText(this, "Choose another workspace name", Toast.LENGTH_SHORT).show()
+                } else {
+                    val names = workspaceNames(); names.add(name)
+                    prefs.edit().putStringSet("workspaces", names).putString("workspace_active", name).apply()
+                    activeWorkspace = name; addTab(homePage)
+                }
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun settingsDialog() {
