@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private lateinit var top: LinearLayout
     private lateinit var bottom: LinearLayout
     private lateinit var titleText: TextView
+    private lateinit var progressBar: ProgressBar
     private val tabs = mutableListOf<WebView>()
     private val tabPrivate = mutableListOf<Boolean>()
     private var current = 0
@@ -55,58 +56,47 @@ class MainActivity : Activity() {
         searchEngine = prefs.getString("engine", "Google") ?: "Google"
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
         activeWorkspace = prefs.getString("workspace_active", "Default") ?: "Default"
+        window.statusBarColor = background()
+        window.navigationBarColor = panel()
         buildUi()
-        addTab(homePage)
+        addTab("ezflexz://home")
     }
 
     private fun rounded(color: Int, radius: Float = 18f): GradientDrawable =
         GradientDrawable().apply { setColor(color); cornerRadius = radius }
 
     private fun buildUi() {
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
-        top = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 9, 12, 8); setBackgroundColor(background()) }
-        val brandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        titleText = TextView(this).apply {
-            text = "EZFLEXZ"; textSize = 17f; setTextColor(textColor())
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); letterSpacing = 0.12f
-        }
-        val privateLabel = TextView(this).apply { text = "PRIVATE"; textSize = 9f; setTextColor(accent); visibility = View.GONE; setPadding(8, 4, 8, 4) }
-        brandRow.addView(titleText, LinearLayout.LayoutParams(0, 38, 1f))
-        brandRow.addView(privateLabel)
-        top.addView(brandRow)
-        address = EditText(this).apply {
-            hint = "Search or enter address"; setHintTextColor(muted); setTextColor(textColor())
-            textSize = 14f; isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_GO
-            setPadding(14, 0, 14, 0); background = rounded(panel(), 16f)
-        }
-        address.setOnEditorActionListener { _, action, _ ->
-            if (action == EditorInfo.IME_ACTION_GO || action == EditorInfo.IME_ACTION_DONE) { navigate(address.text.toString()); true } else false
-        }
-        top.addView(address, LinearLayout.LayoutParams(-1, 48))
-        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100; progress = 0; progressTintList = android.content.res.ColorStateList.valueOf(accent)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(background())
-        }
-        top.addView(progress, LinearLayout.LayoutParams(-1, 2))
-        root.addView(top)
-        host = FrameLayout(this)
-        root.addView(host, LinearLayout.LayoutParams(-1, 0, 1f))
-        bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(3, 4, 3, 4); setBackgroundColor(panel()) }
-        fun nav(label: String, action: () -> Unit) {
-            val v = TextView(this).apply {
-                text = label; textSize = 12f; gravity = Gravity.CENTER; setTextColor(textColor())
-                setPadding(2, 10, 2, 10); setOnClickListener { action() }
-            }
-            bottom.addView(v, LinearLayout.LayoutParams(0, 48, 1f))
-        }
-        nav("‹") { active()?.let { if (it.canGoBack()) it.goBack() } }
-        nav("›") { active()?.let { if (it.canGoForward()) it.goForward() } }
-        nav("⌂") { navigate(homePage) }
-        nav("+") { addTab(homePage) }
-        nav("▢ " + tabs.size) { showTabs() }
-        nav("⋮") { menu() }
-        root.addView(bottom)
-        setContentView(root)
+        root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(background()) }
+        top = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,12,16,10); setBackgroundColor(background()) }
+        val brand = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+        val logo = TextView(this).apply { text="EZ"; textSize=18f; gravity=Gravity.CENTER; setTextColor(Color.WHITE); typeface=Typeface.DEFAULT_BOLD; background=rounded(Color.rgb(40,105,220),14f) }
+        brand.addView(logo,LinearLayout.LayoutParams(42,42))
+        val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(11,0,0,0) }
+        titleText=TextView(this).apply { text="EZflexz Browser"; textSize=17f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD }
+        info.addView(titleText)
+        info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
+        brand.addView(info,LinearLayout.LayoutParams(0,-2,1f))
+        brand.addView(TextView(this).apply { text="▣  "+activeWorkspace; textSize=11f; setTextColor(accent); setPadding(11,9,11,9); background=rounded(panel(),16f); setOnClickListener{workspaceDialog()} })
+        top.addView(brand)
+        val bar=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(12,0,8,0); background=rounded(panel(),16f) }
+        bar.addView(TextView(this).apply{text="⌕";textSize=22f;setTextColor(muted);gravity=Gravity.CENTER},LinearLayout.LayoutParams(28,48))
+        address=EditText(this).apply { hint="Search or enter website";setHintTextColor(muted);setTextColor(textColor());textSize=14f;isSingleLine=true;imeOptions=EditorInfo.IME_ACTION_GO;setPadding(6,0,4,0);background=null }
+        address.setOnEditorActionListener{_,act,_->if(act==EditorInfo.IME_ACTION_GO||act==EditorInfo.IME_ACTION_DONE){navigate(address.text.toString());true}else false}
+        bar.addView(address,LinearLayout.LayoutParams(0,48,1f))
+        bar.addView(TextView(this).apply{text="↻";textSize=21f;setTextColor(accent);gravity=Gravity.CENTER;setOnClickListener{active()?.reload()}},LinearLayout.LayoutParams(32,48))
+        val bp=LinearLayout.LayoutParams(-1,50);bp.topMargin=13;top.addView(bar,bp)
+        progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
+        top.addView(progressBar,LinearLayout.LayoutParams(-1,2));root.addView(top)
+        host=FrameLayout(this);root.addView(host,LinearLayout.LayoutParams(-1,0,1f))
+        bottom=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER;setPadding(4,5,4,5);setBackgroundColor(panel())}
+        fun nav(g:String,t:String,fn:()->Unit){val v=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setOnClickListener{fn()}};v.addView(TextView(this).apply{text=g;textSize=21f;gravity=Gravity.CENTER;setTextColor(textColor())});v.addView(TextView(this).apply{text=t;textSize=9f;gravity=Gravity.CENTER;setTextColor(muted)});bottom.addView(v,LinearLayout.LayoutParams(0,52,1f))}
+        nav("‹","Back"){active()?.let{if(it.canGoBack())it.goBack()}}
+        nav("›","Next"){active()?.let{if(it.canGoForward())it.goForward()}}
+        nav("⌂","Home"){addTab("ezflexz://home")}
+        nav("+","New tab"){addTab("ezflexz://home")}
+        nav("▢","Tabs"){showTabs()}
+        nav("•••","More"){menu()}
+        root.addView(bottom);setContentView(root)
     }
 
     private fun active(): WebView? = tabs.getOrNull(current)
@@ -135,11 +125,9 @@ class MainActivity : Activity() {
         web.settings.userAgentString = if (isDesktop) WebSettings.getDefaultUserAgent(this).replace("Mobile", "Desktop").replace("Android", "X11") else WebSettings.getDefaultUserAgent(this)
         if (incognito) { web.settings.cacheMode = WebSettings.LOAD_NO_CACHE; web.clearCache(true) }
         web.webViewClient = object : WebViewClient() {
-            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                if (view == active()) address.setText(url ?: "")
-            }
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { if(view==active()){address.setText(if(url?.startsWith("data:")==true) "" else url ?: "");progressBar.progress=5} }
             override fun onPageFinished(view: WebView?, url: String?) {
-                if (view == active()) address.setText(url ?: "")
+                if (view == active()) { address.setText(if(url?.startsWith("data:")==true) "" else url ?: ""); progressBar.progress=100 }
                 if (view != null && url != null && !tabPrivate.getOrNull(tabs.indexOf(view)).orFalse()) {
                     val h = prefs.getStringSet("history", emptySet())?.toMutableSet() ?: mutableSetOf()
                     h.add(url); prefs.edit().putStringSet("history", h).apply()
@@ -147,6 +135,7 @@ class MainActivity : Activity() {
             }
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val u = request?.url ?: return false
+                if (u.scheme == "ezflexz" && u.host == "search") { navigate(u.getQueryParameter("q") ?: ""); return true }
                 if (u.scheme == "http" || u.scheme == "https") return false
                 return try { startActivity(Intent(Intent.ACTION_VIEW, u)); true } catch (_: Exception) { true }
             }
@@ -154,7 +143,7 @@ class MainActivity : Activity() {
         web.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 pageProgress = newProgress
-                titleText.text = if (newProgress < 100) "EZFLEXZ  ·  $newProgress%" else "EZFLEXZ"
+                progressBar.progress = newProgress
             }
             override fun onReceivedTitle(view: WebView?, title: String?) {
                 if (view == active() && !title.isNullOrBlank()) titleText.text = "EZFLEXZ"
@@ -174,14 +163,49 @@ class MainActivity : Activity() {
         }
         tabs.add(web); tabPrivate.add(incognito); current = tabs.lastIndex
         showActive()
-        web.loadUrl(url)
+        if(url=="ezflexz://home") web.loadDataWithBaseURL("https://ezflexz.local/",homeHtml(),"text/html","UTF-8",null) else web.loadUrl(url)
         updateTabCount()
     }
 
     private fun showActive() {
         host.removeAllViews()
         active()?.let { host.addView(it, FrameLayout.LayoutParams(-1, -1)); address.setText(it.url ?: "") }
-        titleText.text = if (tabPrivate.getOrNull(current) == true) "EZFLEXZ  ·  PRIVATE" else "EZFLEXZ  ·  $activeWorkspace"
+        titleText.text = if (tabPrivate.getOrNull(current) == true) "Private browsing" else "EZflexz Browser"
+    }
+
+    private fun homeHtml(): String {
+        val bg=if(isDark) "#0b0e16" else "#f4f6fb"
+        val card=if(isDark) "#171d2b" else "#ffffff"
+        val fg=if(isDark) "#f4f6fc" else "#172033"
+        val mutedHtml=if(isDark) "#9ba8bd" else "#68758b"
+        val ac=String.format("#%06X",0xFFFFFF and accent)
+        return """
+        <html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+        *{box-sizing:border-box}body{margin:0;padding:25px 18px;background:$bg;color:$fg;font-family:Arial}
+        .eyebrow{font-size:11px;color:$mutedHtml;letter-spacing:2px;font-weight:bold;margin-top:10px}
+        h1{font-size:32px;line-height:1.1;margin:10px 0 8px;letter-spacing:-1px}.sub{font-size:13px;color:$mutedHtml;margin-bottom:24px}
+        form{display:flex;padding:7px;background:$card;border:1px solid ${ac}66;border-radius:17px}
+        input{flex:1;min-width:0;background:transparent;color:$fg;border:0;outline:0;padding:10px;font-size:14px}
+        button{border:0;background:$ac;color:white;border-radius:12px;padding:0 16px;font-weight:bold}
+        .heading{display:flex;justify-content:space-between;margin:27px 2px 13px;font-size:14px;font-weight:bold}.heading small{color:$mutedHtml;font-size:10px}
+        .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.tile{background:$card;border:1px solid ${ac}22;border-radius:16px;text-decoration:none;color:$fg;text-align:center;padding:17px 4px;min-height:88px}
+        .ico{display:block;font-size:23px;margin-bottom:8px}.name{font-size:12px;font-weight:bold}
+        .workspace{margin-top:23px;padding:16px;border-radius:17px;background:linear-gradient(130deg,${ac}30,${ac}08);border:1px solid ${ac}55}
+        .workspace b{font-size:14px}.workspace p{font-size:12px;color:$mutedHtml;margin:7px 0 0}
+        .foot{text-align:center;color:$mutedHtml;font-size:10px;letter-spacing:1px;margin-top:27px}
+        </style></head><body><div class="eyebrow">WELCOME TO</div><h1>Browse beyond.<br><span style="color:$ac">EZflexz.</span></h1>
+        <div class="sub">Your space for work, discovery and everything online.</div>
+        <form action="ezflexz://search"><input name="q" placeholder="Search anything or enter a URL"><button>Search</button></form>
+        <div class="heading">Quick access <small>YOUR EVERYDAY WEB</small></div><div class="grid">
+        <a class="tile" href="https://www.google.com"><span class="ico">⌕</span><span class="name">Google</span></a>
+        <a class="tile" href="https://www.youtube.com"><span class="ico">▶</span><span class="name">YouTube</span></a>
+        <a class="tile" href="https://chatgpt.com"><span class="ico">✦</span><span class="name">ChatGPT</span></a>
+        <a class="tile" href="https://claude.ai"><span class="ico">✳</span><span class="name">Claude</span></a>
+        <a class="tile" href="https://app.netlify.com"><span class="ico">◆</span><span class="name">Netlify</span></a>
+        <a class="tile" href="https://vercel.com/dashboard"><span class="ico">▲</span><span class="name">Vercel</span></a></div>
+        <div class="workspace"><b>▣  $activeWorkspace workspace</b><p>Tap the workspace chip above to switch between separate account sessions.</p></div>
+        <div class="foot">EZFLEXZ BROWSER  ·  MADE FOR YOUR FLOW</div></body></html>
+        """.trimIndent()
     }
 
     private fun navigate(raw: String) {
