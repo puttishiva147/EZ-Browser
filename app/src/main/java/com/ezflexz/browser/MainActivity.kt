@@ -722,31 +722,43 @@ class MainActivity : Activity() {
 
     private fun configureTabProtection(index: Int) {
         if (index !in tabs.indices) return
-        val digits = arrayOf("4-digit PIN", "6-digit PIN")
-        AlertDialog.Builder(this).setTitle("Protect tab")
-            .setItems(digits) { _, selected ->
-                val count = if (selected == 0) 4 else 6
-                val pin = EditText(this).apply {
-                    hint = "Create $count-digit PIN"
-                    inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                    setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
-                }
-                AlertDialog.Builder(this).setTitle("Set tab PIN").setMessage("This PIN protects access to this tab on this device.")
-                    .setView(pin).setPositiveButton("Save") { _, _ ->
-                        val value = pin.text.toString()
-                        if (value.length != count || value.any { !it.isDigit() }) {
-                            Toast.makeText(this, "Enter exactly $count digits", Toast.LENGTH_SHORT).show()
-                        } else {
-                            runCatching { branchGuard.configure("tab:" + tabGuardIds[index], value, count, false, false) }
-                                .onSuccess {
-                                    Toast.makeText(this, "Tab protected", Toast.LENGTH_SHORT).show()
-                                    if (index == current) { if (tabs.size > 1) switchToTab(if (index == 0) 1 else 0) else addTab("ezflexz://home") }
-                                    showTabs()
-                                }
-                                .onFailure { Toast.makeText(this, "Could not save tab protection", Toast.LENGTH_LONG).show() }
-                        }
-                    }.setNegativeButton("Cancel", null).show()
-            }.setNegativeButton("Cancel", null).show()
+        configureProtection("tab:" + tabGuardIds[index], "Protect tab", "Tab protected") {
+            if (index == current) { if (tabs.size > 1) switchToTab(if (index == 0) 1 else 0) else addTab("ezflexz://home") }
+            showTabs()
+        }
+    }
+
+    private fun configureProtection(scope: String, title: String, successMessage: String, afterSave: () -> Unit) {
+        val choices = arrayOf("4-digit PIN", "6-digit PIN", "Fingerprint with PIN fallback", "PIN + fingerprint")
+        AlertDialog.Builder(this).setTitle(title).setItems(choices) { _, selected ->
+            val digits = if (selected == 0) 4 else 6
+            val useBiometric = selected >= 2
+            if (useBiometric && BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
+                Toast.makeText(this, "Set up a fingerprint in Android Settings first. Choose PIN protection for now.", Toast.LENGTH_LONG).show()
+                return@setItems
+            }
+            val pin = EditText(this).apply {
+                hint = "Create " + digits + "-digit PIN"
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+            }
+            val detail = when (selected) {
+                2 -> "Fingerprint unlock is enabled. Your PIN remains available as a fallback."
+                3 -> "Both your fingerprint and PIN are required each time you unlock."
+                else -> "Your PIN is stored as a salted hash in the encrypted local vault."
+            }
+            AlertDialog.Builder(this).setTitle("Set protection").setMessage(detail).setView(pin)
+                .setPositiveButton("Save") { _, _ ->
+                    val value = pin.text.toString()
+                    if (value.length != digits || value.any { !it.isDigit() }) {
+                        Toast.makeText(this, "Enter exactly " + digits + " digits", Toast.LENGTH_SHORT).show()
+                    } else {
+                        runCatching { branchGuard.configure(scope, value, digits, useBiometric, selected == 3) }
+                            .onSuccess { Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show(); afterSave() }
+                            .onFailure { Toast.makeText(this, "Could not save protection", Toast.LENGTH_LONG).show() }
+                    }
+                }.setNegativeButton("Cancel", null).show()
+        }.setNegativeButton("Cancel", null).show()
     }
 
     private fun removeTabProtection(index: Int) {
@@ -1101,61 +1113,23 @@ class MainActivity : Activity() {
 
     private fun switchWorkspace(name: String) {
         val scope = "branch:" + name
-        if (!branchGuard.isProtected(scope)) {
+        fun openBranch() {
             activeWorkspace = name
             prefs.edit().putString("workspace_active", name).apply()
             addTab(homePage)
-            return
         }
-        val pin = EditText(this).apply {
-            hint = "Enter branch PIN"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
-        }
-        AlertDialog.Builder(this).setTitle("Protected branch")
-            .setMessage("Enter the PIN to open $name.")
-            .setView(pin).setPositiveButton("Unlock") { _, _ ->
-                when (branchGuard.verifyPin(scope, pin.text.toString())) {
-                    is BranchGuardStore.VerifyResult.Success -> {
-                        activeWorkspace = name
-                        prefs.edit().putString("workspace_active", name).apply()
-                        addTab(homePage)
-                    }
-                    is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
-                    else -> Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
-                }
-            }.setNegativeButton("Cancel", null).show()
+        if (!branchGuard.isProtected(scope)) { openBranch(); return }
+        unlockProtectedScope(scope, "Unlock branch · " + name) { openBranch() }
     }
 
     private fun configureBranchProtection(name: String) {
-        val choices = arrayOf("4-digit PIN", "6-digit PIN")
-        AlertDialog.Builder(this).setTitle("Protect branch · $name").setItems(choices) { _, selected ->
-            val count = if (selected == 0) 4 else 6
-            val pin = EditText(this).apply {
-                hint = "Create $count-digit PIN"
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+        configureProtection("branch:" + name, "Protect branch · " + name, "Branch protected") {
+            if (activeWorkspace.equals(name, true) && !name.equals("Personal", true)) {
+                activeWorkspace = "Personal"
+                prefs.edit().putString("workspace_active", activeWorkspace).apply()
+                addTab(homePage)
             }
-            AlertDialog.Builder(this).setTitle("Set branch PIN")
-                .setMessage("The branch PIN is stored in the encrypted BranchGuard vault on this device.")
-                .setView(pin).setPositiveButton("Save") { _, _ ->
-                    val value = pin.text.toString()
-                    if (value.length != count || value.any { !it.isDigit() }) {
-                        Toast.makeText(this, "Enter exactly $count digits", Toast.LENGTH_SHORT).show()
-                    } else {
-                        runCatching { branchGuard.configure("branch:" + name, value, count, false, false) }
-                            .onSuccess {
-                                Toast.makeText(this, "Branch protected", Toast.LENGTH_SHORT).show()
-                                if (activeWorkspace.equals(name, true) && !name.equals("Personal", true)) {
-                                    activeWorkspace = "Personal"
-                                    prefs.edit().putString("workspace_active", activeWorkspace).apply()
-                                    addTab(homePage)
-                                }
-                            }
-                            .onFailure { Toast.makeText(this, "Could not save branch protection", Toast.LENGTH_LONG).show() }
-                    }
-                }.setNegativeButton("Cancel", null).show()
-        }.setNegativeButton("Cancel", null).show()
+        }
     }
 
     private fun removeBranchProtection(name: String) {
