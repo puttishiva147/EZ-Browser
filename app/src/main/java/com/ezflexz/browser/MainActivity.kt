@@ -104,7 +104,7 @@ class MainActivity : Activity() {
             }
             insets
         }
-        top = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,12,16,10); setBackgroundColor(background()) }
+        top = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(12),dp(16),dp(10)); setBackgroundColor(background()) }
         val brand = LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
             setPadding(2, 2, 2, 10)
@@ -114,33 +114,33 @@ class MainActivity : Activity() {
             typeface=Typeface.DEFAULT_BOLD; background=rounded(accent,14f)
             contentDescription = "EZflexz Browser"
         }
-        brand.addView(logo,LinearLayout.LayoutParams(42,42))
-        val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(11,0,0,0) }
+        brand.addView(logo,LinearLayout.LayoutParams(dp(42),dp(42)))
+        val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(11),0,0,0) }
         titleText=TextView(this).apply { text="EZflexz Browser"; textSize=17f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD }
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brand.addView(info,LinearLayout.LayoutParams(0,-2,1f))
-        brand.addView(TextView(this).apply { text="▣  "+activeWorkspace; textSize=12f; setTextColor(accent); maxWidth=124; maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(12,12,12,12); background=rounded(panel(),16f); minHeight=48; minWidth=72; setOnClickListener{workspaceDialog()} })
+        brand.addView(TextView(this).apply { text="▣  "+activeWorkspace; textSize=12f; setTextColor(accent); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(12),dp(12),dp(12),dp(12)); background=rounded(panel(),16f); minHeight=dp(48); minWidth=dp(72); setOnClickListener{workspaceDialog()} })
         top.addView(brand)
         val bar=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
-            setPadding(12,0,8,0); background=rounded(panel(),18f)
+            setPadding(dp(12),0,dp(8),0); background=rounded(panel(),18f)
             elevation = dp(2).toFloat()
             contentDescription = "Search or enter a website address"
         }
-        bar.addView(TextView(this).apply{text="⌕";textSize=22f;setTextColor(muted);gravity=Gravity.CENTER},LinearLayout.LayoutParams(28,48))
-        address=EditText(this).apply { hint="Search or enter website";setHintTextColor(muted);setTextColor(textColor());textSize=14f;isSingleLine=true;imeOptions=EditorInfo.IME_ACTION_GO;setPadding(6,0,4,0);background=null }
+        bar.addView(TextView(this).apply{text="⌕";textSize=22f;setTextColor(muted);gravity=Gravity.CENTER},LinearLayout.LayoutParams(dp(28),dp(48)))
+        address=EditText(this).apply { hint="Search or enter website";setHintTextColor(muted);setTextColor(textColor());textSize=14f;isSingleLine=true;imeOptions=EditorInfo.IME_ACTION_GO;setPadding(dp(6),0,dp(4),0);background=null }
         address.setOnEditorActionListener{_,act,_->if(act==EditorInfo.IME_ACTION_GO||act==EditorInfo.IME_ACTION_DONE){navigate(address.text.toString());true}else false}
-        address.minHeight=48
-        bar.addView(address,LinearLayout.LayoutParams(0,52,1f))
-        bar.addView(TextView(this).apply{text="↻";textSize=23f;setTextColor(accent);gravity=Gravity.CENTER;minWidth=48;minHeight=48;setOnClickListener{active()?.reload()}},LinearLayout.LayoutParams(48,52))
-        val bp=LinearLayout.LayoutParams(-1,54);bp.topMargin=13;top.addView(bar,bp)
+        address.minHeight=dp(48)
+        bar.addView(address,LinearLayout.LayoutParams(0,dp(52),1f))
+        bar.addView(TextView(this).apply{text="↻";textSize=23f;setTextColor(accent);gravity=Gravity.CENTER;minWidth=dp(48);minHeight=dp(48);setOnClickListener{active()?.reload()}},LinearLayout.LayoutParams(dp(48),dp(52)))
+        val bp=LinearLayout.LayoutParams(-1,dp(54));bp.topMargin=dp(13);top.addView(bar,bp)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
-        top.addView(progressBar,LinearLayout.LayoutParams(-1,2));root.addView(top)
+        top.addView(progressBar,LinearLayout.LayoutParams(-1,dp(2)));root.addView(top)
         host=FrameLayout(this);root.addView(host,LinearLayout.LayoutParams(-1,0,1f))
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(4,4,4,4); setBackgroundColor(panel()); elevation=dp(8).toFloat()
+            setPadding(dp(4),dp(4),dp(4),dp(4)); setBackgroundColor(panel()); elevation=dp(8).toFloat()
         }
         fun nav(g:String,t:String,fn:()->Unit) {
             val v=LinearLayout(this).apply {
