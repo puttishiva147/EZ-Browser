@@ -3,86 +3,137 @@ package com.ezflexz.browser
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.DownloadManager
-import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.webkit.*
 import android.widget.*
+import android.graphics.drawable.GradientDrawable
 import android.view.ViewGroup
 
 class MainActivity : Activity() {
-    private val bg = Color.rgb(8, 10, 16)
-    private val panel = Color.rgb(22, 26, 38)
     private val fg = Color.rgb(245, 247, 252)
+    private val muted = Color.rgb(155, 163, 180)
     private lateinit var address: EditText
     private lateinit var host: FrameLayout
     private lateinit var prefs: android.content.SharedPreferences
+    private lateinit var root: LinearLayout
+    private lateinit var top: LinearLayout
+    private lateinit var bottom: LinearLayout
+    private lateinit var titleText: TextView
     private val tabs = mutableListOf<WebView>()
+    private val tabPrivate = mutableListOf<Boolean>()
     private var current = 0
-    private var privateTab = false
+    private var pageProgress = 0
+    private var homePage = "https://www.google.com"
+    private var searchEngine = "Google"
+    private var isDesktop = false
+    private var isDark = true
+    private var accent = Color.rgb(255, 125, 55)
+
+    private fun background(): Int = if (isDark) Color.rgb(8, 10, 16) else Color.rgb(244, 246, 250)
+    private fun panel(): Int = if (isDark) Color.rgb(22, 26, 38) else Color.WHITE
+    private fun textColor(): Int = if (isDark) fg else Color.rgb(25, 29, 39)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(12, 12, 12, 10) }
-        val logo = TextView(this).apply {
-            text = "EZFLEXZ"; textSize = 16f; setTextColor(fg)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            setPadding(0, 0, 12, 0)
+        isDark = prefs.getBoolean("dark", true)
+        accent = prefs.getInt("accent", Color.rgb(255, 125, 55))
+        isDesktop = prefs.getBoolean("desktop", false)
+        searchEngine = prefs.getString("engine", "Google") ?: "Google"
+        homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
+        buildUi()
+        addTab(homePage)
+    }
+
+    private fun rounded(color: Int, radius: Float = 18f): GradientDrawable =
+        GradientDrawable().apply { setColor(color); cornerRadius = radius }
+
+    private fun buildUi() {
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
+        top = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 9, 12, 8); setBackgroundColor(background()) }
+        val brandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        titleText = TextView(this).apply {
+            text = "EZFLEXZ"; textSize = 17f; setTextColor(textColor())
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); letterSpacing = 0.12f
         }
+        val privateLabel = TextView(this).apply { text = "PRIVATE"; textSize = 9f; setTextColor(accent); visibility = View.GONE; setPadding(8, 4, 8, 4) }
+        brandRow.addView(titleText, LinearLayout.LayoutParams(0, 38, 1f))
+        brandRow.addView(privateLabel)
+        top.addView(brandRow)
         address = EditText(this).apply {
-            hint = "Search or enter website"; setHintTextColor(Color.GRAY); setTextColor(fg)
+            hint = "Search or enter address"; setHintTextColor(muted); setTextColor(textColor())
             textSize = 14f; singleLine = true; imeOptions = EditorInfo.IME_ACTION_GO
-            setPadding(14, 0, 14, 0); setBackgroundColor(panel)
+            setPadding(14, 0, 14, 0); background = rounded(panel(), 16f)
         }
         address.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_GO || action == EditorInfo.IME_ACTION_DONE) { navigate(address.text.toString()); true } else false
         }
-        top.addView(logo)
-        top.addView(address, LinearLayout.LayoutParams(0, 48, 1f))
+        top.addView(address, LinearLayout.LayoutParams(-1, 48))
+        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = 0; progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(background())
+        }
+        top.addView(progress, LinearLayout.LayoutParams(-1, 2))
         root.addView(top)
         host = FrameLayout(this)
         root.addView(host, LinearLayout.LayoutParams(-1, 0, 1f))
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(4, 6, 4, 6); setBackgroundColor(panel) }
-        fun button(label: String, action: () -> Unit) {
-            val v = TextView(this).apply { text = label; textSize = 14f; gravity = Gravity.CENTER; setTextColor(fg); setPadding(5, 12, 5, 12); setOnClickListener { action() } }
-            bar.addView(v, LinearLayout.LayoutParams(0, 48, 1f))
+        bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(3, 4, 3, 4); setBackgroundColor(panel()) }
+        fun nav(label: String, action: () -> Unit) {
+            val v = TextView(this).apply {
+                text = label; textSize = 12f; gravity = Gravity.CENTER; setTextColor(textColor())
+                setPadding(2, 10, 2, 10); setOnClickListener { action() }
+            }
+            bottom.addView(v, LinearLayout.LayoutParams(0, 48, 1f))
         }
-        button("‹") { active()?.let { if (it.canGoBack()) it.goBack() } }
-        button("›") { active()?.let { if (it.canGoForward()) it.goForward() } }
-        button("+") { addTab("https://www.google.com") }
-        button("Tabs") { showTabs() }
-        button("★") { bookmark() }
-        button("⋮") { menu() }
-        root.addView(bar)
+        nav("‹") { active()?.let { if (it.canGoBack()) it.goBack() } }
+        nav("›") { active()?.let { if (it.canGoForward()) it.goForward() } }
+        nav("⌂") { navigate(homePage) }
+        nav("+") { addTab(homePage) }
+        nav("▢ " + tabs.size) { showTabs() }
+        nav("⋮") { menu() }
+        root.addView(bottom)
         setContentView(root)
-        addTab("https://www.google.com")
     }
 
     private fun active(): WebView? = tabs.getOrNull(current)
+    private fun updateTabCount() {
+        if (::bottom.isInitialized) {
+            val v = bottom.getChildAt(4) as? TextView
+            v?.text = "▢ " + tabs.size
+        }
+    }
 
     @Suppress("SetJavaScriptEnabled")
     private fun addTab(url: String, incognito: Boolean = false) {
-        privateTab = incognito
         val web = WebView(this)
-        web.setBackgroundColor(bg)
-        web.settings.javaScriptEnabled = true
+        web.setBackgroundColor(background())
+        web.settings.javaScriptEnabled = prefs.getBoolean("javascript", true)
         web.settings.domStorageEnabled = true
         web.settings.loadsImagesAutomatically = true
         web.settings.allowFileAccess = false
         web.settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        web.settings.useWideViewPort = true
+        web.settings.loadWithOverviewMode = true
+        web.settings.defaultFontSize = prefs.getInt("font", 16)
+        web.settings.userAgentString = if (isDesktop) WebSettings.getDefaultUserAgent(this).replace("Mobile", "Desktop").replace("Android", "X11") else WebSettings.getDefaultUserAgent(this)
         if (incognito) { web.settings.cacheMode = WebSettings.LOAD_NO_CACHE; web.clearCache(true) }
         web.webViewClient = object : WebViewClient() {
-            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { address.setText(url ?: "") }
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                if (view == active()) address.setText(url ?: "")
+            }
             override fun onPageFinished(view: WebView?, url: String?) {
-                address.setText(url ?: "")
-                if (!privateTab && url != null) {
+                if (view == active()) address.setText(url ?: "")
+                if (view != null && url != null && !tabPrivate.getOrNull(tabs.indexOf(view)).orFalse()) {
                     val h = prefs.getStringSet("history", emptySet())?.toMutableSet() ?: mutableSetOf()
                     h.add(url); prefs.edit().putStringSet("history", h).apply()
                 }
@@ -93,11 +144,20 @@ class MainActivity : Activity() {
                 return try { startActivity(Intent(Intent.ACTION_VIEW, u)); true } catch (_: Exception) { true }
             }
         }
-        web.webChromeClient = WebChromeClient()
-        web.setDownloadListener { downloadUrl, _, disposition, mime, _ ->
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                pageProgress = newProgress
+                titleText.text = if (newProgress < 100) "EZFLEXZ  ·  $newProgress%" else "EZFLEXZ"
+            }
+            override fun onReceivedTitle(view: WebView?, title: String?) {
+                if (view == active() && !title.isNullOrBlank()) titleText.text = "EZFLEXZ"
+            }
+        }
+        web.setDownloadListener { downloadUrl, userAgent, disposition, mime, _ ->
             try {
                 val request = DownloadManager.Request(Uri.parse(downloadUrl))
                     .setMimeType(mime)
+                    .addRequestHeader("User-Agent", userAgent)
                     .setTitle(URLUtil.guessFileName(downloadUrl, disposition, mime))
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, URLUtil.guessFileName(downloadUrl, disposition, mime))
@@ -105,9 +165,16 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Download started", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) { Toast.makeText(this, "Download could not start", Toast.LENGTH_SHORT).show() }
         }
-        tabs.add(web); current = tabs.lastIndex
-        host.removeAllViews(); host.addView(web, FrameLayout.LayoutParams(-1, -1))
+        tabs.add(web); tabPrivate.add(incognito); current = tabs.lastIndex
+        showActive()
         web.loadUrl(url)
+        updateTabCount()
+    }
+
+    private fun showActive() {
+        host.removeAllViews()
+        active()?.let { host.addView(it, FrameLayout.LayoutParams(-1, -1)); address.setText(it.url ?: "") }
+        titleText.text = if (tabPrivate.getOrNull(current) == true) "EZFLEXZ  ·  PRIVATE" else "EZFLEXZ"
     }
 
     private fun navigate(raw: String) {
@@ -116,53 +183,136 @@ class MainActivity : Activity() {
         val url = when {
             q.startsWith("https://") || q.startsWith("http://") -> q
             q.contains(".") && !q.contains(" ") -> "https://$q"
-            else -> "https://www.google.com/search?q=" + Uri.encode(q)
+            else -> {
+                val base = when (searchEngine) {
+                    "Bing" -> "https://www.bing.com/search?q="
+                    "DuckDuckGo" -> "https://duckduckgo.com/?q="
+                    "Brave" -> "https://search.brave.com/search?q="
+                    else -> "https://www.google.com/search?q="
+                }
+                base + Uri.encode(q)
+            }
         }
         active()?.loadUrl(url)
     }
 
     private fun showTabs() {
-        val labels = tabs.mapIndexed { i, w -> "${i + 1}. ${w.title ?: w.url ?: "New tab"}" }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Open tabs").setItems(labels) { _, i ->
-            current = i; host.removeAllViews(); host.addView(tabs[i], FrameLayout.LayoutParams(-1, -1)); address.setText(tabs[i].url ?: "")
-        }.setPositiveButton("New tab") { _, _ -> addTab("https://www.google.com") }.setNegativeButton("Close", null).show()
+        if (tabs.isEmpty()) return
+        val labels = tabs.mapIndexed { i, w -> (if (tabPrivate[i]) "◉ " else "") + "${i + 1}. " + (w.title ?: w.url ?: "New tab") }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Your tabs · ${tabs.size}").setItems(labels) { _, i -> current = i; showActive() }
+            .setNeutralButton("Close current") { _, _ -> closeCurrentTab() }
+            .setPositiveButton("New tab") { _, _ -> addTab(homePage) }.setNegativeButton("Done", null).show()
+    }
+
+    private fun closeCurrentTab() {
+        if (tabs.size <= 1) { active()?.loadUrl(homePage); return }
+        tabs[current].stopLoading(); tabs[current].destroy()
+        tabs.removeAt(current); tabPrivate.removeAt(current); current = (current - 1).coerceAtLeast(0)
+        showActive(); updateTabCount()
     }
 
     private fun bookmark() {
         val url = active()?.url ?: return
         val b = prefs.getStringSet("bookmarks", emptySet())?.toMutableSet() ?: mutableSetOf()
         b.add(url); prefs.edit().putStringSet("bookmarks", b).apply()
-        Toast.makeText(this, "Bookmark saved", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Saved to bookmarks", Toast.LENGTH_SHORT).show()
     }
 
     private fun menu() {
-        val items = arrayOf("Bookmarks", "History", "New incognito tab", "Clear browsing data", "Home")
+        val items = arrayOf("Bookmarks", "History", "Downloads", "New private tab", "Share page", "Find in page", "Customise browser", "Privacy & data", "Reload page", "Home")
         AlertDialog.Builder(this).setTitle("EZflexz Browser").setItems(items) { _, i ->
             when (i) {
                 0 -> showSaved("bookmarks", "Bookmarks")
                 1 -> showSaved("history", "History")
-                2 -> addTab("https://www.google.com", true)
-                3 -> { tabs.forEach { it.clearHistory(); it.clearCache(true) }; prefs.edit().remove("history").apply(); Toast.makeText(this, "Local history and cache cleared", Toast.LENGTH_SHORT).show() }
-                4 -> addTab("https://www.google.com")
+                2 -> try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { Toast.makeText(this, "Open Downloads from your phone", Toast.LENGTH_SHORT).show() }
+                3 -> addTab(homePage, true)
+                4 -> active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share page")) }
+                5 -> findOnPage()
+                6 -> settingsDialog()
+                7 -> privacyDialog()
+                8 -> active()?.reload()
+                9 -> navigate(homePage)
             }
         }.show()
+    }
+
+    private fun findOnPage() {
+        val input = EditText(this).apply { hint = "Find text on this page"; setTextColor(textColor()) }
+        AlertDialog.Builder(this).setTitle("Find in page").setView(input).setPositiveButton("Find") { _, _ ->
+            active()?.findAllAsync(input.text.toString())
+        }.setNegativeButton("Close", null).show()
     }
 
     private fun showSaved(key: String, title: String) {
         val values = (prefs.getStringSet(key, emptySet()) ?: emptySet()).toList().reversed()
         if (values.isEmpty()) { Toast.makeText(this, "Nothing saved yet", Toast.LENGTH_SHORT).show(); return }
-        AlertDialog.Builder(this).setTitle(title).setItems(values.toTypedArray()) { _, i -> addTab(values[i]) }.setNegativeButton("Close", null).show()
+        AlertDialog.Builder(this).setTitle(title).setItems(values.toTypedArray()) { _, i -> addTab(values[i]) }
+            .setNeutralButton("Clear list") { _, _ -> prefs.edit().remove(key).apply(); Toast.makeText(this, "$title cleared", Toast.LENGTH_SHORT).show() }
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun settingsDialog() {
+        val options = arrayOf(
+            "Appearance: ${if (isDark) "Dark" else "Light"}",
+            "Accent colour",
+            "Search engine: $searchEngine",
+            "Homepage",
+            "Text size: ${prefs.getInt("font", 16)}",
+            "Desktop site: ${if (isDesktop) "On" else "Off"}",
+            "JavaScript: ${if (prefs.getBoolean("javascript", true)) "On" else "Off"}"
+        )
+        AlertDialog.Builder(this).setTitle("Make it yours").setItems(options) { _, which ->
+            when (which) {
+                0 -> AlertDialog.Builder(this).setTitle("Appearance").setSingleChoiceItems(arrayOf("Dark", "Light"), if (isDark) 0 else 1) { d, n ->
+                    isDark = n == 0; prefs.edit().putBoolean("dark", isDark).apply(); d.dismiss(); recreate()
+                }.setNegativeButton("Cancel", null).show()
+                1 -> {
+                    val colors = intArrayOf(Color.rgb(255,125,55), Color.rgb(240,65,105), Color.rgb(235,190,55), Color.rgb(70,170,130), Color.rgb(110,130,245), Color.WHITE)
+                    val names = arrayOf("Orange", "Rose", "Gold", "Mint", "Indigo", "Monochrome")
+                    AlertDialog.Builder(this).setTitle("Accent colour").setItems(names) { d, n ->
+                        accent = colors[n]; prefs.edit().putInt("accent", accent).apply(); d.dismiss(); recreate()
+                    }.show()
+                }
+                2 -> AlertDialog.Builder(this).setTitle("Search engine").setSingleChoiceItems(arrayOf("Google", "Bing", "DuckDuckGo", "Brave"), arrayOf("Google","Bing","DuckDuckGo","Brave").indexOf(searchEngine).coerceAtLeast(0)) { d, n ->
+                    searchEngine = arrayOf("Google","Bing","DuckDuckGo","Brave")[n]; prefs.edit().putString("engine", searchEngine).apply(); d.dismiss()
+                }.setNegativeButton("Cancel", null).show()
+                3 -> {
+                    val e = EditText(this).apply { setText(homePage); hint = "https://example.com"; setTextColor(textColor()) }
+                    AlertDialog.Builder(this).setTitle("Set homepage").setView(e).setPositiveButton("Save") { _, _ ->
+                        val v=e.text.toString().trim()
+                        if (v.startsWith("https://") || v.startsWith("http://")) { homePage=v; prefs.edit().putString("home",v).apply() } else Toast.makeText(this,"Enter a valid http or https URL",Toast.LENGTH_SHORT).show()
+                    }.setNegativeButton("Cancel",null).show()
+                }
+                4 -> AlertDialog.Builder(this).setTitle("Text size").setSingleChoiceItems(arrayOf("Small · 14","Default · 16","Large · 18","Extra large · 20"), (prefs.getInt("font",16)-14).div(2).coerceIn(0,3)) { d,n ->
+                    prefs.edit().putInt("font",14+n*2).apply(); d.dismiss(); Toast.makeText(this,"Applies to new tabs",Toast.LENGTH_SHORT).show()
+                }.setNegativeButton("Cancel",null).show()
+                5 -> { isDesktop=!isDesktop; prefs.edit().putBoolean("desktop",isDesktop).apply(); Toast.makeText(this,"Desktop mode applies to new tabs",Toast.LENGTH_SHORT).show() }
+                6 -> { val enabled=!prefs.getBoolean("javascript",true); prefs.edit().putBoolean("javascript",enabled).apply(); Toast.makeText(this,"JavaScript ${if(enabled) "enabled" else "disabled"} for new tabs",Toast.LENGTH_SHORT).show() }
+            }
+        }.setNegativeButton("Close", null).show()
+    }
+
+    private fun privacyDialog() {
+        val choices = arrayOf("Clear browsing history", "Clear cookies and site data", "Clear cache", "Open private tab")
+        AlertDialog.Builder(this).setTitle("Privacy & data").setItems(choices) { _, i ->
+            when (i) {
+                0 -> { prefs.edit().remove("history").apply(); Toast.makeText(this,"Browsing history cleared",Toast.LENGTH_SHORT).show() }
+                1 -> { CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); Toast.makeText(this,"Cookies cleared",Toast.LENGTH_SHORT).show() }
+                2 -> { tabs.forEach { it.clearCache(true) }; Toast.makeText(this,"Cache cleared",Toast.LENGTH_SHORT).show() }
+                3 -> addTab(homePage,true)
+            }
+        }.show()
     }
 
     @Deprecated("Deprecated in Android API")
     override fun onBackPressed() {
         val web = active()
-        if (web?.canGoBack() == true) web.goBack()
-        else if (tabs.size > 1) {
-            web?.destroy(); tabs.removeAt(current); current = (current - 1).coerceAtLeast(0)
-            host.removeAllViews(); host.addView(tabs[current], FrameLayout.LayoutParams(-1, -1))
-        } else super.onBackPressed()
+        if (web?.canGoBack() == true) web.goBack() else if (tabs.size > 1) closeCurrentTab() else super.onBackPressed()
     }
 
-    override fun onDestroy() { tabs.forEach { it.destroy() }; super.onDestroy() }
+    override fun onPause() { tabs.forEach { it.onPause() }; super.onPause() }
+    override fun onResume() { super.onResume(); tabs.forEach { it.onResume() } }
+    override fun onDestroy() { tabs.forEach { it.stopLoading(); it.destroy() }; super.onDestroy() }
+
+    private fun Boolean?.orFalse(): Boolean = this ?: false
 }
