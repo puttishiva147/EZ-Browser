@@ -30,21 +30,21 @@ This README separates implemented behavior from incomplete or proposed work. EZ 
 |---|---|
 | Web browsing | Android WebView navigation, back/forward, reload and URL/search handling |
 | Homepage | Native start page with clock/date, greeting, shortcuts, wallpaper presets/custom image, notes and recently opened tabs |
-| Tabs | Multiple WebView tabs, tab switcher, per-tab PIN protection, close actions and in-memory recently-closed restoration |
+| Tabs | Multiple WebView tabs, tab switcher, per-tab PIN, fingerprint and combined authentication, close actions and in-memory recently-closed restoration |
 | Split view | Two-page layout with portrait/landscape arrangements and pane controls |
 | EZ Side Panel | Shortcuts to bookmarks, history, downloads, notes, tabs, home and privacy controls |
 | Bookmarks & history | Local SharedPreferences-backed entries |
 | Downloads | Android DownloadManager-backed list and system downloads handoff |
 | Search | Search-engine selection and address/search navigation |
 | Desktop mode | Desktop user-agent/viewport option |
-| Branches / workspaces | WebView multi-profile sessions when supported; branch PIN protection through the encrypted BranchGuard vault |
+| Branches / workspaces | WebView multi-profile sessions when supported; branch PIN, fingerprint and combined authentication through the encrypted BranchGuard vault |
 | Site permissions | Camera/microphone confirmation before passing supported WebView requests to Android |
 | Appearance | Dark/light preference controls and AMOLED option; visual coverage is still being refined |
-| BranchGuard | Encrypted local vault using Android Keystore AES-GCM and Argon2id PIN/recovery hashes; tab and branch PIN controls are integrated |
+| BranchGuard | Encrypted local vault using Android Keystore AES-GCM and Argon2id PIN/recovery hashes; tab and branch PIN/fingerprint controls are integrated |
 
 ### Important security and capability notes
 
-- Private tabs currently disable WebView cache, but this does **not** establish complete cookie, storage, fingerprinting or network isolation from regular tabs. Do not treat this as anonymity. BranchGuard PIN protection is currently PIN-based; biometric/fingerprint unlock is not yet integrated.
+- Private tabs currently disable WebView cache, but this does **not** establish complete cookie, storage, fingerprinting or network isolation from regular tabs. Do not treat this as anonymity. BranchGuard protection supports PIN, strong biometric authentication (fingerprint where enrolled), and a combined PIN + biometric mode. Biometric availability depends on the device hardware and enrolled biometrics; PIN remains available as fallback except in the combined mode, where both are required.
 - WebView multi-profile support depends on the installed Android System WebView provider and supported AndroidX WebKit features.
 - Split view currently supports two pages, not 3–5 page tiling.
 - Recently closed tabs are held in memory and are not guaranteed to survive process death.
@@ -142,7 +142,7 @@ Preferences are stored in SharedPreferences under the internal file name `ezflex
 - Use tab controls to create, switch and close tabs.
 - Use the bottom **Side panel** shortcut or browser menu for EZ Side Panel. Open the browser menu for bookmarks, history, downloads, workspaces, split view and settings.
 - Open **EZ Side Panel** from the bottom navigation or browser menu for quick access to library items, notes, tabs and privacy settings.
-- In the tab switcher, choose **Protect tab with PIN** to lock an individual tab. In Workspaces, choose a branch and select **Protect branch with PIN**.
+- In the tab switcher, choose **Protect tab** to select a 4-digit PIN, 6-digit PIN, fingerprint with PIN fallback, or PIN + fingerprint. In Workspaces, choose a branch and select **Protect branch** for the same options.
 - Use Homepage personalisation for supported wallpaper and shortcut options.
 - Open at least two tabs to use split view.
 
