@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     private lateinit var bottom: LinearLayout
     private lateinit var titleText: TextView
     private lateinit var progressBar: ProgressBar
+    private lateinit var chromeReveal: TextView
     private val tabs = mutableListOf<WebView>()
     private val tabPrivate = mutableListOf<Boolean>()
     private val tabHome = mutableListOf<Boolean>()
@@ -135,6 +136,15 @@ class MainActivity : Activity() {
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brand.addView(info,LinearLayout.LayoutParams(0,-2,1f))
+        val hideChrome = ImageView(this).apply {
+            setImageResource(R.drawable.ic_visibility_off)
+            imageTintList = android.content.res.ColorStateList.valueOf(muted)
+            contentDescription = "Hide browser bars"
+            isClickable = true; isFocusable = true
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setOnClickListener { setChromeVisible(false) }
+        }
+        brand.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
         brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(if(activeWorkspace.equals("Work", true)) Color.parseColor("#35D0BA") else Color.parseColor("#7DB2FF")); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(Color.parseColor("#111827"),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
         top.addView(brand)
         val bar=LinearLayout(this).apply {
@@ -161,6 +171,20 @@ class MainActivity : Activity() {
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
         top.addView(progressBar,LinearLayout.LayoutParams(-1,dp(2)));root.addView(top)
         host=FrameLayout(this);root.addView(host,LinearLayout.LayoutParams(-1,0,1f))
+        chromeReveal = TextView(this).apply {
+            text = "⌃  SHOW BARS"
+            textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(fg); gravity = Gravity.CENTER
+            setPadding(dp(14), dp(9), dp(14), dp(9))
+            background = rounded(Color.parseColor("#E6101729"), 18f)
+            elevation = dp(14).toFloat()
+            contentDescription = "Show browser bars"
+            visibility = View.GONE
+            setOnClickListener { setChromeVisible(true) }
+        }
+        host.addView(chromeReveal, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(12); marginEnd = dp(12)
+        })
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
             setPadding(dp(8),dp(6),dp(8),dp(6)); background=rounded(Color.parseColor("#E6101729"),32f); elevation=dp(12).toFloat()
@@ -903,6 +927,7 @@ class MainActivity : Activity() {
     private fun setChromeVisible(visible: Boolean) {
         if (!::top.isInitialized || !::bottom.isInitialized || chromeVisible == visible) return
         chromeVisible = visible
+        if (::chromeReveal.isInitialized) chromeReveal.visibility = if (visible) View.GONE else View.VISIBLE
         top.animate().cancel()
         bottom.animate().cancel()
         if (visible) {
