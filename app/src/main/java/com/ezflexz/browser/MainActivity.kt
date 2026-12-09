@@ -622,6 +622,43 @@ class MainActivity : Activity() {
         showActive(); updateTabCount()
     }
 
+    private fun downloadsDialog() {
+        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        val cursor = manager.query(DownloadManager.Query())
+        val ids = mutableListOf<Long>()
+        val labels = mutableListOf<String>()
+        cursor?.use { cur ->
+            val titleCol = cur.getColumnIndex(DownloadManager.COLUMN_TITLE)
+            val statusCol = cur.getColumnIndex(DownloadManager.COLUMN_STATUS)
+            val totalCol = cur.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+            val doneCol = cur.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+            val idCol = cur.getColumnIndex(DownloadManager.COLUMN_ID)
+            while (cur.moveToNext()) {
+                val id = cur.getLong(idCol)
+                val title = if (titleCol >= 0) cur.getString(titleCol) ?: "Download" else "Download"
+                val status = if (statusCol >= 0) cur.getInt(statusCol) else -1
+                val total = if (totalCol >= 0) cur.getLong(totalCol) else -1L
+                val done = if (doneCol >= 0) cur.getLong(doneCol) else 0L
+                val state = when (status) {
+                    DownloadManager.STATUS_SUCCESSFUL -> "Completed"
+                    DownloadManager.STATUS_FAILED -> "Failed"
+                    DownloadManager.STATUS_PAUSED -> "Paused"
+                    DownloadManager.STATUS_RUNNING -> if (total > 0) "Downloading · " + ((done * 100) / total).coerceIn(0, 100) + "%" else "Downloading"
+                    DownloadManager.STATUS_PENDING -> "Waiting"
+                    else -> "Unknown"
+                }
+                ids.add(id); labels.add(title + "\n" + state)
+            }
+        }
+        if (ids.isEmpty()) { AlertDialog.Builder(this).setTitle("EZ Downloads").setMessage("No downloads yet. Files downloaded from websites will appear here.").setPositiveButton("OK", null).show(); return }
+        AlertDialog.Builder(this).setTitle("EZ Downloads · " + ids.size).setItems(labels.toTypedArray()) { _, which ->
+            val id = ids[which]
+            AlertDialog.Builder(this).setTitle(labels[which].substringBefore("\n")).setItems(arrayOf("Open system downloads", "Remove from list")) { _, action ->
+                if (action == 0) { try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { Toast.makeText(this, "Open Downloads from your device", Toast.LENGTH_SHORT).show() } }
+                else { manager.remove(id); downloadsDialog() }
+            }.setNegativeButton("Close", null).show()
+        }.setNeutralButton("System downloads") { _, _ -> try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { } }.show()
+    }
     private fun bookmark() {
         val url = active()?.url?.takeIf { it.startsWith("http") } ?: return
         val b = prefs.getStringSet("bookmarks", emptySet())?.toMutableSet() ?: mutableSetOf()
@@ -729,7 +766,7 @@ class MainActivity : Activity() {
                 4 -> pinCurrentPage()
                 5 -> showSaved("bookmarks", "Bookmarks")
                 6 -> showSaved("history", "History")
-                7 -> try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { Toast.makeText(this, "Open Downloads from your phone", Toast.LENGTH_SHORT).show() }
+                7 -> downloadsDialog()
                 8 -> setDesktopMode(!isDesktop)
                 9 -> addTab(homePage, true)
                 10 -> active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share page")) }
