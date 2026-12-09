@@ -182,7 +182,7 @@ class MainActivity : Activity() {
                 "Home" -> R.drawable.ic_home
                 "New tab" -> R.drawable.ic_add
                 "Tabs" -> R.drawable.ic_tabs
-                "Side panel" -> R.drawable.ic_bookmark
+                "Side panel" -> R.drawable.ic_side_panel
                 else -> R.drawable.ic_menu
             }
             v.addView(ImageView(this).apply {
@@ -351,7 +351,7 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Download started", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) { Toast.makeText(this, "Download could not start", Toast.LENGTH_SHORT).show() }
         }
-        tabs.add(web); tabPrivate.add(incognito); tabHome.add(url == "ezflexz://home"); current = tabs.lastIndex
+        tabs.add(web); tabPrivate.add(incognito); tabHome.add(url == "ezflexz://home"); tabGuardIds.add(UUID.randomUUID().toString()); current = tabs.lastIndex
         showActive()
         if (url != "ezflexz://home") web.loadUrl(url)
         updateTabCount()
@@ -479,9 +479,9 @@ class MainActivity : Activity() {
         val dock=android.widget.GridLayout(this).apply { columnCount=4;background=glass();setPadding(dp(7),dp(9),dp(7),dp(9)) }
         data class Dock(val name:String,val url:String,val icon:Int)
         val links= mutableListOf(
-            Dock("YouTube","https://youtube.com",R.drawable.brand_youtube),Dock("Gmail","https://mail.google.com",R.drawable.brand_google),
-            Dock("Google","https://google.com",R.drawable.brand_google),Dock("GitHub","https://github.com",R.drawable.ic_open_in_new),
-            Dock("Drive","https://drive.google.com",R.drawable.ic_open_in_new),Dock("ChatGPT","https://chatgpt.com",R.drawable.brand_openai),
+            Dock("YouTube","https://youtube.com",R.drawable.brand_youtube),Dock("Gmail","https://mail.google.com",R.drawable.brand_gmail),
+            Dock("Google","https://google.com",R.drawable.brand_google),Dock("GitHub","https://github.com",R.drawable.brand_github),
+            Dock("Drive","https://drive.google.com",R.drawable.brand_drive),Dock("ChatGPT","https://chatgpt.com",R.drawable.brand_openai),
             Dock("Claude","https://claude.ai",R.drawable.brand_claude),Dock("Add","",R.drawable.ic_add))
         links.addAll(readPinnedShortcuts().map { Dock(it.first,it.second,R.drawable.ic_open_in_new) })
         links.forEachIndexed { i,item ->
