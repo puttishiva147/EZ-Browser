@@ -750,7 +750,8 @@ class MainActivity : Activity() {
             "Customise browser",
             "Privacy & data",
             "Reload page",
-            "Home"
+            "Home",
+            "EZ Side Panel"
         )
         AlertDialog.Builder(this).setTitle("EZ Browser").setItems(items) { _, i ->
             when (i) {
@@ -770,8 +771,78 @@ class MainActivity : Activity() {
                 13 -> privacyDialog()
                 14 -> active()?.reload()
                 15 -> openHome()
+                16 -> sidePanelDialog()
             }
         }.show()
+    }
+
+
+    private fun sidePanelDialog() {
+        val dialog = AlertDialog.Builder(this).create()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            setBackgroundColor(background())
+        }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(TextView(this).apply {
+            text = "EZ Side Panel"; textSize = 20f; typeface = Typeface.DEFAULT_BOLD; setTextColor(textColor())
+        }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        header.addView(TextView(this).apply {
+            text = "×"; textSize = 26f; gravity = Gravity.CENTER; setTextColor(muted)
+            setOnClickListener { dialog.dismiss() }
+        })
+        content.addView(header)
+        content.addView(TextView(this).apply {
+            text = active()?.title?.takeIf { it.isNotBlank() } ?: active()?.url ?: "EZ Browser"
+            textSize = 12f; setTextColor(muted); maxLines = 2; setPadding(0, dp(4), 0, dp(16))
+        })
+        fun addItem(icon: String, title: String, detail: String, action: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(12), dp(8), dp(12)); background = rounded(panel(), 13f)
+            }
+            row.addView(TextView(this).apply {
+                text = icon; textSize = 19f; setTextColor(accent); gravity = Gravity.CENTER; width = dp(38)
+            })
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            labels.addView(TextView(this).apply { text = title; textSize = 13f; setTextColor(textColor()) })
+            labels.addView(TextView(this).apply { text = detail; textSize = 10f; setTextColor(muted) })
+            row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            row.setOnClickListener { dialog.dismiss(); action() }
+            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+        content.addView(TextView(this).apply {
+            text = "YOUR LIBRARY"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(muted); setPadding(dp(4), dp(12), 0, dp(8))
+        })
+        addItem("▣", "Bookmarks", "Saved websites") { showSaved("bookmarks", "Bookmarks") }
+        addItem("◷", "History", "Recently visited websites") { showSaved("history", "History") }
+        addItem("⇩", "Downloads", "Download progress and files") { downloadsDialog() }
+        content.addView(TextView(this).apply {
+            text = "QUICK TOOLS"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(muted); setPadding(dp(4), dp(12), 0, dp(8))
+        })
+        addItem("▤", "Quick notes", "Notes saved on this device") {
+            val note = EditText(this).apply {
+                setText(prefs.getString("quick_note", "") ?: "")
+                hint = "Write a note"; setTextColor(textColor()); minLines = 4; gravity = Gravity.TOP
+            }
+            AlertDialog.Builder(this).setTitle("Quick notes").setView(note)
+                .setPositiveButton("Save") { _, _ -> prefs.edit().putString("quick_note", note.text.toString()).apply() }
+                .setNegativeButton("Cancel", null).show()
+        }
+        addItem("▦", "All tabs", tabs.size.toString() + " open") { showTabs() }
+        addItem("⌂", "Homepage", "Open browser home") { openHome() }
+        addItem("◈", "Privacy centre", "Permissions and browsing data") { privacyDialog() }
+        val scroll = ScrollView(this).apply { addView(content) }
+        dialog.setView(scroll)
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), -1)
+            setGravity(Gravity.START)
+        }
     }
 
     private fun configureSplitView() {
