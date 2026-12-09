@@ -956,48 +956,90 @@ class MainActivity : Activity() {
     }
 
     private fun menu() {
-        val items = arrayOf(
-            "Workspaces & accounts",
-            "Split screen · 2 pages",
-            "Exit split screen",
-            "Bookmark this page",
-            "Pin page to Home",
-            "Bookmarks",
-            "History",
-            "Downloads",
-            "Desktop site: ${if (isDesktop) "On" else "Off"}",
-            "New private tab",
-            "Share page",
-            "Find in page",
-            "Customise browser",
-            "Privacy & data",
-            "Reload page",
-            "Home",
-            "EZ Side Panel"
-        )
-        AlertDialog.Builder(this).setTitle("EZ Browser").setItems(items) { _, i ->
-            when (i) {
-                0 -> workspaceDialog()
-                1 -> configureSplitView()
-                2 -> { splitMode = false; showActive() }
-                3 -> bookmark()
-                4 -> pinCurrentPage()
-                5 -> showSaved("bookmarks", "Bookmarks")
-                6 -> showSaved("history", "History")
-                7 -> downloadsDialog()
-                8 -> setDesktopMode(!isDesktop)
-                9 -> addTab(homePage, true)
-                10 -> active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share page")) }
-                11 -> findOnPage()
-                12 -> settingsDialog()
-                13 -> privacyDialog()
-                14 -> active()?.reload()
-                15 -> openHome()
-                16 -> sidePanelDialog()
+        val dialog = android.app.Dialog(this)
+        val panelView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(16), dp(20))
+            setBackground(rounded(Color.parseColor("#0B1222"), 24f))
+            alpha = 0f
+            translationX = -dp(28).toFloat()
+        }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val logo = ImageView(this).apply { setImageResource(R.drawable.ic_launcher_foreground); contentDescription = "EZ Browser" }
+        header.addView(logo, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+        heading.addView(TextView(this).apply { text = "EZ Browser"; textSize = 18f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
+        heading.addView(TextView(this).apply { text = "BROWSE YOUR WAY"; textSize = 9f; letterSpacing = 1f; setTextColor(muted) })
+        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply {
+            text = "×"; textSize = 25f; gravity = Gravity.CENTER; setTextColor(muted)
+            setOnClickListener { dialog.dismiss() }
+        }, LinearLayout.LayoutParams(dp(40), dp(42)))
+        panelView.addView(header)
+        panelView.addView(TextView(this).apply {
+            text = active()?.title?.takeIf { it.isNotBlank() } ?: active()?.url ?: "Ready for your next page"
+            textSize = 11f; setTextColor(muted); maxLines = 2
+            setPadding(dp(4), dp(12), dp(4), dp(18))
+        })
+        fun section(name: String) {
+            panelView.addView(TextView(this).apply {
+                text = name.uppercase(); textSize = 9f; typeface = Typeface.DEFAULT_BOLD
+                letterSpacing = 1.1f; setTextColor(muted)
+                setPadding(dp(4), dp(12), 0, dp(8))
+            })
+        }
+        fun item(title: String, subtitle: String = "", icon: Int, action: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(9), dp(8), dp(9))
+                background = rounded(Color.parseColor("#172238"), 14f)
+                isClickable = true; isFocusable = true
+                setOnClickListener { dialog.dismiss(); action() }
             }
-        }.show()
+            row.addView(ImageView(this).apply {
+                setImageResource(icon)
+                imageTintList = android.content.res.ColorStateList.valueOf(accent)
+                contentDescription = title
+            }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(13) })
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            labels.addView(TextView(this).apply { text = title; textSize = 13f; setTextColor(fg); typeface = Typeface.DEFAULT_BOLD })
+            if (subtitle.isNotBlank()) labels.addView(TextView(this).apply { text = subtitle; textSize = 10f; setTextColor(muted) })
+            row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            panelView.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        }
+        val scroll = ScrollView(this).apply { isFillViewport = false; addView(panelView) }
+        section("Navigation")
+        item("Home", "Open your start page", R.drawable.ic_home) { openHome() }
+        item("New tab", "Start a fresh tab", R.drawable.ic_add) { addTab("ezflexz://home") }
+        item("All tabs", tabs.size.toString() + " open", R.drawable.ic_tabs) { showTabs() }
+        item("EZ Side Panel", "Bookmarks, downloads, notes and tools", R.drawable.ic_side_panel) { sidePanelDialog() }
+        section("Your library")
+        item("Bookmarks", "Saved websites", R.drawable.ic_bookmark) { showSaved("bookmarks", "Bookmarks") }
+        item("History", "Recently visited pages", R.drawable.ic_history) { showSaved("history", "History") }
+        item("Downloads", "Downloaded files", R.drawable.ic_download) { downloadsDialog() }
+        section("Tools & privacy")
+        item("Branches & accounts", activeWorkspace, R.drawable.ic_branch) { workspaceDialog() }
+        item("Split screen", "Browse two pages", R.drawable.ic_split) { configureSplitView() }
+        item("New private tab", "Open a private browsing tab", R.drawable.ic_shield) { addTab(homePage, true) }
+        item("Find in page", "Search within this website", R.drawable.ic_search) { findOnPage() }
+        item("Share page", "Share the current website", R.drawable.ic_share) {
+            active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share page")) }
+        }
+        item("Privacy & data", "Manage browsing data", R.drawable.ic_shield) { privacyDialog() }
+        item("Settings", "Appearance, search and browser controls", R.drawable.ic_settings) { settingsDialog() }
+        item("Hide browser bars", "Expand the webpage view", R.drawable.ic_visibility_off) { setChromeVisible(false) }
+        dialog.setContentView(scroll)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), -1)
+            setGravity(Gravity.START)
+            setDimAmount(0.38f)
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        }
+        dialog.show()
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), -1)
+        panelView.animate().alpha(1f).translationX(0f).setDuration(210).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
-
 
     private fun sidePanelDialog() {
         val dialog = AlertDialog.Builder(this).create()
