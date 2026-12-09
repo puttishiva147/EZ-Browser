@@ -49,6 +49,9 @@ class MainActivity : Activity() {
     private var accent = Color.parseColor("#2F7BFF")
     private var activeWorkspace = "Default"
     private var chromeVisible = true
+    private var splitMode = false
+    private var splitFirst = 0
+    private var splitSecond = 1
     private var backCallback: OnBackInvokedCallback? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingWebPermission: PermissionRequest? = null
@@ -378,6 +381,30 @@ class MainActivity : Activity() {
     private fun showActive() {
         setChromeVisible(true)
         host.removeAllViews()
+        if (splitMode && tabs.size >= 2 && splitFirst in tabs.indices && splitSecond in tabs.indices && splitFirst != splitSecond) {
+            val split = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
+            fun pane(index: Int, weight: Float) {
+                val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
+                val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)); background = rounded(panel(), 14f) }
+                val title = TextView(this).apply { text = tabs[index].title?.take(24) ?: tabs[index].url ?: "Tab ${index + 1}"; textSize = 11f; setTextColor(fg); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+                toolbar.addView(title, LinearLayout.LayoutParams(0, dp(38), 1f))
+                fun action(label: String, run: () -> Unit) { toolbar.addView(TextView(this).apply { text=label; textSize=17f; gravity=Gravity.CENTER; setTextColor(fg); minWidth=dp(38); minHeight=dp(40); isClickable=true; setOnClickListener { run() } }) }
+                action("‹") { if (tabs[index].canGoBack()) tabs[index].goBack() }
+                action("↻") { tabs[index].reload() }
+                action("⤢") { splitMode=false; current=index; showActive() }
+                shell.addView(toolbar)
+                val page = tabs[index]
+                (page.parent as? ViewGroup)?.removeView(page)
+                shell.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
+                split.addView(shell, LinearLayout.LayoutParams(-1, 0, weight))
+            }
+            pane(splitFirst, 1f)
+            pane(splitSecond, 1f)
+            host.addView(split, FrameLayout.LayoutParams(-1, -1))
+            address.setText(active()?.url ?: "")
+            titleText.text = "Split view · 2 pages"
+            return
+        }
         if (tabHome.getOrNull(current) == true) {
             host.addView(buildNativeHome(), FrameLayout.LayoutParams(-1, -1))
             address.setText("")
@@ -676,6 +703,8 @@ class MainActivity : Activity() {
     private fun menu() {
         val items = arrayOf(
             "Workspaces & accounts",
+            "Split screen · 2 pages",
+            "Exit split screen",
             "Bookmark this page",
             "Pin page to Home",
             "Bookmarks",
@@ -693,21 +722,41 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("EZ Browser").setItems(items) { _, i ->
             when (i) {
                 0 -> workspaceDialog()
-                1 -> bookmark()
-                2 -> pinCurrentPage()
-                3 -> showSaved("bookmarks", "Bookmarks")
-                4 -> showSaved("history", "History")
-                5 -> try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { Toast.makeText(this, "Open Downloads from your phone", Toast.LENGTH_SHORT).show() }
-                6 -> setDesktopMode(!isDesktop)
-                7 -> addTab(homePage, true)
-                8 -> active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share page")) }
-                9 -> findOnPage()
-                10 -> settingsDialog()
-                11 -> privacyDialog()
-                12 -> active()?.reload()
-                13 -> openHome()
+                1 -> configureSplitView()
+                2 -> { splitMode = false; showActive() }
+                3 -> bookmark()
+                4 -> pinCurrentPage()
+                5 -> showSaved("bookmarks", "Bookmarks")
+                6 -> showSaved("history", "History")
+                7 -> try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { Toast.makeText(this, "Open Downloads from your phone", Toast.LENGTH_SHORT).show() }
+                8 -> setDesktopMode(!isDesktop)
+                9 -> addTab(homePage, true)
+                10 -> active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share page")) }
+                11 -> findOnPage()
+                12 -> settingsDialog()
+                13 -> privacyDialog()
+                14 -> active()?.reload()
+                15 -> openHome()
             }
         }.show()
+    }
+
+    private fun configureSplitView() {
+        if (tabs.size < 2) {
+            Toast.makeText(this, "Open at least two tabs to use split screen", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = tabs.mapIndexed { i, web -> "${i + 1}. ${web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab"}" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Choose second page").setItems(labels) { _, selected ->
+            if (selected == current) {
+                Toast.makeText(this, "Choose a different tab", Toast.LENGTH_SHORT).show()
+            } else {
+                splitFirst = current
+                splitSecond = selected
+                splitMode = true
+                showActive()
+            }
+        }.setNegativeButton("Cancel", null).show()
     }
 
     private fun findOnPage() {
