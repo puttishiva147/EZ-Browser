@@ -607,58 +607,42 @@ class MainActivity : Activity() {
         showActiveIfNeeded()
     }
 
+    private val recentlyClosedTabs = mutableListOf<String>()
+
     private fun showTabs() {
         if (tabs.isEmpty()) return
-        val labels = tabs.mapIndexed { i, w -> (if (tabPrivate[i]) "◉ " else "") + "${i + 1}. " + (w.title ?: w.url ?: "New tab") }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Your tabs · ${tabs.size}").setItems(labels) { _, i -> current = i; showActive() }
-            .setNeutralButton("Close current") { _, _ -> closeCurrentTab() }
-            .setPositiveButton("New tab") { _, _ -> addTab(homePage) }.setNegativeButton("Done", null).show()
-    }
-
-    private fun closeCurrentTab() {
-        if (tabs.size <= 1) { active()?.loadUrl(homePage); return }
-        tabs[current].stopLoading(); tabs[current].destroy()
-        tabs.removeAt(current); tabPrivate.removeAt(current); tabHome.removeAt(current); current = (current - 1).coerceAtLeast(0)
-        showActive(); updateTabCount()
-    }
-
-    private fun downloadsDialog() {
-        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
-        val cursor = manager.query(DownloadManager.Query())
-        val ids = mutableListOf<Long>()
-        val labels = mutableListOf<String>()
-        cursor?.use { cur ->
-            val titleCol = cur.getColumnIndex(DownloadManager.COLUMN_TITLE)
-            val statusCol = cur.getColumnIndex(DownloadManager.COLUMN_STATUS)
-            val totalCol = cur.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
-            val doneCol = cur.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
-            val idCol = cur.getColumnIndex(DownloadManager.COLUMN_ID)
-            while (cur.moveToNext()) {
-                val id = cur.getLong(idCol)
-                val title = if (titleCol >= 0) cur.getString(titleCol) ?: "Download" else "Download"
-                val status = if (statusCol >= 0) cur.getInt(statusCol) else -1
-                val total = if (totalCol >= 0) cur.getLong(totalCol) else -1L
-                val done = if (doneCol >= 0) cur.getLong(doneCol) else 0L
-                val state = when (status) {
-                    DownloadManager.STATUS_SUCCESSFUL -> "Completed"
-                    DownloadManager.STATUS_FAILED -> "Failed"
-                    DownloadManager.STATUS_PAUSED -> "Paused"
-                    DownloadManager.STATUS_RUNNING -> if (total > 0) "Downloading · " + ((done * 100) / total).coerceIn(0, 100) + "%" else "Downloading"
-                    DownloadManager.STATUS_PENDING -> "Waiting"
-                    else -> "Unknown"
-                }
-                ids.add(id); labels.add(title + "\n" + state)
+        val labels = tabs.mapIndexed { i, web ->
+            (if (tabPrivate[i]) "PRIVATE · " else "TAB " + (i + 1) + " · ") + (web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab")
+        }.toTypedArray()
+        val actions = arrayOf("Switch to tab", "Close tab")
+        AlertDialog.Builder(this).setTitle("Your tabs · " + tabs.size).setItems(labels) { _, index ->
+            AlertDialog.Builder(this).setTitle(labels[index]).setItems(actions) { _, action ->
+                if (action == 0) { current = index; showActive() } else closeTabAt(index)
+            }.setNegativeButton("Cancel", null).show()
+        }.setNeutralButton(if (recentlyClosedTabs.isEmpty()) "New tab" else "Restore closed tab") { _, _ ->
+            if (recentlyClosedTabs.isEmpty()) addTab("ezflexz://home") else {
+                val url = recentlyClosedTabs.removeAt(recentlyClosedTabs.lastIndex); addTab(url)
             }
-        }
-        if (ids.isEmpty()) { AlertDialog.Builder(this).setTitle("EZ Downloads").setMessage("No downloads yet. Files downloaded from websites will appear here.").setPositiveButton("OK", null).show(); return }
-        AlertDialog.Builder(this).setTitle("EZ Downloads · " + ids.size).setItems(labels.toTypedArray()) { _, which ->
-            val id = ids[which]
-            AlertDialog.Builder(this).setTitle(labels[which].substringBefore("\n")).setItems(arrayOf("Open system downloads", "Remove from list")) { _, action ->
-                if (action == 0) { try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { Toast.makeText(this, "Open Downloads from your device", Toast.LENGTH_SHORT).show() } }
-                else { manager.remove(id); downloadsDialog() }
-            }.setNegativeButton("Close", null).show()
-        }.setNeutralButton("System downloads") { _, _ -> try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { } }.show()
+        }.setPositiveButton("Done", null).show()
     }
+
+    private fun closeTabAt(index: Int) {
+        if (index !in tabs.indices) return
+        val web = tabs[index]
+        if (!tabPrivate[index]) web.url?.takeIf { it.startsWith("http") }?.let {
+            recentlyClosedTabs.add(it)
+            if (recentlyClosedTabs.size > 10) recentlyClosedTabs.removeAt(0)
+        }
+        web.stopLoading(); (web.parent as? ViewGroup)?.removeView(web); web.destroy()
+        tabs.removeAt(index); tabPrivate.removeAt(index); tabHome.removeAt(index)
+        if (tabs.isEmpty()) addTab("ezflexz://home") else {
+            current = when { current > index -> current - 1; current == index -> (index - 1).coerceAtLeast(0); else -> current }
+            showActive(); updateTabCount()
+        }
+    }
+
+    private fun closeCurrentTab() { closeTabAt(current) }
+
     private fun bookmark() {
         val url = active()?.url?.takeIf { it.startsWith("http") } ?: return
         val b = prefs.getStringSet("bookmarks", emptySet())?.toMutableSet() ?: mutableSetOf()
