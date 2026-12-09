@@ -76,7 +76,7 @@ class MainActivity : Activity() {
         top.addView(brandRow)
         address = EditText(this).apply {
             hint = "Search or enter address"; setHintTextColor(muted); setTextColor(textColor())
-            textSize = 14f; singleLine = true; imeOptions = EditorInfo.IME_ACTION_GO
+            textSize = 14f; isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_GO
             setPadding(14, 0, 14, 0); background = rounded(panel(), 16f)
         }
         address.setOnEditorActionListener { _, action, _ ->
