@@ -126,6 +126,21 @@ class BranchGuardStore(private val context: Context) {
         return recovery
     }
 
+    /** Call only after AndroidX BiometricPrompt reports successful device authentication. */
+    fun verifyBiometric(scopeId: String): VerifyResult = synchronized(lock) {
+        val vault = readVault()
+        val item = vault.optJSONObject(scopeId) ?: return@synchronized VerifyResult.NotConfigured
+        if (!item.optBoolean("enabled", false) || !item.optBoolean("biometric", false))
+            return@synchronized VerifyResult.NotConfigured
+        val now = System.currentTimeMillis()
+        val blockedUntil = item.optLong("blockedUntil", 0L)
+        if (blockedUntil > now) return@synchronized VerifyResult.LockedOut(blockedUntil - now)
+        item.put("attempts", 0).put("blockedUntil", 0L)
+        vault.put(scopeId, item)
+        writeVault(vault)
+        VerifyResult.Success
+    }
+
     fun verifyPin(scopeId: String, pin: String): VerifyResult = verify(scopeId, pin, false)
     fun verifyRecovery(scopeId: String, recoveryCode: String): VerifyResult = verify(scopeId, recoveryCode, true)
 
