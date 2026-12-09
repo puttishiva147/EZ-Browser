@@ -99,8 +99,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private fun rounded(color: Int, radius: Float = 18f): GradientDrawable =
-        GradientDrawable().apply { setColor(color); cornerRadius = dp(radius.toInt()).toFloat() }
+    // One consistent rounded language across the entire browser UI.
+    // Small controls become soft capsules/circles; cards keep generous rounded corners.
+    private fun rounded(color: Int, radius: Float = 24f): GradientDrawable =
+        GradientDrawable().apply { setColor(color); cornerRadius = dp(maxOf(22, radius.toInt())).toFloat() }
 
     private fun buildUi() {
         root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(background()) }
@@ -161,12 +163,16 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         address.setOnEditorActionListener{_,act,_->if(act==EditorInfo.IME_ACTION_GO||act==EditorInfo.IME_ACTION_DONE){navigate(address.text.toString());true}else false}
         address.minHeight=dp(48)
         bar.addView(address,LinearLayout.LayoutParams(0,dp(46),1f))
-        bar.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_refresh)
-            imageTintList = android.content.res.ColorStateList.valueOf(accent)
+        bar.addView(FrameLayout(this).apply {
+            background = rounded(Color.parseColor("#202F49"), 999f)
+            isClickable = true; isFocusable = true
             contentDescription = "Reload page"
             setOnClickListener { active()?.reload() }
-        }, LinearLayout.LayoutParams(dp(42), dp(46)))
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_refresh)
+                imageTintList = android.content.res.ColorStateList.valueOf(accent)
+            }, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
+        }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(4) })
         val bp=LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(7);top.addView(bar,bp)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
         top.addView(progressBar,LinearLayout.LayoutParams(-1,dp(2)));root.addView(top)
@@ -214,7 +220,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             val iconHolder=FrameLayout(this).apply {
-                background=rounded(if(t=="Home") Color.parseColor("#263B67") else Color.parseColor("#18243A"),13f)
+                background=rounded(if(t=="Home") Color.parseColor("#263B67") else Color.parseColor("#18243A"),999f)
                 elevation=dp(2).toFloat()
             }
             iconHolder.addView(ImageView(this).apply {
@@ -1017,11 +1023,16 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 isClickable = true; isFocusable = true
                 setOnClickListener { dialog.dismiss(); action() }
             }
-            row.addView(ImageView(this).apply {
-                setImageResource(icon)
-                imageTintList = android.content.res.ColorStateList.valueOf(accent)
-                contentDescription = title
-            }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(13) })
+            val iconChip = FrameLayout(this).apply {
+                background = rounded(Color.parseColor("#263B67"), 999f)
+                addView(ImageView(this).apply {
+                    setImageResource(icon)
+                    imageTintList = android.content.res.ColorStateList.valueOf(accent)
+                    contentDescription = title
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                }, FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
+            }
+            row.addView(iconChip, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(11) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(TextView(this).apply { text = title; textSize = 13f; setTextColor(fg); typeface = Typeface.DEFAULT_BOLD })
             if (subtitle.isNotBlank()) labels.addView(TextView(this).apply { text = subtitle; textSize = 10f; setTextColor(muted) })
