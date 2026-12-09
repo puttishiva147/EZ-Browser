@@ -133,12 +133,21 @@ class MainActivity : Activity() {
             elevation = dp(2).toFloat()
             contentDescription = "Search or enter a website address"
         }
-        bar.addView(TextView(this).apply{text="⌕";textSize=22f;setTextColor(muted);gravity=Gravity.CENTER},LinearLayout.LayoutParams(dp(28),dp(48)))
+        bar.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_search)
+            imageTintList = android.content.res.ColorStateList.valueOf(muted)
+            contentDescription = "Search"
+        }, LinearLayout.LayoutParams(dp(28), dp(48)))
         address=EditText(this).apply { hint="Search or enter website";setHintTextColor(muted);setTextColor(textColor());textSize=14f;isSingleLine=true;imeOptions=EditorInfo.IME_ACTION_GO;setPadding(dp(6),0,dp(4),0);background=null }
         address.setOnEditorActionListener{_,act,_->if(act==EditorInfo.IME_ACTION_GO||act==EditorInfo.IME_ACTION_DONE){navigate(address.text.toString());true}else false}
         address.minHeight=dp(48)
         bar.addView(address,LinearLayout.LayoutParams(0,dp(52),1f))
-        bar.addView(TextView(this).apply{text="↻";textSize=23f;setTextColor(accent);gravity=Gravity.CENTER;minWidth=dp(48);minHeight=dp(48);setOnClickListener{active()?.reload()}},LinearLayout.LayoutParams(dp(48),dp(52)))
+        bar.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_refresh)
+            imageTintList = android.content.res.ColorStateList.valueOf(accent)
+            contentDescription = "Reload page"
+            setOnClickListener { active()?.reload() }
+        }, LinearLayout.LayoutParams(dp(48), dp(52)))
         val bp=LinearLayout.LayoutParams(-1,dp(54));bp.topMargin=dp(13);top.addView(bar,bp)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
         top.addView(progressBar,LinearLayout.LayoutParams(-1,dp(2)));root.addView(top)
@@ -161,10 +170,19 @@ class MainActivity : Activity() {
                     fn()
                 }
             }
-            v.addView(TextView(this).apply {
-                text=g; textSize=21f; gravity=Gravity.CENTER; setTextColor(if(t=="Home") accent else textColor())
-                importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(-1,dp(28)))
+            val iconRes = when (t) {
+                "Back" -> R.drawable.ic_back
+                "Forward" -> R.drawable.ic_forward
+                "Home" -> R.drawable.ic_home
+                "New tab" -> R.drawable.ic_add
+                "Tabs" -> R.drawable.ic_tabs
+                else -> R.drawable.ic_menu
+            }
+            v.addView(ImageView(this).apply {
+                setImageResource(iconRes)
+                imageTintList = android.content.res.ColorStateList.valueOf(if (t == "Home") accent else textColor())
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(24), dp(26)))
             v.addView(TextView(this).apply {
                 text=t; textSize=9f; gravity=Gravity.CENTER; setTextColor(if(t=="Home") accent else muted)
                 maxLines=1; includeFontPadding=false
@@ -399,7 +417,7 @@ class MainActivity : Activity() {
         content.addView(label("A calmer space for everything you do online.", 13f, muted).apply { setPadding(0, dp(8), 0, dp(22)) })
         val quickTitle = label("Quick access", 16f, fg, true)
         content.addView(quickTitle, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-        val grid = android.widget.GridLayout(this).apply { columnCount = 4; useDefaultMargins = false }
+        val grid = android.widget.GridLayout(this).apply { columnCount = 3; useDefaultMargins = false }
         data class Shortcut(val title: String, val url: String, val icon: Int)
         val links = mutableListOf(
             Shortcut("Google", "https://www.google.com", R.drawable.brand_google),
@@ -443,8 +461,8 @@ class MainActivity : Activity() {
                 }, LinearLayout.LayoutParams(dp(28), dp(30)))
             }
             tile.addView(TextView(this).apply { text = item.title; textSize = 10f; gravity = Gravity.CENTER; setTextColor(fg); maxLines = 1 }, LinearLayout.LayoutParams(-1, dp(22)))
-            val lp = android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(index / 4), android.widget.GridLayout.spec(index % 4, 1f)).apply {
-                width = 0; height = dp(82); setMargins(dp(3), dp(3), dp(3), dp(7))
+            val lp = android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(index / 3), android.widget.GridLayout.spec(index % 3, 1f)).apply {
+                width = 0; height = dp(88); setMargins(dp(4), dp(4), dp(4), dp(8))
             }
             grid.addView(tile, lp)
         }
