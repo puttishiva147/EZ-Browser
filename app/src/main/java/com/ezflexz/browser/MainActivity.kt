@@ -409,10 +409,7 @@ class MainActivity : Activity() {
             Shortcut("Netlify", "https://app.netlify.com", R.drawable.brand_netlify),
             Shortcut("Vercel", "https://vercel.com/dashboard", R.drawable.brand_vercel)
         )
-        links.addAll((prefs.getStringSet("quick_access", emptySet()) ?: emptySet()).mapNotNull { entry ->
-            val parts = entry.split("|", limit = 2)
-            if (parts.size == 2) Shortcut(parts[0], parts[1], 0) else null
-        })
+        links.addAll(readPinnedShortcuts().map { Shortcut(it.first, it.second, 0) })
         links.add(Shortcut("Bookmarks", "ezflexz://bookmarks", 0))
         links.add(Shortcut("Add", "", 0))
         links.forEachIndexed { index, item ->
@@ -430,13 +427,20 @@ class MainActivity : Activity() {
                 }
             }
             if (item.icon != 0) {
-                tile.addView(ImageView(this).apply { setImageResource(item.icon); scaleType = ImageView.ScaleType.FIT_CENTER },
-                    LinearLayout.LayoutParams(dp(28), dp(30)))
+                tile.addView(ImageView(this).apply {
+                    setImageResource(item.icon); scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = "${item.title} brand icon"
+                }, LinearLayout.LayoutParams(dp(28), dp(30)))
             } else {
-                tile.addView(TextView(this).apply {
-                    text = if (item.title == "Add") "+" else if (item.title == "Bookmarks") "☆" else "↗"
-                    textSize = 23f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#7DB2FF"))
-                }, LinearLayout.LayoutParams(-1, dp(30)))
+                tile.addView(ImageView(this).apply {
+                    setImageResource(when (item.title) {
+                        "Add" -> R.drawable.ic_add
+                        "Bookmarks" -> R.drawable.ic_bookmark
+                        else -> R.drawable.ic_open_in_new
+                    })
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    imageTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#7DB2FF"))
+                }, LinearLayout.LayoutParams(dp(28), dp(30)))
             }
             tile.addView(TextView(this).apply { text = item.title; textSize = 10f; gravity = Gravity.CENTER; setTextColor(fg); maxLines = 1 }, LinearLayout.LayoutParams(-1, dp(22)))
             val lp = android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(index / 4), android.widget.GridLayout.spec(index % 4, 1f)).apply {
@@ -466,30 +470,54 @@ class MainActivity : Activity() {
         return scroll
     }
 
+    private fun readPinnedShortcuts(): List<Pair<String, String>> {
+        return (prefs.getStringSet("quick_access", emptySet()) ?: emptySet()).mapNotNull { entry ->
+            val split = entry.indexOf('|')
+            if (split <= 0 || split >= entry.lastIndex) null else {
+                val title = entry.substring(0, split).trim()
+                val url = entry.substring(split + 1).trim()
+                if (title.isNotEmpty() && (url.startsWith("https://") || url.startsWith("http://"))) title to url else null
+            }
+        }.distinctBy { it.second }
+    }
+
+    private fun savePinnedShortcut(title: String, rawUrl: String): Boolean {
+        val cleanTitle = title.trim().take(24)
+        var cleanUrl = rawUrl.trim()
+        if (cleanUrl.isNotEmpty() && !cleanUrl.contains("://")) cleanUrl = "https://$cleanUrl"
+        val parsed = runCatching { Uri.parse(cleanUrl) }.getOrNull()
+        if (cleanTitle.isBlank() || parsed?.host.isNullOrBlank() || parsed?.scheme !in listOf("http", "https")) return false
+        val saved = (prefs.getStringSet("quick_access", emptySet()) ?: emptySet()).toMutableSet()
+        saved.removeAll { it.substringAfter("|", "") == cleanUrl }
+        saved.add("$cleanTitle|$cleanUrl")
+        if (!prefs.edit().putStringSet("quick_access", saved).commit()) return false
+        if (tabs.isNotEmpty() && tabHome.getOrNull(current) == true) showActive()
+        Toast.makeText(this, "Pinned $cleanTitle to Home", Toast.LENGTH_SHORT).show()
+        return true
+    }
+
     private fun createShortcutDialog() {
-        val name = EditText(this).apply { hint = "Shortcut name"; setTextColor(fg); setHintTextColor(muted) }
+        val name = EditText(this).apply { hint = "Shortcut name"; setTextColor(fg); setHintTextColor(muted); setSingleLine(true) }
         val url = EditText(this).apply {
-            hint = "https://example.com"; setTextColor(fg); setHintTextColor(muted)
+            hint = "Website address"; setTextColor(fg); setHintTextColor(muted); setSingleLine(true)
             setText(active()?.url?.takeIf { it.startsWith("http") } ?: "")
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
         val fields = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), dp(4))
-            addView(name, LinearLayout.LayoutParams(-1, dp(52)))
-            addView(url, LinearLayout.LayoutParams(-1, dp(52)))
+            addView(name, LinearLayout.LayoutParams(-1, dp(54)))
+            addView(url, LinearLayout.LayoutParams(-1, dp(54)))
         }
-        AlertDialog.Builder(this).setTitle("Pin website to Home").setView(fields)
-            .setPositiveButton("Pin") { _, _ ->
-                val n = name.text.toString().trim().take(24)
-                val u = url.text.toString().trim()
-                if (n.isNotBlank() && (u.startsWith("https://") || u.startsWith("http://"))) {
-                    val saved = (prefs.getStringSet("quick_access", emptySet()) ?: emptySet()).toMutableSet()
-                    saved.removeAll { it.substringAfter("|", "") == u }
-                    saved.add("$n|$u")
-                    prefs.edit().putStringSet("quick_access", saved).apply()
-                    Toast.makeText(this, "Pinned to Home", Toast.LENGTH_SHORT).show()
-                    if (tabHome.getOrNull(current) == true) showActive()
-                } else Toast.makeText(this, "Enter a name and valid website address", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancel", null).show()
+        val dialog = AlertDialog.Builder(this).setTitle("Pin website to Home")
+            .setMessage("Enter a shortcut name and website address. example.com is accepted.")
+            .setView(fields).setPositiveButton("Pin", null).setNegativeButton("Cancel", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (savePinnedShortcut(name.text.toString(), url.text.toString())) dialog.dismiss()
+                else Toast.makeText(this, "Enter a name and valid website address", Toast.LENGTH_LONG).show()
+            }
+        }
+        dialog.show()
     }
 
     private fun homeHtml(): String {
