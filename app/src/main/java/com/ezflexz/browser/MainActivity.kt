@@ -1,6 +1,8 @@
 package com.ezflexz.browser
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.ClipData
@@ -46,6 +48,10 @@ class MainActivity : Activity() {
     private var accent = Color.rgb(255, 125, 55)
     private var activeWorkspace = "Default"
     private var backCallback: OnBackInvokedCallback? = null
+    private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingWebPermission: PermissionRequest? = null
+    private val fileChooserRequestCode = 502
+    private val webPermissionRequestCode = 501
 
     private fun background(): Int = if (isDark) Color.rgb(8, 10, 16) else Color.rgb(244, 246, 250)
     private fun panel(): Int = if (isDark) Color.rgb(22, 26, 38) else Color.WHITE
@@ -185,10 +191,54 @@ class MainActivity : Activity() {
         web.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 pageProgress = newProgress
-                progressBar.progress = newProgress
+                if (view == active()) progressBar.progress = newProgress
             }
             override fun onReceivedTitle(view: WebView?, title: String?) {
-                if (view == active() && !title.isNullOrBlank()) titleText.text = "EZFLEXZ"
+                if (view == active() && !title.isNullOrBlank()) titleText.text = title
+            }
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                pendingFileCallback?.onReceiveValue(null)
+                pendingFileCallback = filePathCallback
+                val chooser = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = fileChooserParams?.acceptTypes
+                        ?.firstOrNull { it.isNotBlank() && !it.startsWith(".") }
+                        ?.substringBefore(';') ?: "*/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                }
+                return try {
+                    startActivityForResult(Intent.createChooser(chooser, "Choose file"), fileChooserRequestCode)
+                    true
+                } catch (_: Exception) {
+                    pendingFileCallback = null
+                    filePathCallback?.onReceiveValue(null)
+                    false
+                }
+            }
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                if (request == null) return
+                runOnUiThread {
+                    val requested = request.resources ?: emptyArray()
+                    val androidPermissions = mutableListOf<String>()
+                    if (requested.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) androidPermissions.add(Manifest.permission.CAMERA)
+                    if (requested.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) androidPermissions.add(Manifest.permission.RECORD_AUDIO)
+                    if (androidPermissions.isEmpty()) {
+                        request.deny()
+                    } else if (androidPermissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
+                        request.grant(requested)
+                    } else {
+                        pendingWebPermission?.deny()
+                        pendingWebPermission = request
+                        requestPermissions(androidPermissions.toTypedArray(), webPermissionRequestCode)
+                    }
+                }
+            }
+            override fun onPermissionRequestCanceled(request: PermissionRequest?) {
+                if (pendingWebPermission == request) pendingWebPermission = null
             }
         }
         web.setDownloadListener { downloadUrl, userAgent, disposition, mime, _ ->
@@ -207,6 +257,34 @@ class MainActivity : Activity() {
         showActive()
         if(url=="ezflexz://home") web.loadDataWithBaseURL("https://ezflexz.local/",homeHtml(),"text/html","UTF-8",null) else web.loadUrl(url)
         updateTabCount()
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == fileChooserRequestCode) {
+            val callback = pendingFileCallback ?: return
+            pendingFileCallback = null
+            val results = if (resultCode == RESULT_OK) {
+                val clip = data?.clipData
+                when {
+                    clip != null -> Array(clip.itemCount) { index -> clip.getItemAt(index).uri }
+                    data?.data != null -> arrayOf(data.data!!)
+                    else -> null
+                }
+            } else null
+            callback.onReceiveValue(results)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == webPermissionRequestCode) {
+            val request = pendingWebPermission ?: return
+            pendingWebPermission = null
+            val allGranted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+            if (allGranted) request.grant(request.resources) else request.deny()
+        }
     }
 
     private fun showActive() {
@@ -449,6 +527,10 @@ class MainActivity : Activity() {
             try { web.stopLoading() } catch (_: Exception) { }
             try { web.destroy() } catch (_: Exception) { }
         }
+        pendingFileCallback?.onReceiveValue(null)
+        pendingFileCallback = null
+        pendingWebPermission?.deny()
+        pendingWebPermission = null
         tabs.clear()
         tabPrivate.clear()
         super.onDestroy()
