@@ -687,7 +687,11 @@ class MainActivity : Activity() {
                             Toast.makeText(this, "Enter exactly $count digits", Toast.LENGTH_SHORT).show()
                         } else {
                             runCatching { branchGuard.configure("tab:" + tabGuardIds[index], value, count, false, false) }
-                                .onSuccess { Toast.makeText(this, "Tab protected", Toast.LENGTH_SHORT).show(); showTabs() }
+                                .onSuccess {
+                                    Toast.makeText(this, "Tab protected", Toast.LENGTH_SHORT).show()
+                                    if (index == current) { if (tabs.size > 1) switchToTab(if (index == 0) 1 else 0) else addTab("ezflexz://home") }
+                                    showTabs()
+                                }
                                 .onFailure { Toast.makeText(this, "Could not save tab protection", Toast.LENGTH_LONG).show() }
                         }
                     }.setNegativeButton("Cancel", null).show()
@@ -1089,7 +1093,14 @@ class MainActivity : Activity() {
                         Toast.makeText(this, "Enter exactly $count digits", Toast.LENGTH_SHORT).show()
                     } else {
                         runCatching { branchGuard.configure("branch:" + name, value, count, false, false) }
-                            .onSuccess { Toast.makeText(this, "Branch protected", Toast.LENGTH_SHORT).show() }
+                            .onSuccess {
+                                Toast.makeText(this, "Branch protected", Toast.LENGTH_SHORT).show()
+                                if (activeWorkspace.equals(name, true) && !name.equals("Personal", true)) {
+                                    activeWorkspace = "Personal"
+                                    prefs.edit().putString("workspace_active", activeWorkspace).apply()
+                                    addTab(homePage)
+                                }
+                            }
                             .onFailure { Toast.makeText(this, "Could not save branch protection", Toast.LENGTH_LONG).show() }
                     }
                 }.setNegativeButton("Cancel", null).show()
