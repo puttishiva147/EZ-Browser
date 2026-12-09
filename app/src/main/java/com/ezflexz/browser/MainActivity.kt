@@ -48,6 +48,7 @@ class MainActivity : Activity() {
     private var isDark = true
     private var accent = Color.parseColor("#2F7BFF")
     private var activeWorkspace = "Default"
+    private var chromeVisible = true
     private var backCallback: OnBackInvokedCallback? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingWebPermission: PermissionRequest? = null
@@ -111,11 +112,12 @@ class MainActivity : Activity() {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
             setPadding(2, 2, 2, 10)
         }
-        val logo = TextView(this).apply {
-            text="EZ"; textSize=17f; gravity=Gravity.CENTER; setTextColor(Color.WHITE)
-            typeface=Typeface.create("sans-serif-black", Typeface.NORMAL); background=rounded(Color.parseColor("#0B0D12"),14f)
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher_foreground)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            contentDescription = "EZflexz Browser official logo"
+            background = rounded(Color.parseColor("#0B0D12"), 14f)
             elevation = dp(5).toFloat()
-            contentDescription = "EZflexz Browser"
         }
         brand.addView(logo,LinearLayout.LayoutParams(dp(42),dp(42)))
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(11),0,0,0) }
@@ -177,6 +179,8 @@ class MainActivity : Activity() {
         nav("▢","Tabs"){showTabs()}
         nav("⋯","Menu"){menu()}
         root.addView(bottom);setContentView(root)
+        top.setOnClickListener { setChromeVisible(true) }
+        host.setOnClickListener { setChromeVisible(true) }
     }
 
     private fun active(): WebView? = tabs.getOrNull(current)
@@ -203,6 +207,10 @@ class MainActivity : Activity() {
             try { WebViewCompat.setProfile(web, profileId(activeWorkspace)) } catch (_: Exception) { Toast.makeText(this, "Could not open isolated profile", Toast.LENGTH_LONG).show() }
         }
         web.setBackgroundColor(background())
+        web.setOnScrollChangeListener { _, _, y, _, oldY ->
+            if (y > oldY + dp(8)) setChromeVisible(false)
+            else if (y < oldY - dp(8)) setChromeVisible(true)
+        }
         web.settings.javaScriptEnabled = prefs.getBoolean("javascript", true)
         web.settings.domStorageEnabled = true
         web.settings.loadsImagesAutomatically = true
@@ -362,7 +370,14 @@ class MainActivity : Activity() {
     }
 
     private fun buildNativeHome(): View {
-        val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(Color.TRANSPARENT) }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(Color.TRANSPARENT)
+            setOnScrollChangeListener { _, _, y, _, oldY ->
+                if (y > oldY + dp(8)) setChromeVisible(false)
+                else if (y < oldY - dp(8)) setChromeVisible(true)
+            }
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(22), dp(20), dp(28))
@@ -384,16 +399,45 @@ class MainActivity : Activity() {
         val quickTitle = label("Quick access", 16f, fg, true)
         content.addView(quickTitle, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         val grid = android.widget.GridLayout(this).apply { columnCount = 4; useDefaultMargins = false }
-        val links = listOf(Triple("G", "Google", "https://www.google.com"), Triple("▶", "YouTube", "https://www.youtube.com"), Triple("✦", "ChatGPT", "https://chatgpt.com"), Triple("✳", "Claude", "https://claude.ai"), Triple("N", "Netlify", "https://app.netlify.com"), Triple("▲", "Vercel", "https://vercel.com/dashboard"), Triple("+", "Add", ""))
+        data class Shortcut(val title: String, val url: String, val icon: Int)
+        val links = mutableListOf(
+            Shortcut("Google", "https://www.google.com", R.drawable.brand_google),
+            Shortcut("YouTube", "https://www.youtube.com", R.drawable.brand_youtube),
+            Shortcut("ChatGPT", "https://chatgpt.com", R.drawable.brand_openai),
+            Shortcut("Claude", "https://claude.ai", R.drawable.brand_claude),
+            Shortcut("Netlify", "https://app.netlify.com", R.drawable.brand_netlify),
+            Shortcut("Vercel", "https://vercel.com/dashboard", R.drawable.brand_vercel)
+        )
+        links.addAll((prefs.getStringSet("quick_access", emptySet()) ?: emptySet()).mapNotNull { entry ->
+            val parts = entry.split("|", limit = 2)
+            if (parts.size == 2) Shortcut(parts[0], parts[1], 0) else null
+        })
+        links.add(Shortcut("Bookmarks", "ezflexz://bookmarks", 0))
+        links.add(Shortcut("Add", "", 0))
         links.forEachIndexed { index, item ->
             val tile = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 background = rounded(Color.parseColor("#12FFFFFF"), 18f)
                 isClickable = true; isFocusable = true; setPadding(dp(3), dp(12), dp(3), dp(10))
-                setOnClickListener { if (item.third.isNotEmpty()) { tabHome[current] = false; navigate(item.third) } else createShortcutDialog() }
+                contentDescription = item.title
+                setOnClickListener {
+                    when {
+                        item.title == "Add" -> createShortcutDialog()
+                        item.url == "ezflexz://bookmarks" -> showSaved("bookmarks", "Bookmarks")
+                        item.url.isNotEmpty() -> { tabHome[current] = false; navigate(item.url) }
+                    }
+                }
             }
-            tile.addView(TextView(this).apply { text = item.first; textSize = 22f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#7DB2FF")); typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(-1, dp(34)))
-            tile.addView(TextView(this).apply { text = item.second; textSize = 10f; gravity = Gravity.CENTER; setTextColor(fg); maxLines = 1 }, LinearLayout.LayoutParams(-1, dp(22)))
+            if (item.icon != 0) {
+                tile.addView(ImageView(this).apply { setImageResource(item.icon); scaleType = ImageView.ScaleType.FIT_CENTER },
+                    LinearLayout.LayoutParams(dp(28), dp(30)))
+            } else {
+                tile.addView(TextView(this).apply {
+                    text = if (item.title == "Add") "+" else if (item.title == "Bookmarks") "☆" else "↗"
+                    textSize = 23f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#7DB2FF"))
+                }, LinearLayout.LayoutParams(-1, dp(30)))
+            }
+            tile.addView(TextView(this).apply { text = item.title; textSize = 10f; gravity = Gravity.CENTER; setTextColor(fg); maxLines = 1 }, LinearLayout.LayoutParams(-1, dp(22)))
             val lp = android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(index / 4), android.widget.GridLayout.spec(index % 4, 1f)).apply {
                 width = 0; height = dp(82); setMargins(dp(3), dp(3), dp(3), dp(7))
             }
@@ -422,10 +466,29 @@ class MainActivity : Activity() {
     }
 
     private fun createShortcutDialog() {
-        val field = EditText(this).apply { hint = "Shortcut name"; setTextColor(fg); setHintTextColor(muted) }
-        AlertDialog.Builder(this).setTitle("Add quick access").setView(field)
-            .setMessage("Enter a website in the address bar to open it, then add it to bookmarks.")
-            .setPositiveButton("OK", null).show()
+        val name = EditText(this).apply { hint = "Shortcut name"; setTextColor(fg); setHintTextColor(muted) }
+        val url = EditText(this).apply {
+            hint = "https://example.com"; setTextColor(fg); setHintTextColor(muted)
+            setText(active()?.url?.takeIf { it.startsWith("http") } ?: "")
+        }
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), dp(4))
+            addView(name, LinearLayout.LayoutParams(-1, dp(52)))
+            addView(url, LinearLayout.LayoutParams(-1, dp(52)))
+        }
+        AlertDialog.Builder(this).setTitle("Pin website to Home").setView(fields)
+            .setPositiveButton("Pin") { _, _ ->
+                val n = name.text.toString().trim().take(24)
+                val u = url.text.toString().trim()
+                if (n.isNotBlank() && (u.startsWith("https://") || u.startsWith("http://"))) {
+                    val saved = (prefs.getStringSet("quick_access", emptySet()) ?: emptySet()).toMutableSet()
+                    saved.removeAll { it.substringAfter("|", "") == u }
+                    saved.add("$n|$u")
+                    prefs.edit().putStringSet("quick_access", saved).apply()
+                    Toast.makeText(this, "Pinned to Home", Toast.LENGTH_SHORT).show()
+                    if (tabHome.getOrNull(current) == true) showActive()
+                } else Toast.makeText(this, "Enter a name and valid website address", Toast.LENGTH_SHORT).show()
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun homeHtml(): String {
@@ -497,27 +560,78 @@ class MainActivity : Activity() {
     }
 
     private fun bookmark() {
-        val url = active()?.url ?: return
+        val url = active()?.url?.takeIf { it.startsWith("http") } ?: return
         val b = prefs.getStringSet("bookmarks", emptySet())?.toMutableSet() ?: mutableSetOf()
         b.add(url); prefs.edit().putStringSet("bookmarks", b).apply()
         Toast.makeText(this, "Saved to bookmarks", Toast.LENGTH_SHORT).show()
     }
 
+    private fun pinCurrentPage() {
+        val url = active()?.url?.takeIf { it.startsWith("http") } ?: return
+        val title = active()?.title?.takeIf { it.isNotBlank() }?.take(24) ?: Uri.parse(url).host ?: "Website"
+        val saved = (prefs.getStringSet("quick_access", emptySet()) ?: emptySet()).toMutableSet()
+        saved.removeAll { it.substringAfter("|", "") == url }
+        saved.add("$title|$url")
+        prefs.edit().putStringSet("quick_access", saved).apply()
+        Toast.makeText(this, "Pinned to Home", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun setDesktopMode(enabled: Boolean) {
+        isDesktop = enabled
+        prefs.edit().putBoolean("desktop", enabled).apply()
+        val ua = WebSettings.getDefaultUserAgent(this)
+        tabs.forEach { web -> web.settings.userAgentString = if (enabled) ua.replace("Mobile", "Desktop").replace("Android", "X11") else ua }
+        active()?.reload()
+        Toast.makeText(this, if (enabled) "Desktop site enabled" else "Mobile site enabled", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun setChromeVisible(visible: Boolean) {
+        if (!::top.isInitialized || !::bottom.isInitialized || chromeVisible == visible) return
+        chromeVisible = visible
+        top.animate().cancel(); bottom.animate().cancel()
+        if (visible) {
+            top.visibility = View.VISIBLE; bottom.visibility = View.VISIBLE
+            top.animate().translationY(0f).alpha(1f).setDuration(180).start()
+            bottom.animate().translationY(0f).alpha(1f).setDuration(180).start()
+        } else {
+            top.animate().translationY(-top.height.toFloat()).alpha(0f).setDuration(180).withEndAction { if (!chromeVisible) top.visibility = View.INVISIBLE }.start()
+            bottom.animate().translationY(bottom.height.toFloat()).alpha(0f).setDuration(180).withEndAction { if (!chromeVisible) bottom.visibility = View.INVISIBLE }.start()
+        }
+    }
+
     private fun menu() {
-        val items = arrayOf("Workspaces & accounts", "Bookmarks", "History", "Downloads", "New private tab", "Share page", "Find in page", "Customise browser", "Privacy & data", "Reload page", "Home")
+        val items = arrayOf(
+            "Workspaces & accounts",
+            "Bookmark this page",
+            "Pin page to Home",
+            "Bookmarks",
+            "History",
+            "Downloads",
+            "Desktop site: ${if (isDesktop) "On" else "Off"}",
+            "New private tab",
+            "Share page",
+            "Find in page",
+            "Customise browser",
+            "Privacy & data",
+            "Reload page",
+            "Home"
+        )
         AlertDialog.Builder(this).setTitle("EZflexz Browser").setItems(items) { _, i ->
             when (i) {
                 0 -> workspaceDialog()
-                1 -> showSaved("bookmarks", "Bookmarks")
-                2 -> showSaved("history", "History")
-                3 -> try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { Toast.makeText(this, "Open Downloads from your phone", Toast.LENGTH_SHORT).show() }
-                4 -> addTab(homePage, true)
-                5 -> active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share page")) }
-                6 -> findOnPage()
-                7 -> settingsDialog()
-                8 -> privacyDialog()
-                9 -> active()?.reload()
-                10 -> navigate(homePage)
+                1 -> bookmark()
+                2 -> pinCurrentPage()
+                3 -> showSaved("bookmarks", "Bookmarks")
+                4 -> showSaved("history", "History")
+                5 -> try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { Toast.makeText(this, "Open Downloads from your phone", Toast.LENGTH_SHORT).show() }
+                6 -> setDesktopMode(!isDesktop)
+                7 -> addTab(homePage, true)
+                8 -> active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share page")) }
+                9 -> findOnPage()
+                10 -> settingsDialog()
+                11 -> privacyDialog()
+                12 -> active()?.reload()
+                13 -> openHome()
             }
         }.show()
     }
@@ -619,7 +733,7 @@ class MainActivity : Activity() {
                 4 -> AlertDialog.Builder(this).setTitle("Text size").setSingleChoiceItems(arrayOf("Small · 14","Default · 16","Large · 18","Extra large · 20"), (prefs.getInt("font",16)-14).div(2).coerceIn(0,3)) { d,n ->
                     prefs.edit().putInt("font",14+n*2).apply(); d.dismiss(); Toast.makeText(this,"Applies to new tabs",Toast.LENGTH_SHORT).show()
                 }.setNegativeButton("Cancel",null).show()
-                5 -> { isDesktop=!isDesktop; prefs.edit().putBoolean("desktop",isDesktop).apply(); Toast.makeText(this,"Desktop mode applies to new tabs",Toast.LENGTH_SHORT).show() }
+                5 -> setDesktopMode(!isDesktop)
                 6 -> { val enabled=!prefs.getBoolean("javascript",true); prefs.edit().putBoolean("javascript",enabled).apply(); Toast.makeText(this,"JavaScript ${if(enabled) "enabled" else "disabled"} for new tabs",Toast.LENGTH_SHORT).show() }
             }
         }.setNegativeButton("Close", null).show()
