@@ -341,6 +341,15 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 604 && resultCode == RESULT_OK) {
+            val selected = data?.data
+            if (selected != null) {
+                runCatching { contentResolver.takePersistableUriPermission(selected, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                prefs.edit().putString("home_wallpaper_uri", selected.toString()).apply()
+                showActive()
+            }
+            return
+        }
         if (requestCode == fileChooserRequestCode) {
             val callback = pendingFileCallback ?: return
             pendingFileCallback = null
