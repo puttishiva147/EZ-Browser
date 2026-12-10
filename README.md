@@ -38,6 +38,7 @@ This README separates implemented behavior from incomplete or proposed work. EZ 
 | Search | Search-engine selection and address/search navigation |
 | Desktop mode | Desktop user-agent/viewport option |
 | Branches / workspaces | WebView multi-profile sessions when supported; branch PIN, fingerprint and combined authentication through the encrypted BranchGuard vault |
+| Workspace dashboard | Branch-specific website and Drive-folder shortcuts plus private notes, stored separately per branch |
 | Site permissions | Camera/microphone confirmation before passing supported WebView requests to Android |
 | Appearance | Dark/light preference controls and AMOLED option; visual coverage is still being refined |
 | BranchGuard | Encrypted local vault using Android Keystore AES-GCM and Argon2id PIN/recovery hashes; tab and branch PIN/fingerprint controls are integrated |
