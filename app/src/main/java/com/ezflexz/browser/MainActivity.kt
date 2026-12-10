@@ -47,6 +47,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val tabHome = mutableListOf<Boolean>()
     private val tabGuardIds = mutableListOf<String>()
     private lateinit var branchGuard: BranchGuardStore
+    private lateinit var workspaceRepository: WorkspaceRepository
     private var current = 0
     private var pageProgress = 0
     private var homePage = "https://www.google.com"
@@ -73,6 +74,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
         branchGuard = BranchGuardStore(this)
+        workspaceRepository = WorkspaceRepository(this)
         isDark = prefs.getBoolean("dark", true)
         accent = prefs.getInt("accent", Color.parseColor("#2F7BFF"))
         isDesktop = prefs.getBoolean("desktop", false)
@@ -1206,12 +1208,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Branches · separate sessions").setItems(labels) { _, which ->
             val name = names[which]
-            val actions = arrayOf("Open branch", "Protect branch with PIN", "Remove branch protection")
+            val actions = arrayOf("Open workspace dashboard", "Open branch", "Protect branch with PIN", "Remove branch protection")
             AlertDialog.Builder(this).setTitle(name).setItems(actions) { _, action ->
                 when (action) {
-                    0 -> switchWorkspace(name)
-                    1 -> configureBranchProtection(name)
-                    2 -> removeBranchProtection(name)
+                    0 -> openWorkspaceDashboard(name)
+                    1 -> switchWorkspace(name)
+                    2 -> configureBranchProtection(name)
+                    3 -> removeBranchProtection(name)
                 }
             }.setNegativeButton("Cancel", null).show()
         }.setNeutralButton("Create branch") { _, _ -> createWorkspaceDialog() }
@@ -1274,6 +1277,193 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     activeWorkspace = name; addTab(homePage)
                 }
             }.setNegativeButton("Cancel", null).show()
+    }
+
+
+    private fun openWorkspaceDashboard(name: String) {
+        fun open() {
+            activeWorkspace = name
+            prefs.edit().putString("workspace_active", name).apply()
+            addTab("ezflexz://home")
+            workspaceDashboard(name)
+        }
+        val scope = "branch:" + name
+        if (!branchGuard.isProtected(scope)) open()
+        else unlockProtectedScope(scope, "Unlock workspace · " + name) { open() }
+    }
+
+    private fun workspaceDashboard(name: String) {
+        val dialog = android.app.Dialog(this)
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(background())
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+        }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        heading.addView(TextView(this).apply {
+            text = name; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg)
+        })
+        heading.addView(TextView(this).apply {
+            text = "INDEPENDENT WORKSPACE"; textSize = 9f; letterSpacing = 1.1f; setTextColor(muted)
+        })
+        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply {
+            text = "DONE"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(accent)
+            setPadding(dp(12), dp(10), dp(8), dp(10))
+            setOnClickListener { dialog.dismiss() }
+        })
+        page.addView(header)
+
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(16), 0, dp(24))
+        }
+        content.addView(TextView(this).apply {
+            text = "YOUR RESOURCES"; textSize = 10f; letterSpacing = 1.1f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(muted)
+            setPadding(dp(2), dp(4), 0, dp(9))
+        })
+        val resources = workspaceRepository.resources(name)
+        if (resources.isEmpty()) {
+            content.addView(TextView(this).apply {
+                text = "No resources yet. Add GitHub, Netlify, Drive folders, YouTube Studio or any website."
+                textSize = 12f; setTextColor(muted); setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = rounded(Color.parseColor("#111B2D"), 16f)
+            })
+        }
+        resources.forEach { resource ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(13), dp(12), dp(10), dp(12))
+                background = rounded(Color.parseColor("#111B2D"), 16f)
+            }
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            labels.addView(TextView(this).apply {
+                text = resource.title; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg)
+            })
+            labels.addView(TextView(this).apply {
+                text = if (resource.type == WorkspaceRepository.ResourceType.DRIVE_FOLDER) "Google Drive folder" else Uri.parse(resource.url).host ?: "Website"
+                textSize = 10f; setTextColor(muted); maxLines = 1
+            })
+            item.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            item.addView(TextView(this).apply {
+                text = "OPEN"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(accent)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                setOnClickListener { dialog.dismiss(); openWorkspaceResource(name, resource.url) }
+            })
+            item.addView(TextView(this).apply {
+                text = "×"; textSize = 20f; setTextColor(muted); gravity = Gravity.CENTER
+                setPadding(dp(10), dp(4), dp(4), dp(4))
+                contentDescription = "Remove " + resource.title
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity).setTitle("Remove shortcut?")
+                        .setMessage("This removes only the shortcut. It does not delete files or website account data.")
+                        .setPositiveButton("Remove") { _, _ ->
+                            workspaceRepository.removeResource(name, resource.id)
+                            dialog.dismiss(); workspaceDashboard(name)
+                        }.setNegativeButton("Cancel", null).show()
+                }
+            })
+            content.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+
+        val add = TextView(this).apply {
+            text = "+  ADD WEBSITE OR DRIVE FOLDER"; textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(accent); gravity = Gravity.CENTER
+            setPadding(dp(14), dp(16), dp(14), dp(16))
+            background = rounded(Color.parseColor("#172640"), 15f)
+            isClickable = true; isFocusable = true
+            setOnClickListener { dialog.dismiss(); addWorkspaceResourceDialog(name) }
+        }
+        content.addView(add, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(20) })
+
+        content.addView(TextView(this).apply {
+            text = "PRIVATE WORKSPACE NOTES"; textSize = 10f; letterSpacing = 1.1f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(muted)
+            setPadding(dp(2), dp(4), 0, dp(9))
+        })
+        val note = EditText(this).apply {
+            hint = "Notes saved only in this branch…"
+            setText(workspaceRepository.note(name))
+            setTextColor(fg); setHintTextColor(muted); textSize = 13f
+            minLines = 5; maxLines = 12; gravity = Gravity.TOP
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = rounded(Color.parseColor("#111B2D"), 16f)
+        }
+        content.addView(note, LinearLayout.LayoutParams(-1, -2))
+        content.addView(TextView(this).apply {
+            text = "Notes and shortcuts are stored separately for each branch. Website sign-ins stay in that branch's browser profile."
+            textSize = 10f; setTextColor(muted); setPadding(dp(3), dp(8), dp(3), 0)
+        })
+        val save = TextView(this).apply {
+            text = "SAVE NOTES"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            background = rounded(Color.parseColor("#263B67"), 15f)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setOnClickListener {
+                if (workspaceRepository.saveNote(name, note.text.toString())) {
+                    Toast.makeText(this@MainActivity, "Notes saved in " + name, Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(this@MainActivity, "Could not save notes", Toast.LENGTH_SHORT).show()
+            }
+        }
+        content.addView(save, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        scroll.addView(content)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        dialog.setContentView(page)
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(-1, -1)
+            setGravity(Gravity.CENTER)
+        }
+    }
+
+    private fun addWorkspaceResourceDialog(name: String) {
+        val title = EditText(this).apply {
+            hint = "Name · GitHub, Netlify, YouTube Studio…"
+            setTextColor(fg); setHintTextColor(muted); setSingleLine(true)
+        }
+        val url = EditText(this).apply {
+            hint = "Website URL or Drive folder URL"
+            setTextColor(fg); setHintTextColor(muted); setSingleLine(true)
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val type = android.widget.RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val website = RadioButton(this).apply { text = "Website"; setTextColor(fg); id = View.generateViewId(); isChecked = true }
+        val drive = RadioButton(this).apply { text = "Drive folder"; setTextColor(fg); id = View.generateViewId() }
+        type.addView(website); type.addView(drive)
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(4), dp(20), dp(4))
+            addView(title, LinearLayout.LayoutParams(-1, dp(54)))
+            addView(url, LinearLayout.LayoutParams(-1, dp(54)))
+            addView(type, LinearLayout.LayoutParams(-1, -2))
+        }
+        val alert = AlertDialog.Builder(this).setTitle("Add to " + name)
+            .setMessage("The website opens inside this branch's browser profile. Sign in on the official website.")
+            .setView(fields).setPositiveButton("Add", null).setNegativeButton("Cancel", null).create()
+        alert.setOnShowListener {
+            alert.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val kind = if (drive.isChecked) WorkspaceRepository.ResourceType.DRIVE_FOLDER
+                    else WorkspaceRepository.ResourceType.WEBSITE
+                if (workspaceRepository.addResource(name, title.text.toString(), url.text.toString(), kind)) {
+                    alert.dismiss(); workspaceDashboard(name)
+                } else Toast.makeText(this, "Enter a valid website or Drive folder URL", Toast.LENGTH_SHORT).show()
+            }
+        }
+        alert.show()
+    }
+
+    private fun openWorkspaceResource(name: String, url: String) {
+        fun open() {
+            activeWorkspace = name
+            prefs.edit().putString("workspace_active", name).apply()
+            addTab(url)
+        }
+        val scope = "branch:" + name
+        if (!branchGuard.isProtected(scope)) open()
+        else unlockProtectedScope(scope, "Unlock workspace · " + name) { open() }
     }
 
     private fun settingsDialog() {
@@ -1490,3 +1680,4 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun Boolean?.orFalse(): Boolean = this ?: false
 }
+
