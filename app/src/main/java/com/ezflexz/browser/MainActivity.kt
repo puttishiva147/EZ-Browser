@@ -742,6 +742,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
+    // Every protected tab/branch is authenticated only by its own EZ Browser PIN.
+    // Android device credentials and system biometrics are deliberately never invoked here.
     private fun unlockProtectedScope(scope: String, title: String, onUnlocked: () -> Unit) {
         val policy = branchGuard.policy(scope)
         if (policy == null || !policy.enabled) { onUnlocked(); return }
@@ -752,7 +754,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
             }
             AlertDialog.Builder(this).setTitle("Recover protected item")
-                .setMessage("This code can be used once. After successful recovery, set up protection again.")
+                .setMessage("This recovery code belongs only to this tab or branch. It can be used once.")
                 .setView(recovery).setPositiveButton("Recover") { _, _ ->
                     when (branchGuard.verifyRecovery(scope, recovery.text.toString().trim())) {
                         is BranchGuardStore.VerifyResult.Success -> onUnlocked()
@@ -761,59 +763,21 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     }
                 }.setNegativeButton("Cancel", null).show()
         }
-        fun askPin() {
-            val pin = EditText(this).apply {
-                hint = "Enter " + policy.pinDigits + "-digit PIN"
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
-            }
-            AlertDialog.Builder(this).setTitle(title).setMessage("Enter your PIN to continue.")
-                .setView(pin).setPositiveButton("Unlock") { _, _ ->
-                    when (branchGuard.verifyPin(scope, pin.text.toString())) {
-                        is BranchGuardStore.VerifyResult.Success -> onUnlocked()
-                        is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
-                        else -> Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
-                    }
-                }.setNeutralButton("Recovery code") { _, _ -> askRecovery() }
-                .setNegativeButton("Cancel", null).show()
+        val pin = EditText(this).apply {
+            hint = "Enter this item's " + policy.pinDigits + "-digit EZ Browser PIN"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
         }
-        if (!policy.biometric) { askPin(); return }
-        val manager = BiometricManager.from(this)
-        if (manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
-            Toast.makeText(this, "Fingerprint is unavailable. Use your PIN.", Toast.LENGTH_SHORT).show()
-            askPin()
-            return
-        }
-        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    super.onAuthenticationSucceeded(result)
-                    if (branchGuard.verifyBiometric(scope) !is BranchGuardStore.VerifyResult.Success) {
-                        Toast.makeText(this@MainActivity, "Biometric unlock is not configured for this item.", Toast.LENGTH_SHORT).show()
-                        askPin()
-                    } else if (policy.requirePinAndBiometric) {
-                        askPin()
-                    } else {
-                        onUnlocked()
-                    }
+        AlertDialog.Builder(this).setTitle(title)
+            .setMessage("Use the unique PIN created for this protected item. Your phone screen lock, phone password and device fingerprint cannot unlock it.")
+            .setView(pin).setPositiveButton("Unlock") { _, _ ->
+                when (branchGuard.verifyPin(scope, pin.text.toString())) {
+                    is BranchGuardStore.VerifyResult.Success -> onUnlocked()
+                    is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
+                    else -> Toast.makeText(this, "Incorrect item PIN", Toast.LENGTH_SHORT).show()
                 }
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    super.onAuthenticationError(errorCode, errString)
-                    if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) askPin()
-                    else Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
-                }
-                override fun onAuthenticationFailed() {
-                    super.onAuthenticationFailed()
-                    Toast.makeText(this@MainActivity, "Fingerprint not recognised. Try again.", Toast.LENGTH_SHORT).show()
-                }
-            })
-        val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(title)
-            .setSubtitle(if (policy.requirePinAndBiometric) "Authenticate, then enter your PIN" else "Use your enrolled fingerprint")
-            .setNegativeButtonText("Use PIN instead")
-            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-            .build()
-        prompt.authenticate(info)
+            }.setNeutralButton("Recovery code") { _, _ -> askRecovery() }
+            .setNegativeButton("Cancel", null).show()
     }
 
     private fun configureTabProtection(index: Int) {
@@ -825,43 +789,37 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun configureProtection(scope: String, title: String, successMessage: String, afterSave: () -> Unit) {
-        val choices = arrayOf("4-digit PIN", "6-digit PIN", "Fingerprint with PIN fallback", "PIN + fingerprint")
-        AlertDialog.Builder(this).setTitle(title).setItems(choices) { _, selected ->
-            val digits = if (selected == 0) 4 else 6
-            val useBiometric = selected >= 2
-            if (useBiometric && BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
-                Toast.makeText(this, "Set up a fingerprint in Android Settings first. Choose PIN protection for now.", Toast.LENGTH_LONG).show()
-                return@setItems
-            }
-            val pin = EditText(this).apply {
-                hint = "Create " + digits + "-digit PIN"
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
-            }
-            val detail = when (selected) {
-                2 -> "Fingerprint unlock is enabled. Your PIN remains available as a fallback."
-                3 -> "Both your fingerprint and PIN are required each time you unlock."
-                else -> "Your PIN is stored as a salted hash in the encrypted local vault."
-            }
-            AlertDialog.Builder(this).setTitle("Set protection").setMessage(detail).setView(pin)
-                .setPositiveButton("Save") { _, _ ->
-                    val value = pin.text.toString()
-                    if (value.length != digits || value.any { !it.isDigit() }) {
-                        Toast.makeText(this, "Enter exactly " + digits + " digits", Toast.LENGTH_SHORT).show()
-                    } else {
-                        runCatching { branchGuard.configure(scope, value, digits, useBiometric, selected == 3) }
-                            .onSuccess { recoveryCode ->
-                                Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show()
-                                AlertDialog.Builder(this)
-                                    .setTitle("Save your recovery code")
-                                    .setMessage("This code is shown only once. Store it somewhere safe. It can unlock this protected item one time if you forget your PIN.\\n\\n" + recoveryCode)
-                                    .setPositiveButton("I've saved it") { _, _ -> afterSave() }
-                                    .setCancelable(false).show()
-                            }
-                            .onFailure { Toast.makeText(this, "Could not save protection", Toast.LENGTH_LONG).show() }
-                    }
-                }.setNegativeButton("Cancel", null).show()
-        }.setNegativeButton("Cancel", null).show()
+        val choices = arrayOf("4-digit unique EZ Browser PIN", "6-digit unique EZ Browser PIN")
+        AlertDialog.Builder(this).setTitle(title)
+            .setMessage("This PIN belongs only to this tab or branch. It is separate from your phone screen lock, phone password and fingerprint.")
+            .setItems(choices) { _, selected ->
+                val digits = if (selected == 0) 4 else 6
+                val pin = EditText(this).apply {
+                    hint = "Create " + digits + "-digit PIN"
+                    inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                    setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+                }
+                AlertDialog.Builder(this).setTitle("Create item-specific PIN")
+                    .setMessage("Do not reuse your phone unlock PIN if you want separate credentials.")
+                    .setView(pin).setPositiveButton("Save") { _, _ ->
+                        val value = pin.text.toString()
+                        if (value.length != digits || value.any { !it.isDigit() }) {
+                            Toast.makeText(this, "Enter exactly " + digits + " digits", Toast.LENGTH_SHORT).show()
+                        } else {
+                            // Always store biometric=false; Android device authentication is never an unlock path.
+                            runCatching { branchGuard.configure(scope, value, digits, false, false) }
+                                .onSuccess { recoveryCode ->
+                                    Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show()
+                                    AlertDialog.Builder(this)
+                                        .setTitle("Save this item's recovery code")
+                                        .setMessage("This code belongs only to this tab or branch and is shown once. Keep it somewhere safe.\\n\\n" + recoveryCode)
+                                        .setPositiveButton("I've saved it") { _, _ -> afterSave() }
+                                        .setCancelable(false).show()
+                                }
+                                .onFailure { Toast.makeText(this, "Could not save protection", Toast.LENGTH_LONG).show() }
+                        }
+                    }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun removeTabProtection(index: Int) {
