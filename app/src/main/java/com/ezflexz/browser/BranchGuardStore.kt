@@ -197,4 +197,16 @@ class BranchGuardStore(private val context: Context) {
         synchronized(lock) { val vault = readVault(); vault.remove(scopeId); writeVault(vault) }
         return true
     }
+
+    /**
+     * Remove a policy only after the caller has completed unlockProtectedScope,
+     * which enforces the configured PIN/biometric combination for this scope.
+     */
+    fun disableAfterPolicyVerified(scopeId: String): Boolean = synchronized(lock) {
+        val vault = readVault()
+        if (vault.optJSONObject(scopeId)?.optBoolean("enabled", false) != true) return@synchronized false
+        vault.remove(scopeId)
+        writeVault(vault)
+        true
+    }
 }
