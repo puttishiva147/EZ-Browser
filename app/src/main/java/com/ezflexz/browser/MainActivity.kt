@@ -745,6 +745,22 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun unlockProtectedScope(scope: String, title: String, onUnlocked: () -> Unit) {
         val policy = branchGuard.policy(scope)
         if (policy == null || !policy.enabled) { onUnlocked(); return }
+        fun askRecovery() {
+            val recovery = EditText(this).apply {
+                hint = "Enter one-time recovery code"
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+            }
+            AlertDialog.Builder(this).setTitle("Recover protected item")
+                .setMessage("This code can be used once. After successful recovery, set up protection again.")
+                .setView(recovery).setPositiveButton("Recover") { _, _ ->
+                    when (branchGuard.verifyRecovery(scope, recovery.text.toString().trim())) {
+                        is BranchGuardStore.VerifyResult.Success -> onUnlocked()
+                        is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
+                        else -> Toast.makeText(this, "Invalid recovery code", Toast.LENGTH_SHORT).show()
+                    }
+                }.setNegativeButton("Cancel", null).show()
+        }
         fun askPin() {
             val pin = EditText(this).apply {
                 hint = "Enter " + policy.pinDigits + "-digit PIN"
@@ -758,7 +774,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
                         else -> Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
                     }
-                }.setNegativeButton("Cancel", null).show()
+                }.setNeutralButton("Recovery code") { _, _ -> askRecovery() }
+                .setNegativeButton("Cancel", null).show()
         }
         if (!policy.biometric) { askPin(); return }
         val manager = BiometricManager.from(this)
@@ -833,7 +850,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         Toast.makeText(this, "Enter exactly " + digits + " digits", Toast.LENGTH_SHORT).show()
                     } else {
                         runCatching { branchGuard.configure(scope, value, digits, useBiometric, selected == 3) }
-                            .onSuccess { Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show(); afterSave() }
+                            .onSuccess { recoveryCode ->
+                                Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show()
+                                AlertDialog.Builder(this)
+                                    .setTitle("Save your recovery code")
+                                    .setMessage("This code is shown only once. Store it somewhere safe. It can unlock this protected item one time if you forget your PIN.\\n\\n" + recoveryCode)
+                                    .setPositiveButton("I've saved it") { _, _ -> afterSave() }
+                                    .setCancelable(false).show()
+                            }
                             .onFailure { Toast.makeText(this, "Could not save protection", Toast.LENGTH_LONG).show() }
                     }
                 }.setNegativeButton("Cancel", null).show()
