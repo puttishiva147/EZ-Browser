@@ -777,8 +777,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (!policy.biometric) { askPin(); return }
         val manager = BiometricManager.from(this)
         if (manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
-            Toast.makeText(this, "Fingerprint is unavailable. Use your PIN.", Toast.LENGTH_SHORT).show()
-            askPin()
+            if (policy.requirePinAndBiometric) {
+                Toast.makeText(this, "This lock requires a fingerprint. Enrol a supported biometric or change the lock policy.", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(this, "Fingerprint is unavailable. Use your PIN.", Toast.LENGTH_SHORT).show()
+                askPin()
+            }
             return
         }
         val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this),
@@ -786,8 +790,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
                     if (branchGuard.verifyBiometric(scope) !is BranchGuardStore.VerifyResult.Success) {
-                        Toast.makeText(this@MainActivity, "Biometric unlock is not configured for this item.", Toast.LENGTH_SHORT).show()
-                        askPin()
+                        Toast.makeText(this@MainActivity, "Biometric verification could not be completed.", Toast.LENGTH_SHORT).show()
                     } else if (policy.requirePinAndBiometric) {
                         askPin()
                     } else {
@@ -796,8 +799,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     super.onAuthenticationError(errorCode, errString)
-                    if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) askPin()
-                    else Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
+                    if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
+                        if (policy.requirePinAndBiometric) {
+                            Toast.makeText(this@MainActivity, "Both fingerprint and PIN are required for this lock.", Toast.LENGTH_LONG).show()
+                        } else askPin()
+                    } else Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
                 }
                 override fun onAuthenticationFailed() {
                     super.onAuthenticationFailed()
@@ -807,7 +813,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .setSubtitle(if (policy.requirePinAndBiometric) "Authenticate, then enter your PIN" else "Use your enrolled fingerprint")
-            .setNegativeButtonText("Use PIN instead")
+            .setNegativeButtonText(if (policy.requirePinAndBiometric) "Cancel" else "Use PIN instead")
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
         prompt.authenticate(info)
@@ -815,10 +821,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun configureTabProtection(index: Int) {
         if (index !in tabs.indices) return
-        configureProtection("tab:" + tabGuardIds[index], "Protect tab", "Tab protected") {
-            if (index == current) { if (tabs.size > 1) switchToTab(if (index == 0) 1 else 0) else addTab("ezflexz://home") }
-            showTabs()
+        val scope = "tab:" + tabGuardIds[index]
+        fun configure() {
+            configureProtection(scope, "Protect tab", "Tab protection saved") {
+                if (index == current) { if (tabs.size > 1) switchToTab(if (index == 0) 1 else 0) else addTab("ezflexz://home") }
+                showTabs()
+            }
         }
+        if (branchGuard.isProtected(scope)) unlockProtectedScope(scope, "Verify current tab lock", ::configure) else configure()
     }
 
     private fun configureProtection(scope: String, title: String, successMessage: String, afterSave: () -> Unit) {
@@ -835,18 +845,31 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
                 setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
             }
+            val confirmPin = EditText(this).apply {
+                hint = "Confirm PIN"
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+            }
+            val fields = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(4), dp(20), dp(4))
+                addView(pin, LinearLayout.LayoutParams(-1, -2))
+                addView(confirmPin, LinearLayout.LayoutParams(-1, -2))
+            }
             val detail = when (selected) {
                 2 -> "Fingerprint unlock is enabled. Your PIN remains available as a fallback."
-                3 -> "Both your fingerprint and PIN are required each time you unlock."
+                3 -> "Both fingerprint and PIN are required every time you unlock."
                 else -> "Your PIN is stored as a salted hash in the encrypted local vault."
             }
-            AlertDialog.Builder(this).setTitle("Set protection").setMessage(detail).setView(pin)
+            AlertDialog.Builder(this).setTitle("Set protection").setMessage(detail).setView(fields)
                 .setPositiveButton("Save") { _, _ ->
                     val value = pin.text.toString()
-                    if (value.length != digits || value.any { !it.isDigit() }) {
-                        Toast.makeText(this, "Enter exactly " + digits + " digits", Toast.LENGTH_SHORT).show()
-                    } else {
-                        runCatching { branchGuard.configure(scope, value, digits, useBiometric, selected == 3) }
+                    when {
+                        value.length != digits || value.any { !it.isDigit() } ->
+                            Toast.makeText(this, "Enter exactly " + digits + " digits", Toast.LENGTH_SHORT).show()
+                        value != confirmPin.text.toString() ->
+                            Toast.makeText(this, "PIN entries do not match", Toast.LENGTH_SHORT).show()
+                        else -> runCatching { branchGuard.configure(scope, value, digits, useBiometric, selected == 3) }
                             .onSuccess { Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show(); afterSave() }
                             .onFailure { Toast.makeText(this, "Could not save protection", Toast.LENGTH_LONG).show() }
                     }
@@ -860,16 +883,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (!branchGuard.isProtected(scope)) {
             Toast.makeText(this, "This tab is not protected", Toast.LENGTH_SHORT).show(); return
         }
-        val pin = EditText(this).apply {
-            hint = "Enter current PIN"; inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+        unlockProtectedScope(scope, "Verify tab lock before removal") {
+            if (branchGuard.disableAfterAuthentication(scope)) {
+                Toast.makeText(this, "Tab protection removed", Toast.LENGTH_SHORT).show(); showTabs()
+            }
         }
-        AlertDialog.Builder(this).setTitle("Remove tab protection").setView(pin)
-            .setPositiveButton("Remove") { _, _ ->
-                if (branchGuard.disable(scope, pin.text.toString())) {
-                    Toast.makeText(this, "Tab protection removed", Toast.LENGTH_SHORT).show(); showTabs()
-                } else Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun closeTabAt(index: Int) {
@@ -1087,7 +1105,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         item("New tab", "Start a fresh tab", R.drawable.ic_add) { addTab("ezflexz://home") }
         item("All tabs", tabs.size.toString() + " open", R.drawable.ic_tabs) { showTabs() }
         item("EZ Side Panel", "Bookmarks, downloads, notes and tools", R.drawable.ic_side_panel) { sidePanelDialog() }
-        section("Your library")
         section("Tools & privacy")
         item("Branches & accounts", activeWorkspace, R.drawable.ic_branch) { workspaceDialog() }
         item("Split screen", "Browse two pages", R.drawable.ic_split) { configureSplitView() }
@@ -1167,11 +1184,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 .setPositiveButton("Save") { _, _ -> prefs.edit().putString("quick_note", note.text.toString()).apply() }
                 .setNegativeButton("Cancel", null).show()
         }
-        content.addView(TextView(this).apply {
-            text = "THIS TAB"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(muted); setPadding(dp(4), dp(12), 0, dp(8))
-        })
-        addItem("⌂", "Open homepage", "Return to browser start page") { openHome() }
         val scroll = ScrollView(this).apply { addView(content) }
         dialog.setView(scroll)
         dialog.show()
@@ -1247,7 +1259,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         builder.setItems(labels) { _, which ->
             val name = names[which]
             val protected = branchGuard.isProtected("branch:" + name)
-            val actions = if (profileIsolationAvailable) {
+            val canOpenBranch = profileIsolationAvailable || name.equals("Personal", true)
+            val actions = if (canOpenBranch) {
                 arrayOf("Open workspace dashboard", "Open branch", if (protected) "Change branch PIN / fingerprint" else "Set branch PIN / fingerprint", "Remove branch lock")
             } else {
                 arrayOf("Branch dashboard unavailable on this WebView", "Branch switching unavailable on this WebView",
@@ -1255,8 +1268,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
             AlertDialog.Builder(this).setTitle(name).setItems(actions) { _, action ->
                 when (action) {
-                    0 -> if (profileIsolationAvailable) openWorkspaceDashboard(name) else showProfileIsolationMessage()
-                    1 -> if (profileIsolationAvailable) switchWorkspace(name) else showProfileIsolationMessage()
+                    0 -> if (canOpenBranch) openWorkspaceDashboard(name) else showProfileIsolationMessage()
+                    1 -> if (canOpenBranch) switchWorkspace(name) else showProfileIsolationMessage()
                     2 -> configureBranchProtection(name)
                     3 -> removeBranchProtection(name)
                 }
@@ -1287,13 +1300,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun configureBranchProtection(name: String) {
-        configureProtection("branch:" + name, "Protect branch · " + name, "Branch protected") {
-            if (activeWorkspace.equals(name, true) && !name.equals("Personal", true)) {
-                activeWorkspace = "Personal"
-                prefs.edit().putString("workspace_active", activeWorkspace).apply()
-                addTab(homePage)
+        val scope = "branch:" + name
+        fun configure() {
+            configureProtection(scope, "Protect branch · " + name, "Branch protection saved") {
+                if (activeWorkspace.equals(name, true) && !name.equals("Personal", true)) {
+                    activeWorkspace = "Personal"
+                    prefs.edit().putString("workspace_active", activeWorkspace).apply()
+                    addTab(homePage)
+                }
             }
         }
+        if (branchGuard.isProtected(scope)) unlockProtectedScope(scope, "Verify current branch lock", ::configure) else configure()
     }
 
     private fun removeBranchProtection(name: String) {
@@ -1301,17 +1318,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (!branchGuard.isProtected(scope)) {
             Toast.makeText(this, "This branch is not protected", Toast.LENGTH_SHORT).show(); return
         }
-        val pin = EditText(this).apply {
-            hint = "Enter current PIN"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+        unlockProtectedScope(scope, "Verify branch lock before removal") {
+            if (branchGuard.disableAfterAuthentication(scope)) {
+                Toast.makeText(this, "Branch protection removed", Toast.LENGTH_SHORT).show()
+            }
         }
-        AlertDialog.Builder(this).setTitle("Remove branch protection").setView(pin)
-            .setPositiveButton("Remove") { _, _ ->
-                if (branchGuard.disable(scope, pin.text.toString())) {
-                    Toast.makeText(this, "Branch protection removed", Toast.LENGTH_SHORT).show()
-                } else Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun createWorkspaceDialog() {
