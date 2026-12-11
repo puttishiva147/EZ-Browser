@@ -1107,6 +1107,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         item("Bookmarks", "Saved websites", R.drawable.ic_bookmark) { showSaved("bookmarks", "Bookmarks") }
         item("History", "Recently visited pages", R.drawable.ic_history) { showSaved("history", "History") }
         item("Downloads", "Downloaded files", R.drawable.ic_download) { downloadsDialog() }
+        item("Save bookmark", "Add the current website to your library", R.drawable.ic_bookmark) { bookmark() }
+        item("Pin to Home", "Add this website to your start page", R.drawable.ic_add) { pinCurrentPage() }
         section("Tools & privacy")
         item("Branches & accounts", activeWorkspace, R.drawable.ic_branch) { workspaceDialog() }
         item("Split screen", "Browse two pages", R.drawable.ic_split) { configureSplitView() }
