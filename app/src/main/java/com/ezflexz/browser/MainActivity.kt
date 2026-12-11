@@ -1345,18 +1345,50 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             Toast.makeText(this, "Update Android System WebView to enable isolated profiles", Toast.LENGTH_LONG).show()
             return
         }
-        val field = EditText(this).apply { hint = "e.g. Netlify — STG"; setTextColor(textColor()); setPadding(24, 16, 24, 16) }
-        AlertDialog.Builder(this).setTitle("Create separate workspace").setMessage("Each workspace gets its own website login, cookies and site data.")
-            .setView(field).setPositiveButton("Create") { _, _ ->
-                val name = field.text.toString().trim().take(40)
-                if (name.isBlank() || name.equals("Personal", true) || name.equals("Work", true)) {
-                    Toast.makeText(this, "Choose another workspace name", Toast.LENGTH_SHORT).show()
-                } else {
-                    val names = workspaceNames(); names.add(name)
-                    prefs.edit().putStringSet("workspaces", names).putString("workspace_active", name).apply()
-                    activeWorkspace = name; addTab(homePage)
+        val dialog = android.app.Dialog(this)
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(22), dp(22), dp(24)); setBackgroundColor(background()) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        heading.addView(TextView(this).apply { text = "New branch"; textSize = 23f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
+        heading.addView(TextView(this).apply { text = "Create a separate browser identity"; textSize = 11f; setTextColor(muted) })
+        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply { text = "×"; textSize = 26f; gravity = Gravity.CENTER; setTextColor(muted); setOnClickListener { dialog.dismiss() } }, LinearLayout.LayoutParams(dp(40), dp(42)))
+        page.addView(header)
+        page.addView(TextView(this).apply { text = "BRANCH NAME"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; letterSpacing = 1f; setTextColor(accent); setPadding(dp(2), dp(28), 0, dp(8)) })
+        val field = EditText(this).apply {
+            hint = "e.g. Client work, Research, Personal projects"
+            setTextColor(fg); setHintTextColor(muted); textSize = 14f; singleLine = true
+            setPadding(dp(15), dp(14), dp(15), dp(14)); background = rounded(Color.parseColor("#172238"), 17f)
+            filters = arrayOf(android.text.InputFilter.LengthFilter(40))
+        }
+        page.addView(field, LinearLayout.LayoutParams(-1, -2))
+        page.addView(TextView(this).apply {
+            text = "Each branch uses its own WebView profile and website sessions when Android System WebView supports multi-profile. You can set a unique EZ Browser PIN for this branch after creating it."
+            textSize = 11f; setTextColor(muted); setPadding(dp(2), dp(12), dp(2), dp(18))
+        })
+        val create = TextView(this).apply {
+            text = "CREATE BRANCH"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            setTextColor(Color.WHITE); background = rounded(accent, 999f); setPadding(dp(18), dp(15), dp(18), dp(15))
+            isClickable = true; isFocusable = true
+            setOnClickListener {
+                val name = field.text.toString().trim()
+                val names = workspaceNames()
+                val duplicate = names.any { it.equals(name, true) }
+                if (name.isBlank() || name.equals("Personal", true) || name.equals("Work", true) || duplicate) {
+                    field.error = if (duplicate) "This branch already exists" else "Choose a different branch name"
+                    return@setOnClickListener
                 }
-            }.setNegativeButton("Cancel", null).show()
+                names.add(name)
+                prefs.edit().putStringSet("workspaces", names).putString("workspace_active", name).apply()
+                activeWorkspace = name
+                dialog.dismiss()
+                addTab(homePage)
+                Toast.makeText(this, "Branch created. Set its own PIN from Branches.", Toast.LENGTH_SHORT).show()
+            }
+        }
+        page.addView(create, LinearLayout.LayoutParams(-1, -2))
+        dialog.setContentView(page); dialog.show()
+        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(-1, -2); setGravity(Gravity.CENTER); setDimAmount(.55f) }
     }
 
     private fun settingsDialog() {
