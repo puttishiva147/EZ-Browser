@@ -242,7 +242,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             v.tag = t
             v.setOnLongClickListener { dragged ->
                 val clip = ClipData.newPlainText("EZ Browser navigation item", t)
-                dragged.startDragAndDrop(clip, View.DragShadowBuilder(dragged), t, 0)
+                if (Build.VERSION.SDK_INT >= 24) dragged.startDragAndDrop(clip, View.DragShadowBuilder(dragged), t, 0) else @Suppress("DEPRECATION") dragged.startDrag(clip, View.DragShadowBuilder(dragged), t, 0)
                 Toast.makeText(this, "Drag to another button to move it", Toast.LENGTH_SHORT).show()
                 true
             }
@@ -602,7 +602,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 setPadding(dp(2),dp(9),dp(2),dp(9));background=rounded(Color.argb(28,255,255,255),20f)
                 setOnClickListener { if(item.name=="Add")createShortcutDialog() else {tabHome[current]=false;navigate(item.url)} }
                 setOnLongClickListener { dragged ->
-                    dragged.startDragAndDrop(ClipData.newPlainText("EZ Browser home tile", item.name), View.DragShadowBuilder(dragged), item.name, 0)
+                    if (Build.VERSION.SDK_INT >= 24) dragged.startDragAndDrop(ClipData.newPlainText("EZ Browser home tile", item.name), View.DragShadowBuilder(dragged), item.name, 0) else @Suppress("DEPRECATION") dragged.startDrag(ClipData.newPlainText("EZ Browser home tile", item.name), View.DragShadowBuilder(dragged), item.name, 0)
                     Toast.makeText(this@MainActivity, "Drag to another shortcut to rearrange", Toast.LENGTH_SHORT).show()
                     true
                 }
