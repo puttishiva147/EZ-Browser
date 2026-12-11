@@ -51,7 +51,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var searchEngine = "Google"
     private var isDesktop = false
     private var isDark = true
-    private var accent = Color.parseColor("#2F7BFF")
+    private var accent = EzBrowserTheme.accent(true)
     private var activeWorkspace = "Default"
     private var chromeVisible = true
     private var splitMode = false
@@ -142,19 +142,19 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             contentDescription = "Hide browser bars"
             isClickable = true; isFocusable = true
             setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = rounded(Color.parseColor("#18243A"), 999f)
+            background = rounded(EzBrowserTheme.elevatedSurface(isDark), 999f)
             setOnClickListener { setChromeVisible(false) }
         }
         brand.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
-        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(if(activeWorkspace.equals("Work", true)) Color.parseColor("#35D0BA") else Color.parseColor("#7DB2FF")); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(11),dp(8),dp(11),dp(8)); background=rounded(Color.parseColor("#111827"),999f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
+        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(if(activeWorkspace.equals("Work", true)) Color.parseColor("#35D0BA") else Color.parseColor("#7DB2FF")); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(11),dp(8),dp(11),dp(8)); background=rounded(EzBrowserTheme.surface(isDark),999f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
         top.addView(brand)
         val bar=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
-            setPadding(dp(10),0,dp(6),0); background=rounded(Color.parseColor("#111827"),15f)
+            setPadding(dp(10),0,dp(6),0); background=rounded(EzBrowserTheme.surface(isDark),15f)
             contentDescription = "Search or enter a website address"
         }
         bar.addView(FrameLayout(this).apply {
-            background = rounded(Color.parseColor("#1B2940"), 999f)
+            background = rounded(EzBrowserTheme.elevatedSurface(isDark), 999f)
             addView(ImageView(this@MainActivity).apply {
                 setImageResource(R.drawable.ic_search)
                 imageTintList = android.content.res.ColorStateList.valueOf(muted)
@@ -166,7 +166,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         address.minHeight=dp(48)
         bar.addView(address,LinearLayout.LayoutParams(0,dp(46),1f))
         bar.addView(FrameLayout(this).apply {
-            background = rounded(Color.parseColor("#202F49"), 999f)
+            background = rounded(EzBrowserTheme.elevatedSurface(isDark), 999f)
             isClickable = true; isFocusable = true
             contentDescription = "Reload page"
             setOnClickListener { active()?.reload() }
@@ -222,7 +222,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             val iconHolder=FrameLayout(this).apply {
-                background=rounded(if(t=="Home") Color.parseColor("#263B67") else Color.parseColor("#18243A"),999f)
+                background=rounded(if(t=="Home") EzBrowserTheme.elevatedSurface(isDark) else EzBrowserTheme.elevatedSurface(isDark),999f)
                 elevation=dp(2).toFloat()
             }
             iconHolder.addView(ImageView(this).apply {
@@ -787,7 +787,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val web = tabs[index]
             val scope = "tab:" + tabGuardIds[index]
             val locked = branchGuard.isProtected(scope)
-            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(12)); background = rounded(if (index == current) Color.parseColor("#1D3558") else Color.parseColor("#111D30"), 22f); isClickable = true; isFocusable = true }
+            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(12)); background = rounded(if (index == current) EzBrowserTheme.elevatedSurface(isDark) else EzBrowserTheme.surface(isDark), 22f); isClickable = true; isFocusable = true }
             val topLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             topLine.addView(TextView(this).apply { text = if (tabPrivate[index]) "PRIVATE · LIMITED" else "TAB ${index + 1}"; textSize = 9f; letterSpacing = 1f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (tabPrivate[index]) Color.parseColor("#C5A7FF") else accent) }, LinearLayout.LayoutParams(0, -2, 1f))
             topLine.addView(TextView(this).apply { text = if (locked) "● LOCKED" else if (index == current) "● ACTIVE" else "○ OPEN"; textSize = 9f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (locked) Color.parseColor("#F3B65D") else if (index == current) Color.parseColor("#72D6B4") else muted) })
@@ -795,7 +795,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             card.addView(TextView(this).apply { text = web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); maxLines = 2; setPadding(0, dp(9), 0, dp(4)) })
             card.addView(TextView(this).apply { text = web.url ?: "Start page"; textSize = 10f; setTextColor(muted); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
             val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, 0) }
-            fun action(label: String, run: () -> Unit) { buttons.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(11), dp(9), dp(11), dp(9)); background = rounded(Color.parseColor("#263B5B"), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
+            fun action(label: String, run: () -> Unit) { buttons.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(11), dp(9), dp(11), dp(9)); background = rounded(EzBrowserTheme.elevatedSurface(isDark), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
             action(if (locked) "Unlock" else "Open") { dialog.dismiss(); switchToTab(index) }
             action(if (locked) "Lock settings" else "Protect") { dialog.dismiss(); configureTabProtection(index) }
             action("⋯") {
@@ -968,9 +968,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 val done = if (doneCol >= 0) cur.getLong(doneCol) else 0L
                 val percent = if (total > 0) ((done * 100) / total).coerceIn(0, 100).toInt() else 0
                 val state = when(status) { DownloadManager.STATUS_SUCCESSFUL -> "Completed"; DownloadManager.STATUS_FAILED -> "Failed"; DownloadManager.STATUS_PAUSED -> "Paused"; DownloadManager.STATUS_PENDING -> "Waiting"; DownloadManager.STATUS_RUNNING -> "Downloading"; else -> "Status unavailable" }
-                val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(14)); background = rounded(Color.parseColor("#111D30"), 22f) }
+                val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(14)); background = rounded(EzBrowserTheme.surface(isDark), 22f) }
                 val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                line.addView(FrameLayout(this).apply { background = rounded(Color.parseColor("#263B67"), 999f); addView(TextView(this@MainActivity).apply { text = "↓"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(accent) }, FrameLayout.LayoutParams(-1, -1)) }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
+                line.addView(FrameLayout(this).apply { background = rounded(EzBrowserTheme.elevatedSurface(isDark), 999f); addView(TextView(this@MainActivity).apply { text = "↓"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(accent) }, FrameLayout.LayoutParams(-1, -1)) }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
                 val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 names.addView(TextView(this).apply { text = name; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); maxLines = 2 })
                 names.addView(TextView(this).apply { text = state + if (status == DownloadManager.STATUS_RUNNING) " · ${percent}%" else ""; textSize = 10f; setTextColor(if (status == DownloadManager.STATUS_SUCCESSFUL) Color.parseColor("#72D6B4") else muted); setPadding(0, dp(3), 0, 0) })
@@ -980,7 +980,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     card.addView(progress, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(12) })
                 }
                 val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(0, dp(10), 0, 0) }
-                fun action(label: String, run: () -> Unit) { controls.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); setPadding(dp(12), dp(8), dp(12), dp(8)); background = rounded(Color.parseColor("#263B5B"), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(7) }) }
+                fun action(label: String, run: () -> Unit) { controls.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); setPadding(dp(12), dp(8), dp(12), dp(8)); background = rounded(EzBrowserTheme.elevatedSurface(isDark), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(7) }) }
                 action("Open") { try { val uri = manager.getUriForDownloadedFile(id); if (uri != null) startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, contentResolver.getType(uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) else Toast.makeText(this, "File is not ready yet", Toast.LENGTH_SHORT).show() } catch (_: Exception) { Toast.makeText(this, "No app can open this file", Toast.LENGTH_SHORT).show() } }
                 action("Remove") { manager.remove(id); dialog.dismiss(); downloadsDialog() }
                 card.addView(controls)
@@ -988,7 +988,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
         if (count == 0) {
-            val empty = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(24), dp(55), dp(24), dp(55)); background = rounded(Color.parseColor("#111D30"), 26f) }
+            val empty = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(24), dp(55), dp(24), dp(55)); background = rounded(EzBrowserTheme.surface(isDark), 26f) }
             empty.addView(TextView(this).apply { text = "↓"; textSize = 42f; setTextColor(accent); gravity = Gravity.CENTER })
             empty.addView(TextView(this).apply { text = "Nothing downloaded yet"; textSize = 17f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(6)) })
             empty.addView(TextView(this).apply { text = "Files you download from websites will appear here."; textSize = 11f; setTextColor(muted); gravity = Gravity.CENTER })
@@ -1085,7 +1085,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val panelView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(20), dp(16), dp(20))
-            setBackground(rounded(Color.parseColor("#0B1222"), 24f))
+            setBackground(rounded(background(), 24f))
             alpha = 0f
             translationX = -dp(28).toFloat()
         }
@@ -1117,12 +1117,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(9), dp(8), dp(9))
-                background = rounded(Color.parseColor("#172238"), 22f)
+                background = rounded(EzBrowserTheme.elevatedSurface(isDark), 22f)
                 isClickable = true; isFocusable = true
                 setOnClickListener { dialog.dismiss(); action() }
             }
             val iconChip = FrameLayout(this).apply {
-                background = rounded(Color.parseColor("#263B67"), 999f)
+                background = rounded(EzBrowserTheme.elevatedSurface(isDark), 999f)
                 addView(ImageView(this@MainActivity).apply {
                     setImageResource(icon)
                     imageTintList = android.content.res.ColorStateList.valueOf(accent)
@@ -1199,7 +1199,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 setPadding(dp(12), dp(12), dp(10), dp(12)); background = rounded(panel(), 22f)
             }
             row.addView(FrameLayout(this).apply {
-                background = rounded(Color.parseColor("#263B67"), 999f)
+                background = rounded(EzBrowserTheme.elevatedSurface(isDark), 999f)
                 addView(TextView(this@MainActivity).apply { text = icon; textSize = 18f; setTextColor(accent); gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
             }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(10) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1290,7 +1290,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val scroll = ScrollView(this)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(6), dp(16), dp(22)) }
         if (values.isEmpty()) {
-            val empty = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(24), dp(54), dp(24), dp(54)); background = rounded(Color.parseColor("#111D30"), 25f) }
+            val empty = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(24), dp(54), dp(24), dp(54)); background = rounded(EzBrowserTheme.surface(isDark), 25f) }
             empty.addView(TextView(this).apply { text = if (key == "bookmarks") "◇" else "◷"; textSize = 38f; gravity = Gravity.CENTER; setTextColor(accent) })
             empty.addView(TextView(this).apply { text = if (key == "bookmarks") "No bookmarks yet" else "No browsing history yet"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(fg); setPadding(0, dp(10), 0, dp(5)) })
             empty.addView(TextView(this).apply { text = if (key == "bookmarks") "Save pages from the browser menu and find them here." else "Websites you visit will appear here."; textSize = 11f; gravity = Gravity.CENTER; setTextColor(muted) })
@@ -1298,9 +1298,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         values.forEach { url ->
             val uri = runCatching { Uri.parse(url) }.getOrNull()
-            val card = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(13), dp(13), dp(10), dp(13)); background = rounded(Color.parseColor("#111D30"), 20f) }
+            val card = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(13), dp(13), dp(10), dp(13)); background = rounded(EzBrowserTheme.surface(isDark), 20f) }
             card.addView(FrameLayout(this).apply {
-                background = rounded(Color.parseColor("#263B67"), 999f)
+                background = rounded(EzBrowserTheme.elevatedSurface(isDark), 999f)
                 addView(TextView(this@MainActivity).apply { text = if (key == "bookmarks") "◇" else "◷"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(accent) }, FrameLayout.LayoutParams(-1, -1))
             }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(11) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1356,10 +1356,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val scope = "branch:" + name
             val locked = branchGuard.isProtected(scope)
             val active = name == activeWorkspace
-            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(15), dp(16), dp(13)); background = rounded(if (active) Color.parseColor("#1D3558") else Color.parseColor("#111D30"), 23f) }
+            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(15), dp(16), dp(13)); background = rounded(if (active) EzBrowserTheme.elevatedSurface(isDark) else EzBrowserTheme.surface(isDark), 23f) }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             row.addView(FrameLayout(this).apply {
-                background = rounded(if (name.equals("Work", true)) Color.parseColor("#23443F") else Color.parseColor("#263B67"), 999f)
+                background = rounded(if (name.equals("Work", true)) Color.parseColor("#23443F") else EzBrowserTheme.elevatedSurface(isDark), 999f)
                 addView(TextView(this@MainActivity).apply { text = if (name.equals("Work", true)) "▣" else "◉"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(if (name.equals("Work", true)) Color.parseColor("#72D6B4") else accent) }, FrameLayout.LayoutParams(-1, -1))
             }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1369,7 +1369,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             row.addView(TextView(this).apply { text = if (locked) "🔒" else "›"; textSize = 20f; setTextColor(if (locked) Color.parseColor("#F3B65D") else muted) })
             card.addView(row)
             val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(13), 0, 0) }
-            fun action(label: String, run: () -> Unit) { controls.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(12), dp(9), dp(12), dp(9)); background = rounded(Color.parseColor("#263B5B"), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
+            fun action(label: String, run: () -> Unit) { controls.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(12), dp(9), dp(12), dp(9)); background = rounded(EzBrowserTheme.elevatedSurface(isDark), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
             action(if (active) "Active" else "Open") { dialog.dismiss(); switchWorkspace(name) }
             action(if (locked) "Protection" else "Lock branch") { dialog.dismiss(); configureBranchProtection(name) }
             if (locked) action("Remove lock") { dialog.dismiss(); removeBranchProtection(name) }
@@ -1440,7 +1440,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val field = EditText(this).apply {
             hint = "e.g. Client work, Research, Personal projects"
             setTextColor(fg); setHintTextColor(muted); textSize = 14f; isSingleLine = true
-            setPadding(dp(15), dp(14), dp(15), dp(14)); background = rounded(Color.parseColor("#172238"), 17f)
+            setPadding(dp(15), dp(14), dp(15), dp(14)); background = rounded(EzBrowserTheme.elevatedSurface(isDark), 17f)
             filters = arrayOf(android.text.InputFilter.LengthFilter(40))
         }
         page.addView(field, LinearLayout.LayoutParams(-1, -2))
@@ -1483,7 +1483,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(14), dp(18), dp(12))
-            setBackgroundColor(Color.parseColor("#0B1222"))
+            setBackgroundColor(background())
         }
         val back = TextView(this).apply {
             text = "‹"; textSize = 30f; gravity = Gravity.CENTER
@@ -1519,7 +1519,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             })
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = rounded(Color.parseColor("#111B2D"), 24f)
+                background = rounded(EzBrowserTheme.surface(isDark), 24f)
                 setPadding(dp(12), dp(4), dp(12), dp(4))
                 content.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
             }
@@ -1529,7 +1529,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(7), dp(13), dp(7), dp(13))
                 isClickable = true; isFocusable = true
-                background = rounded(Color.parseColor("#172238"), 18f)
+                background = rounded(EzBrowserTheme.elevatedSurface(isDark), 18f)
                 setOnClickListener { action() }
             }
             val glyph = when (title) {
@@ -1540,7 +1540,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 else -> "•"
             }
             line.addView(FrameLayout(this).apply {
-                background = rounded(Color.parseColor("#263B67"), 999f)
+                background = rounded(EzBrowserTheme.elevatedSurface(isDark), 999f)
                 addView(TextView(this@MainActivity).apply { text = glyph; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(accent) }, FrameLayout.LayoutParams(-1, -1))
             }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(11) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1550,11 +1550,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             if (value.isNotBlank()) line.addView(TextView(this).apply {
                 text = value; textSize = 11f; setTextColor(accent); gravity = Gravity.CENTER
                 maxWidth = dp(116); setPadding(dp(8), dp(6), dp(8), dp(6))
-                background = rounded(Color.parseColor("#202F49"), 999f)
+                background = rounded(EzBrowserTheme.elevatedSurface(isDark), 999f)
             })
             line.addView(TextView(this).apply { text = "›"; textSize = 23f; setTextColor(muted); setPadding(dp(8), 0, 0, 0) })
             container.addView(line)
-            container.addView(View(this).apply { setBackgroundColor(Color.parseColor("#26344A")) }, LinearLayout.LayoutParams(-1, dp(1)))
+            container.addView(View(this).apply { setBackgroundColor(EzBrowserTheme.outline(isDark)) }, LinearLayout.LayoutParams(-1, dp(1)))
         }
 
         var appearance = group("Appearance", "Control the browser's look and reading comfort.")
@@ -1565,8 +1565,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }.setNegativeButton("Cancel", null).show()
         }
         row(appearance, "Accent colour", "Personalise highlights and controls", "Custom") {
-            val colors = intArrayOf(Color.parseColor("#2F7BFF"), Color.parseColor("#7DB2FF"), Color.parseColor("#35D0BA"), Color.parseColor("#0B4BD6"))
-            val names = arrayOf("EZ Blue", "Sky", "Work Teal", "Deep Blue")
+            val colors = intArrayOf(Color.parseColor("#BFD9FF"), Color.parseColor("#8FB8FF"), Color.parseColor("#0F2E76"), Color.parseColor("#0A1F4D"))
+            val names = arrayOf("Cloud Blue", "Ice Blue", "Deep Blue", "Midnight Blue")
             AlertDialog.Builder(this).setTitle("Accent colour").setItems(names) { d, n ->
                 accent = colors[n]; prefs.edit().putInt("accent", accent).apply(); d.dismiss(); dialog.dismiss(); recreate()
             }.show()
@@ -1658,7 +1658,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         page.addView(header)
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(22)) }
         fun action(title: String, detail: String, warning: Boolean = false, run: () -> Unit) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(14), dp(12), dp(14)); background = rounded(Color.parseColor("#111D30"), 20f); isClickable = true; isFocusable = true }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(14), dp(12), dp(14)); background = rounded(EzBrowserTheme.surface(isDark), 20f); isClickable = true; isFocusable = true }
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(TextView(this).apply { text = title; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (warning) Color.parseColor("#FFAAAA") else fg) })
             labels.addView(TextView(this).apply { text = detail; textSize = 10f; setTextColor(muted); setPadding(0, dp(4), 0, 0) })
