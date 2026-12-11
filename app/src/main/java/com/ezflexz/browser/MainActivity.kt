@@ -1083,9 +1083,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 isClickable = true; isFocusable = true
                 setOnClickListener { dialog.dismiss(); action() }
             }
-            val iconChip = FrameLayout(this).apply {
+            val iconChip = FrameLayout(this@MainActivity).apply {
                 background = rounded(chipColor(), 999f)
-                addView(ImageView(this).apply {
+                addView(ImageView(this@MainActivity).apply {
                     setImageResource(icon)
                     imageTintList = android.content.res.ColorStateList.valueOf(accent)
                     contentDescription = title
