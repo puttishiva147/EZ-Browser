@@ -728,7 +728,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Your tabs · " + tabs.size).setItems(labels) { _, index ->
             val protected = branchGuard.isProtected("tab:" + tabGuardIds[index])
-            val actions = arrayOf("Switch to tab", if (protected) "Change tab lock" else "Set tab PIN / fingerprint",
+            val actions = arrayOf("Switch to tab", if (protected) "Change tab password / PIN / fingerprint" else "Set tab password / PIN / fingerprint",
                 "Remove tab lock", "Close tab")
             AlertDialog.Builder(this).setTitle(labels[index]).setItems(actions) { _, action ->
                 val scope = "tab:" + tabGuardIds[index]
@@ -803,7 +803,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     super.onAuthenticationError(errorCode, errString)
                     if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
                         if (policy.requirePinAndBiometric) {
-                            Toast.makeText(this@MainActivity, "Both fingerprint and PIN are required for this lock.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, "Both fingerprint and the configured password or PIN are required for this lock.", Toast.LENGTH_LONG).show()
                         } else askCredential()
                     } else Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
                 }
@@ -815,7 +815,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .setSubtitle(if (policy.requirePinAndBiometric) "Authenticate, then enter your password or PIN" else "Use your enrolled fingerprint")
-            .setNegativeButtonText(if (policy.requirePinAndBiometric) "Cancel" else "Use PIN instead")
+            .setNegativeButtonText(if (policy.requirePinAndBiometric) "Cancel" else if (policy.passwordMode) "Use password instead" else "Use PIN instead")
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
         prompt.authenticate(info)
@@ -1284,10 +1284,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val protected = branchGuard.isProtected("branch:" + name)
             val canOpenBranch = profileIsolationAvailable || name.equals("Personal", true)
             val actions = if (canOpenBranch) {
-                arrayOf("Open workspace dashboard", "Open branch", if (protected) "Change branch PIN / fingerprint" else "Set branch PIN / fingerprint", "Remove branch lock")
+                arrayOf("Open workspace dashboard", "Open branch", if (protected) "Change branch password / PIN / fingerprint" else "Set branch password / PIN / fingerprint", "Remove branch lock")
             } else {
                 arrayOf("Branch dashboard unavailable on this WebView", "Branch switching unavailable on this WebView",
-                    if (protected) "Change branch PIN / fingerprint" else "Set branch PIN / fingerprint", "Remove branch lock")
+                    if (protected) "Change branch password / PIN / fingerprint" else "Set branch password / PIN / fingerprint", "Remove branch lock")
             }
             AlertDialog.Builder(this).setTitle(name).setItems(actions) { _, action ->
                 when (action) {
