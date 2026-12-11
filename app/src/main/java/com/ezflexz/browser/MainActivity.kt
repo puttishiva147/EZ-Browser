@@ -129,7 +129,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setImageResource(R.drawable.ic_launcher_foreground)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             contentDescription = "EZ Browser official logo"
-            background = rounded(Color.parseColor("#0B0D12"), 14f)
+            background = rounded(Color.parseColor("#0B0D12"), 999f)
             elevation = dp(5).toFloat()
         }
         brand.addView(logo,LinearLayout.LayoutParams(dp(36),dp(36)))
@@ -144,21 +144,25 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             contentDescription = "Hide browser bars"
             isClickable = true; isFocusable = true
             setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = rounded(Color.parseColor("#18243A"), 999f)
             setOnClickListener { setChromeVisible(false) }
         }
         brand.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
-        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(if(activeWorkspace.equals("Work", true)) Color.parseColor("#35D0BA") else Color.parseColor("#7DB2FF")); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(Color.parseColor("#111827"),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
+        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(if(activeWorkspace.equals("Work", true)) Color.parseColor("#35D0BA") else Color.parseColor("#7DB2FF")); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(11),dp(8),dp(11),dp(8)); background=rounded(Color.parseColor("#111827"),999f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
         top.addView(brand)
         val bar=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
             setPadding(dp(10),0,dp(6),0); background=rounded(Color.parseColor("#111827"),15f)
             contentDescription = "Search or enter a website address"
         }
-        bar.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_search)
-            imageTintList = android.content.res.ColorStateList.valueOf(muted)
-            contentDescription = "Search"
-        }, LinearLayout.LayoutParams(dp(28), dp(48)))
+        bar.addView(FrameLayout(this).apply {
+            background = rounded(Color.parseColor("#1B2940"), 999f)
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_search)
+                imageTintList = android.content.res.ColorStateList.valueOf(muted)
+                contentDescription = "Search"
+            }, FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
+        }, LinearLayout.LayoutParams(dp(34), dp(34)))
         address=EditText(this).apply { hint="Search or enter website";setHintTextColor(muted);setTextColor(textColor());textSize=14f;isSingleLine=true;imeOptions=EditorInfo.IME_ACTION_GO;setPadding(dp(6),0,dp(4),0);background=null }
         address.setOnEditorActionListener{_,act,_->if(act==EditorInfo.IME_ACTION_GO||act==EditorInfo.IME_ACTION_DONE){navigate(address.text.toString());true}else false}
         address.minHeight=dp(48)
@@ -182,7 +186,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             textSize = 10f; typeface = Typeface.DEFAULT_BOLD
             setTextColor(fg); gravity = Gravity.CENTER
             setPadding(dp(14), dp(9), dp(14), dp(9))
-            background = rounded(Color.parseColor("#E6101729"), 18f)
+            background = rounded(Color.parseColor("#E6101729"), 999f)
             elevation = dp(14).toFloat()
             contentDescription = "Show browser bars"
             visibility = View.GONE
@@ -210,7 +214,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 minimumHeight=dp(58); minimumWidth=dp(42); setPadding(dp(1),dp(4),dp(1),dp(4))
                 isClickable=true; isFocusable=true
                 contentDescription=t
-                background=rounded(Color.TRANSPARENT,14f)
+                background=rounded(Color.TRANSPARENT,999f)
                 setOnClickListener {
                     if (prefs.getBoolean("haptics", true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                     animate().scaleX(.93f).scaleY(.93f).setDuration(65).withEndAction {
@@ -453,7 +457,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val split = LinearLayout(this).apply { orientation = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; setBackgroundColor(background()) }
             fun pane(index: Int, weight: Float) {
                 val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
-                val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)); background = rounded(panel(), 14f) }
+                val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)); background = rounded(panel(), 22f) }
                 val title = TextView(this).apply { text = tabs[index].title?.take(24) ?: tabs[index].url ?: "Tab ${index + 1}"; textSize = 11f; setTextColor(fg); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
                 toolbar.addView(title, LinearLayout.LayoutParams(0, dp(38), 1f))
                 fun action(label: String, run: () -> Unit) { toolbar.addView(TextView(this).apply { text=label; textSize=17f; gravity=Gravity.CENTER; setTextColor(fg); minWidth=dp(38); minHeight=dp(40); isClickable=true; setOnClickListener { run() } }) }
@@ -539,8 +543,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             Dock("Claude","https://claude.ai",R.drawable.brand_claude),Dock("Add","",R.drawable.ic_add))
         links.addAll(readPinnedShortcuts().map { Dock(it.first,it.second,R.drawable.ic_open_in_new) })
         links.forEachIndexed { i,item ->
-            val tile=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true;setPadding(dp(2),dp(7),dp(2),dp(7));setOnClickListener { if(item.name=="Add")createShortcutDialog() else {tabHome[current]=false;navigate(item.url)} } }
-            tile.addView(ImageView(this).apply { setImageResource(item.icon);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=item.name },LinearLayout.LayoutParams(dp(29),dp(30)))
+            val tile=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true;setPadding(dp(2),dp(9),dp(2),dp(9));background=rounded(Color.argb(28,255,255,255),20f);setOnClickListener { if(item.name=="Add")createShortcutDialog() else {tabHome[current]=false;navigate(item.url)} } }
+            tile.addView(FrameLayout(this).apply { background=rounded(Color.argb(34,255,255,255),999f); addView(ImageView(this@MainActivity).apply { setImageResource(item.icon);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=item.name },FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER)) },LinearLayout.LayoutParams(dp(40),dp(40)))
             tile.addView(text(item.name,10f).apply { gravity=Gravity.CENTER;maxLines=1 })
             dock.addView(tile,android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(i/4),android.widget.GridLayout.spec(i%4,1f)).apply { width=0;height=dp(65) })
         }
@@ -1019,7 +1023,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(9), dp(8), dp(9))
-                background = rounded(Color.parseColor("#172238"), 14f)
+                background = rounded(Color.parseColor("#172238"), 22f)
                 isClickable = true; isFocusable = true
                 setOnClickListener { dialog.dismiss(); action() }
             }
@@ -1096,11 +1100,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         fun addItem(icon: String, title: String, detail: String, action: () -> Unit) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(10), dp(12), dp(8), dp(12)); background = rounded(panel(), 13f)
+                setPadding(dp(12), dp(12), dp(10), dp(12)); background = rounded(panel(), 22f)
             }
-            row.addView(TextView(this).apply {
-                text = icon; textSize = 19f; setTextColor(accent); gravity = Gravity.CENTER; width = dp(38)
-            })
+            row.addView(FrameLayout(this).apply {
+                background = rounded(Color.parseColor("#263B67"), 999f)
+                addView(TextView(this@MainActivity).apply { text = icon; textSize = 18f; setTextColor(accent); gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
+            }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(10) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(TextView(this).apply { text = title; textSize = 13f; setTextColor(textColor()) })
             labels.addView(TextView(this).apply { text = detail; textSize = 10f; setTextColor(muted) })
@@ -1322,7 +1327,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             })
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = rounded(Color.parseColor("#111B2D"), 18f)
+                background = rounded(Color.parseColor("#111B2D"), 24f)
                 setPadding(dp(12), dp(4), dp(12), dp(4))
                 content.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
             }
@@ -1332,7 +1337,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(7), dp(13), dp(7), dp(13))
                 isClickable = true; isFocusable = true
-                setBackgroundResource(android.R.drawable.list_selector_background)
+                background = rounded(Color.parseColor("#172238"), 18f)
                 setOnClickListener { action() }
             }
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1342,7 +1347,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             if (value.isNotBlank()) line.addView(TextView(this).apply {
                 text = value; textSize = 11f; setTextColor(accent); gravity = Gravity.CENTER
                 maxWidth = dp(116); setPadding(dp(8), dp(6), dp(8), dp(6))
-                background = rounded(Color.parseColor("#202F49"), 12f)
+                background = rounded(Color.parseColor("#202F49"), 999f)
             })
             line.addView(TextView(this).apply { text = "›"; textSize = 23f; setTextColor(muted); setPadding(dp(8), 0, 0, 0) })
             container.addView(line)
