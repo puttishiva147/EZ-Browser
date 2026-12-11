@@ -49,7 +49,7 @@ internal class WorkspaceRepository(context: Context) {
                     val title = item.optString("title").trim()
                     val url = item.optString("url").trim()
                     val parsed = runCatching { Uri.parse(url) }.getOrNull()
-                    if (title.isBlank() || parsed?.scheme !in WEB_SCHEMES || parsed.host.isNullOrBlank()) continue
+                    if (title.isBlank() || parsed?.scheme !in WEB_SCHEMES || parsed?.host.isNullOrBlank()) continue
                     val type = runCatching { ResourceType.valueOf(item.optString("type")) }
                         .getOrDefault(ResourceType.WEBSITE)
                     add(Resource(item.optString("id"), title, url, type))
@@ -63,7 +63,7 @@ internal class WorkspaceRepository(context: Context) {
         var cleanUrl = rawUrl.trim()
         if (cleanUrl.isNotEmpty() && !cleanUrl.contains("://")) cleanUrl = "https://$cleanUrl"
         val parsed = runCatching { Uri.parse(cleanUrl) }.getOrNull()
-        if (cleanTitle.isBlank() || parsed?.scheme !in WEB_SCHEMES || parsed.host.isNullOrBlank()) return false
+        if (cleanTitle.isBlank() || parsed?.scheme !in WEB_SCHEMES || parsed?.host.isNullOrBlank()) return false
 
         val current = resources(branch).toMutableList()
         current.removeAll { it.url.equals(cleanUrl, ignoreCase = true) }
