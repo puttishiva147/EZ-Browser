@@ -1126,10 +1126,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         section("Navigation")
         item("Home", "Open your start page", R.drawable.ic_home) { openHome() }
         item("New tab", "Start a fresh tab", R.drawable.ic_add) { addTab("ezflexz://home") }
-        item("All tabs", tabs.size.toString() + " open", R.drawable.ic_tabs) { showTabs() }
+        item("Tabs & tab locks", tabs.size.toString() + " open · password, PIN or fingerprint", R.drawable.ic_tabs) { showTabs() }
         item("EZ Side Panel", "Bookmarks, downloads, notes and tools", R.drawable.ic_side_panel) { sidePanelDialog() }
         section("Tools & privacy")
-        item("Branches & accounts", activeWorkspace, R.drawable.ic_branch) { workspaceDialog() }
+        item("Branches & branch locks", activeWorkspace + " · password, PIN or fingerprint", R.drawable.ic_branch) { workspaceDialog() }
         item("Split screen", "Browse two pages", R.drawable.ic_split) { configureSplitView() }
         item("New private tab", "Open a private browsing tab", R.drawable.ic_shield) { addTab(homePage, true) }
         item("Find in page", "Search within this website", R.drawable.ic_search) { findOnPage() }
