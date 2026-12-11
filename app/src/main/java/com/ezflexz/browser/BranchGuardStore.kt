@@ -24,6 +24,7 @@ import javax.crypto.spec.GCMParameterSpec
 class BranchGuardStore(private val context: Context) {
     data class Policy(
         val pinDigits: Int,
+        val passwordMode: Boolean,
         val biometric: Boolean,
         val requirePinAndBiometric: Boolean,
         val recoveryConfigured: Boolean,
@@ -102,9 +103,9 @@ class BranchGuardStore(private val context: Context) {
 
     fun policy(scopeId: String): Policy? = synchronized(lock) {
         val item = readVault().optJSONObject(scopeId) ?: return@synchronized null
-        Policy(item.optInt("digits", 4), item.optBoolean("biometric", false),
-            item.optBoolean("pinAndBiometric", false), item.has("recoveryHash"),
-            item.optBoolean("enabled", false))
+        Policy(item.optInt("digits", 4), item.optBoolean("passwordMode", false),
+            item.optBoolean("biometric", false), item.optBoolean("pinAndBiometric", false),
+            item.has("recoveryHash"), item.optBoolean("enabled", false))
     }
 
     /** Returns a one-time recovery code. Show it once and ask the user to save it. */
@@ -112,15 +113,30 @@ class BranchGuardStore(private val context: Context) {
                   pinAndBiometric: Boolean): String {
         require(digits == 4 || digits == 6)
         require(pin.length == digits && pin.all { it in '0'..'9' })
+        return configureCredential(scopeId, pin, digits, false, biometric, pinAndBiometric)
+    }
+
+    fun configurePassword(scopeId: String, password: String, biometric: Boolean,
+                          passwordAndBiometric: Boolean): String {
+        require(password.length in 8..64) { "Password must be 8–64 characters" }
+        require(password.any { it.isLetter() } && password.any { it.isDigit() }) {
+            "Password must contain at least one letter and one number"
+        }
+        return configureCredential(scopeId, password, 0, true, biometric, passwordAndBiometric)
+    }
+
+    private fun configureCredential(scopeId: String, credential: String, digits: Int,
+                                     passwordMode: Boolean, biometric: Boolean,
+                                     requireBoth: Boolean): String {
         val recovery = ByteArray(16).also(random::nextBytes).joinToString("") { "%02X".format(it) }
         val salt = ByteArray(16).also(random::nextBytes)
         val recoverySalt = ByteArray(16).also(random::nextBytes)
         val record = JSONObject()
-            .put("enabled", true).put("digits", digits)
-            .put("pinSalt", encode(salt)).put("pinHash", encode(hash(pin.toCharArray(), salt)))
+            .put("enabled", true).put("digits", digits).put("passwordMode", passwordMode)
+            .put("pinSalt", encode(salt)).put("pinHash", encode(hash(credential.toCharArray(), salt)))
             .put("recoverySalt", encode(recoverySalt))
             .put("recoveryHash", encode(hash(recovery.toCharArray(), recoverySalt)))
-            .put("biometric", biometric).put("pinAndBiometric", pinAndBiometric)
+            .put("biometric", biometric).put("pinAndBiometric", requireBoth)
             .put("attempts", 0).put("blockedUntil", 0L).put("updatedAt", System.currentTimeMillis())
         synchronized(lock) { val vault = readVault(); vault.put(scopeId, record); writeVault(vault) }
         return recovery
@@ -141,6 +157,7 @@ class BranchGuardStore(private val context: Context) {
         VerifyResult.Success
     }
 
+    fun verifyCredential(scopeId: String, credential: String): VerifyResult = verify(scopeId, credential, false)
     fun verifyPin(scopeId: String, pin: String): VerifyResult = verify(scopeId, pin, false)
     fun verifyRecovery(scopeId: String, recoveryCode: String): VerifyResult = verify(scopeId, recoveryCode, true)
 
