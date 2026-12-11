@@ -759,29 +759,31 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun unlockProtectedScope(scope: String, title: String, onUnlocked: () -> Unit) {
         val policy = branchGuard.policy(scope)
         if (policy == null || !policy.enabled) { onUnlocked(); return }
-        fun askPin() {
-            val pin = EditText(this).apply {
-                hint = "Enter " + policy.pinDigits + "-digit PIN"
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        fun askCredential() {
+            val credential = EditText(this).apply {
+                hint = if (policy.passwordMode) "Enter password" else "Enter " + policy.pinDigits + "-digit PIN"
+                inputType = if (policy.passwordMode) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    else android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
                 setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
             }
-            AlertDialog.Builder(this).setTitle(title).setMessage("Enter your PIN to continue.")
-                .setView(pin).setPositiveButton("Unlock") { _, _ ->
-                    when (branchGuard.verifyPin(scope, pin.text.toString())) {
+            AlertDialog.Builder(this).setTitle(title)
+                .setMessage(if (policy.passwordMode) "Enter your password to continue." else "Enter your PIN to continue.")
+                .setView(credential).setPositiveButton("Unlock") { _, _ ->
+                    when (branchGuard.verifyCredential(scope, credential.text.toString())) {
                         is BranchGuardStore.VerifyResult.Success -> onUnlocked()
                         is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
-                        else -> Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
+                        else -> Toast.makeText(this, "Incorrect password or PIN", Toast.LENGTH_SHORT).show()
                     }
                 }.setNegativeButton("Cancel", null).show()
         }
-        if (!policy.biometric) { askPin(); return }
+        if (!policy.biometric) { askCredential(); return }
         val manager = BiometricManager.from(this)
         if (manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
             if (policy.requirePinAndBiometric) {
                 Toast.makeText(this, "This lock requires a fingerprint. Enrol a supported biometric or change the lock policy.", Toast.LENGTH_LONG).show()
             } else {
                 Toast.makeText(this, "Fingerprint is unavailable. Use your PIN.", Toast.LENGTH_SHORT).show()
-                askPin()
+                askCredential()
             }
             return
         }
@@ -792,7 +794,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     if (branchGuard.verifyBiometric(scope) !is BranchGuardStore.VerifyResult.Success) {
                         Toast.makeText(this@MainActivity, "Biometric verification could not be completed.", Toast.LENGTH_SHORT).show()
                     } else if (policy.requirePinAndBiometric) {
-                        askPin()
+                        askCredential()
                     } else {
                         onUnlocked()
                     }
@@ -802,7 +804,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
                         if (policy.requirePinAndBiometric) {
                             Toast.makeText(this@MainActivity, "Both fingerprint and PIN are required for this lock.", Toast.LENGTH_LONG).show()
-                        } else askPin()
+                        } else askCredential()
                     } else Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
                 }
                 override fun onAuthenticationFailed() {
@@ -812,7 +814,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             })
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
-            .setSubtitle(if (policy.requirePinAndBiometric) "Authenticate, then enter your PIN" else "Use your enrolled fingerprint")
+            .setSubtitle(if (policy.requirePinAndBiometric) "Authenticate, then enter your password or PIN" else "Use your enrolled fingerprint")
             .setNegativeButtonText(if (policy.requirePinAndBiometric) "Cancel" else "Use PIN instead")
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
@@ -832,45 +834,66 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun configureProtection(scope: String, title: String, successMessage: String, afterSave: () -> Unit) {
-        val choices = arrayOf("4-digit PIN", "6-digit PIN", "Fingerprint with PIN fallback", "PIN + fingerprint")
+        val choices = arrayOf(
+            "Password",
+            "4-digit PIN",
+            "6-digit PIN",
+            "Fingerprint with password fallback",
+            "Fingerprint with PIN fallback",
+            "Password + fingerprint (both required)",
+            "PIN + fingerprint (both required)"
+        )
         AlertDialog.Builder(this).setTitle(title).setItems(choices) { _, selected ->
-            val digits = if (selected == 0) 4 else 6
-            val useBiometric = selected >= 2
+            val passwordMode = selected == 0 || selected == 3 || selected == 5
+            val digits = when (selected) { 1 -> 4; 2, 4, 6 -> 6; else -> 0 }
+            val useBiometric = selected >= 3
+            val requireBoth = selected == 5 || selected == 6
             if (useBiometric && BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
                 Toast.makeText(this, "Set up a fingerprint in Android Settings first. Choose PIN protection for now.", Toast.LENGTH_LONG).show()
                 return@setItems
             }
-            val pin = EditText(this).apply {
-                hint = "Create " + digits + "-digit PIN"
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            val credential = EditText(this).apply {
+                hint = if (passwordMode) "Create password (8–64 characters)" else "Create " + digits + "-digit PIN"
+                inputType = if (passwordMode) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    else android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
                 setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
             }
-            val confirmPin = EditText(this).apply {
-                hint = "Confirm PIN"
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            val confirmCredential = EditText(this).apply {
+                hint = if (passwordMode) "Confirm password" else "Confirm PIN"
+                inputType = if (passwordMode) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    else android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
                 setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
             }
             val fields = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(20), dp(4), dp(20), dp(4))
-                addView(pin, LinearLayout.LayoutParams(-1, -2))
-                addView(confirmPin, LinearLayout.LayoutParams(-1, -2))
+                addView(credential, LinearLayout.LayoutParams(-1, -2))
+                addView(confirmCredential, LinearLayout.LayoutParams(-1, -2))
             }
-            val detail = when (selected) {
-                2 -> "Fingerprint unlock is enabled. Your PIN remains available as a fallback."
-                3 -> "Both fingerprint and PIN are required every time you unlock."
+            val detail = when {
+                requireBoth -> "Both fingerprint and your password or PIN are required every time."
+                useBiometric -> "Fingerprint unlock is enabled. Your password or PIN remains available as a fallback."
+                passwordMode -> "Use at least 8 characters, including a letter and a number."
                 else -> "Your PIN is stored as a salted hash in the encrypted local vault."
             }
             AlertDialog.Builder(this).setTitle("Set protection").setMessage(detail).setView(fields)
                 .setPositiveButton("Save") { _, _ ->
-                    val value = pin.text.toString()
+                    val value = credential.text.toString()
+                    val validCredential = if (passwordMode) {
+                        value.length in 8..64 && value.any { it.isLetter() } && value.any { it.isDigit() }
+                    } else {
+                        value.length == digits && value.all { it in '0'..'9' }
+                    }
                     when {
-                        value.length != digits || value.any { !it.isDigit() } ->
-                            Toast.makeText(this, "Enter exactly " + digits + " digits", Toast.LENGTH_SHORT).show()
-                        value != confirmPin.text.toString() ->
-                            Toast.makeText(this, "PIN entries do not match", Toast.LENGTH_SHORT).show()
-                        else -> runCatching { branchGuard.configure(scope, value, digits, useBiometric, selected == 3) }
-                            .onSuccess { Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show(); afterSave() }
+                        !validCredential -> Toast.makeText(this,
+                            if (passwordMode) "Use 8–64 characters with at least one letter and one number" else "Enter exactly " + digits + " digits",
+                            Toast.LENGTH_LONG).show()
+                        value != confirmCredential.text.toString() ->
+                            Toast.makeText(this, "Entries do not match", Toast.LENGTH_SHORT).show()
+                        else -> runCatching {
+                            if (passwordMode) branchGuard.configurePassword(scope, value, useBiometric, requireBoth)
+                            else branchGuard.configure(scope, value, digits, useBiometric, requireBoth)
+                        }.onSuccess { Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show(); afterSave() }
                             .onFailure { Toast.makeText(this, "Could not save protection", Toast.LENGTH_LONG).show() }
                     }
                 }.setNegativeButton("Cancel", null).show()
