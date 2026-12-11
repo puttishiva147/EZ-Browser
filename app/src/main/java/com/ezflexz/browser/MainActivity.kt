@@ -63,8 +63,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val fileChooserRequestCode = 502
     private val webPermissionRequestCode = 501
 
-    private fun background(): Int = Color.parseColor("#050A18")
-    private fun panel(): Int = Color.parseColor("#16FFFFFF")
+    private fun background(): Int = if (::prefs.isInitialized && prefs.getBoolean("amoled", false)) Color.BLACK else Color.parseColor("#050A18")
+    private fun panel(): Int = if (::prefs.isInitialized && prefs.getBoolean("amoled", false)) Color.parseColor("#101010") else Color.parseColor("#16FFFFFF")
     private fun textColor(): Int = fg
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1536,11 +1536,16 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val privacy = group("Privacy & data", "Review stored browsing data and privacy options.")
         row(privacy, "Privacy centre", "Clear history, cookies and cache", "Open") { dialog.dismiss(); privacyDialog() }
         row(privacy, "Downloads", "View downloaded files and status", "Open") { dialog.dismiss(); downloadsDialog() }
-        row(privacy, "Permissions", "Website camera and microphone requests", "Manage") {
+        row(privacy, "Permissions", "Manage camera and microphone access for EZ Browser", "Manage") {
             dialog.dismiss()
-            AlertDialog.Builder(this).setTitle("Website permissions")
-                .setMessage("Camera and microphone access is requested by websites when needed. Android will ask you to allow or deny each request.")
-                .setPositiveButton("OK", null).show()
+            val settingsIntent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + packageName))
+            try { startActivity(settingsIntent) }
+            catch (_: Exception) {
+                AlertDialog.Builder(this).setTitle("App permissions")
+                    .setMessage("Open Android Settings → Apps → EZ Browser → Permissions to review camera and microphone access.")
+                    .setPositiveButton("OK", null).show()
+            }
         }
         content.addView(TextView(this).apply {
             text = "EZ Browser · Settings"; textSize = 10f; setTextColor(muted)
