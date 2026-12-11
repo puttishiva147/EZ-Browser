@@ -1059,7 +1059,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
             val iconChip = FrameLayout(this).apply {
                 background = rounded(Color.parseColor("#263B67"), 999f)
-                addView(ImageView(this).apply {
+                addView(ImageView(this@MainActivity).apply {
                     setImageResource(icon)
                     imageTintList = android.content.res.ColorStateList.valueOf(accent)
                     contentDescription = title
