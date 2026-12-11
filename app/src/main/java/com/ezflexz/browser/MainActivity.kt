@@ -25,8 +25,6 @@ import android.view.WindowInsets
 import android.window.OnBackInvokedCallback
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import java.util.UUID
 
@@ -757,7 +755,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 .setMessage("This recovery code belongs only to this tab or branch. It can be used once.")
                 .setView(recovery).setPositiveButton("Recover") { _, _ ->
                     when (branchGuard.verifyRecovery(scope, recovery.text.toString().trim())) {
-                        is BranchGuardStore.VerifyResult.Success -> onUnlocked()
+                        is BranchGuardStore.VerifyResult.Success -> configureProtection(scope, "Create a new PIN", "Protection reset") { onUnlocked() }
                         is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
                         else -> Toast.makeText(this, "Invalid recovery code", Toast.LENGTH_SHORT).show()
                     }
