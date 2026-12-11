@@ -814,7 +814,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                                         .setPositiveButton("I've saved it") { _, _ -> afterSave() }
                                         .setCancelable(false).show()
                                 }
-                                .onFailure { Toast.makeText(this, "Could not save protection", Toast.LENGTH_LONG).show() }
+                                .onFailure { error -> Toast.makeText(this, error.message ?: "Could not save protection", Toast.LENGTH_LONG).show() }
                         }
                     }.setNegativeButton("Cancel", null).show()
             }.setNegativeButton("Cancel", null).show()
