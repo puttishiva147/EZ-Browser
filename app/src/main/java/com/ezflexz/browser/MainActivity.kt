@@ -884,7 +884,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             Toast.makeText(this, "This tab is not protected", Toast.LENGTH_SHORT).show(); return
         }
         unlockProtectedScope(scope, "Verify tab lock before removal") {
-            if (branchGuard.disableAfterAuthentication(scope)) {
+            if (branchGuard.disableAfterPolicyVerified(scope)) {
                 Toast.makeText(this, "Tab protection removed", Toast.LENGTH_SHORT).show(); showTabs()
             }
         }
@@ -1319,7 +1319,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             Toast.makeText(this, "This branch is not protected", Toast.LENGTH_SHORT).show(); return
         }
         unlockProtectedScope(scope, "Verify branch lock before removal") {
-            if (branchGuard.disableAfterAuthentication(scope)) {
+            if (branchGuard.disableAfterPolicyVerified(scope)) {
                 Toast.makeText(this, "Branch protection removed", Toast.LENGTH_SHORT).show()
             }
         }
