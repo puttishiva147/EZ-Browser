@@ -1355,7 +1355,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         page.addView(TextView(this).apply { text = "BRANCH NAME"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; letterSpacing = 1f; setTextColor(accent); setPadding(dp(2), dp(28), 0, dp(8)) })
         val field = EditText(this).apply {
             hint = "e.g. Client work, Research, Personal projects"
-            setTextColor(fg); setHintTextColor(muted); textSize = 14f; singleLine = true
+            setTextColor(fg); setHintTextColor(muted); textSize = 14f; isSingleLine = true
             setPadding(dp(15), dp(14), dp(15), dp(14)); background = rounded(Color.parseColor("#172238"), 17f)
             filters = arrayOf(android.text.InputFilter.LengthFilter(40))
         }
@@ -1381,7 +1381,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 activeWorkspace = name
                 dialog.dismiss()
                 addTab(homePage)
-                Toast.makeText(this, "Branch created. Set its own PIN from Branches.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Branch created. Set its own PIN from Branches.", Toast.LENGTH_SHORT).show()
             }
         }
         page.addView(create, LinearLayout.LayoutParams(-1, -2))
