@@ -1394,6 +1394,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 background = rounded(Color.parseColor("#172238"), 18f)
                 setOnClickListener { action() }
             }
+            val glyph = when (title) {
+                "Theme" -> "◐"; "Accent colour" -> "✦"; "AMOLED black" -> "◑"; "Text size" -> "Aa"
+                "Search engine" -> "⌕"; "Homepage" -> "⌂"; "Desktop site" -> "▣"; "JavaScript" -> "JS"
+                "Haptic feedback" -> "⌁"; "Workspace & branches" -> "◉"; "Navigation bars" -> "↕"
+                "Privacy centre" -> "◇"; "Downloads" -> "↓"; "Permissions" -> "✓"
+                else -> "•"
+            }
+            line.addView(FrameLayout(this).apply {
+                background = rounded(Color.parseColor("#263B67"), 999f)
+                addView(TextView(this@MainActivity).apply { text = glyph; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(accent) }, FrameLayout.LayoutParams(-1, -1))
+            }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(11) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(TextView(this).apply { text = title; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
             labels.addView(TextView(this).apply { text = detail; textSize = 10f; setTextColor(muted); setPadding(0, dp(3), 0, 0) })
