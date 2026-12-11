@@ -107,7 +107,21 @@ class BranchGuardStore(private val context: Context) {
             item.optBoolean("enabled", false))
     }
 
-    /** Returns a one-time recovery code. Show it once and ask the user to save it. */
+    private fun requireUniquePin(vault: JSONObject, scopeId: String, pin: String) {
+        val keys = vault.keys()
+        while (keys.hasNext()) {
+            val otherScope = keys.next()
+            if (otherScope == scopeId) continue
+            val item = vault.optJSONObject(otherScope) ?: continue
+            if (!item.optBoolean("enabled", false) || !item.has("pinSalt") || !item.has("pinHash")) continue
+            val candidate = hash(pin.toCharArray(), decode(item.getString("pinSalt")))
+            if (constantTime(candidate, decode(item.getString("pinHash")))) {
+                throw IllegalArgumentException("Every protected tab and branch must have a different PIN")
+            }
+        }
+    }
+
+    /** Returns a one-time recovery code. PINs are unique across all protected scopes. */
     fun configure(scopeId: String, pin: String, digits: Int, biometric: Boolean,
                   pinAndBiometric: Boolean): String {
         require(digits == 4 || digits == 6)
@@ -115,14 +129,19 @@ class BranchGuardStore(private val context: Context) {
         val recovery = ByteArray(16).also(random::nextBytes).joinToString("") { "%02X".format(it) }
         val salt = ByteArray(16).also(random::nextBytes)
         val recoverySalt = ByteArray(16).also(random::nextBytes)
-        val record = JSONObject()
-            .put("enabled", true).put("digits", digits)
-            .put("pinSalt", encode(salt)).put("pinHash", encode(hash(pin.toCharArray(), salt)))
-            .put("recoverySalt", encode(recoverySalt))
-            .put("recoveryHash", encode(hash(recovery.toCharArray(), recoverySalt)))
-            .put("biometric", biometric).put("pinAndBiometric", pinAndBiometric)
-            .put("attempts", 0).put("blockedUntil", 0L).put("updatedAt", System.currentTimeMillis())
-        synchronized(lock) { val vault = readVault(); vault.put(scopeId, record); writeVault(vault) }
+        synchronized(lock) {
+            val vault = readVault()
+            requireUniquePin(vault, scopeId, pin)
+            val record = JSONObject()
+                .put("enabled", true).put("digits", digits)
+                .put("pinSalt", encode(salt)).put("pinHash", encode(hash(pin.toCharArray(), salt)))
+                .put("recoverySalt", encode(recoverySalt))
+                .put("recoveryHash", encode(hash(recovery.toCharArray(), recoverySalt)))
+                .put("biometric", false).put("pinAndBiometric", false)
+                .put("attempts", 0).put("blockedUntil", 0L).put("updatedAt", System.currentTimeMillis())
+            vault.put(scopeId, record)
+            writeVault(vault)
+        }
         return recovery
     }
 
