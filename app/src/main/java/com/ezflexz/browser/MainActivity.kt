@@ -1663,14 +1663,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             prefs.edit().putBoolean("haptics", enabled).apply()
             dialog.dismiss(); settingsDialog()
         }
-        row(controls, "Workspace & branches", "Manage separate browser profiles", activeWorkspace) { dialog.dismiss(); workspaceDialog() }
-        row(controls, "Navigation bars", "Show or hide browser toolbars", if (chromeVisible) "Visible" else "Hidden") {
-            dialog.dismiss(); setChromeVisible(!chromeVisible)
-        }
 
         val privacy = group("Privacy & data", "Review stored browsing data and privacy options.")
-        row(privacy, "Privacy centre", "Clear history, cookies and cache", "Open") { dialog.dismiss(); privacyDialog() }
-        row(privacy, "Downloads", "View downloaded files and status", "Open") { dialog.dismiss(); downloadsDialog() }
         row(privacy, "Permissions", "Website camera and microphone requests", "Manage") {
             dialog.dismiss()
             AlertDialog.Builder(this).setTitle("Website permissions")
