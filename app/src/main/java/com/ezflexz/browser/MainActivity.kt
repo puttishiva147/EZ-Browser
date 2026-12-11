@@ -54,7 +54,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var searchEngine = "Google"
     private var isDesktop = false
     private var isDark = true
-    private var accent = Color.parseColor("#2F7BFF")
+    private var accent = Color.parseColor("#4B9BFF")
     private var activeWorkspace = "Default"
     private var chromeVisible = true
     private var splitMode = false
@@ -187,7 +187,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setOnClickListener { setChromeVisible(false) }
         }
         brand.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
-        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(if(activeWorkspace.equals("Work", true)) Color.parseColor("#35D0BA") else Color.parseColor("#7DB2FF")); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(surfaceColor(),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
+        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(accent); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(surfaceColor(),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
         top.addView(brand)
         val bar=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
@@ -665,10 +665,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun homeHtml(): String {
-        val bg=if(isDark) "#0b0e16" else "#f4f6fb"
-        val card=if(isDark) "#171d2b" else "#ffffff"
-        val fg=if(isDark) "#f4f6fc" else "#172033"
-        val mutedHtml=if(isDark) "#9ba8bd" else "#68758b"
+        val bg = String.format("#%06X", 0xFFFFFF and background())
+        val card = String.format("#%06X", 0xFFFFFF and cardColor())
+        val fg = String.format("#%06X", 0xFFFFFF and textColor())
+        val mutedHtml = String.format("#%06X", 0xFFFFFF and muted)
         val ac=String.format("#%06X",0xFFFFFF and accent)
         return """
         <html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>
