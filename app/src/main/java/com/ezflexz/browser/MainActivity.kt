@@ -239,6 +239,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 maxLines=1; includeFontPadding=false
                 importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(-1,dp(17)))
+            v.tag = t
+            v.setOnLongClickListener { dragged ->
+                val clip = ClipData.newPlainText("EZ Browser navigation item", t)
+                dragged.startDragAndDrop(clip, View.DragShadowBuilder(dragged), t, 0)
+                Toast.makeText(this, "Drag to another button to move it", Toast.LENGTH_SHORT).show()
+                true
+            }
             bottom.addView(v,LinearLayout.LayoutParams(0,dp(58),1f))
         }
         nav("‹","Back"){active()?.let{if(it.canGoBack())it.goBack()}}
@@ -248,9 +255,55 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         nav("▢","Tabs"){showTabs()}
         nav("▤","Side panel"){sidePanelDialog()}
         nav("⋯","Menu"){menu()}
+        applySavedNavigationOrder()
+        bottom.setOnDragListener { _, event ->
+            when (event.action) {
+                android.view.DragEvent.ACTION_DROP -> {
+                    val source = event.localState as? String
+                    val target = bottom.childrenTagAt(event.x)
+                    if (source != null && target != null && source != target) {
+                        val from = (0 until bottom.childCount).firstOrNull { bottom.getChildAt(it).tag == source }
+                        val to = (0 until bottom.childCount).firstOrNull { bottom.getChildAt(it).tag == target }
+                        if (from != null && to != null) {
+                            val moving = bottom.getChildAt(from)
+                            bottom.removeViewAt(from)
+                            bottom.addView(moving, to)
+                            saveNavigationOrder()
+                        }
+                    }
+                    true
+                }
+                else -> true
+            }
+        }
         root.addView(bottom);setContentView(root)
         top.setOnClickListener { setChromeVisible(true) }
         host.setOnClickListener { setChromeVisible(true) }
+    }
+
+    private fun applySavedNavigationOrder() {
+        val order = (prefs.getString("navigation_order", "") ?: "").split("|").filter { it.isNotBlank() }
+        if (order.isEmpty()) return
+        val views = (0 until bottom.childCount).map { bottom.getChildAt(it) }
+        val sorted = views.sortedBy { view ->
+            val index = order.indexOf(view.tag as? String)
+            if (index < 0) Int.MAX_VALUE else index
+        }
+        bottom.removeAllViews()
+        sorted.forEach { bottom.addView(it, LinearLayout.LayoutParams(0, dp(58), 1f)) }
+    }
+
+    private fun saveNavigationOrder() {
+        val order = (0 until bottom.childCount).mapNotNull { bottom.getChildAt(it).tag as? String }
+        prefs.edit().putString("navigation_order", order.joinToString("|")).apply()
+    }
+
+    private fun ViewGroup.childrenTagAt(x: Float): String? {
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (x >= child.left && x <= child.right) return child.tag as? String
+        }
+        return null
     }
 
     private fun attachChromeReveal() {
@@ -540,8 +593,39 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             Dock("Drive","https://drive.google.com",R.drawable.brand_drive),Dock("ChatGPT","https://chatgpt.com",R.drawable.brand_openai),
             Dock("Claude","https://claude.ai",R.drawable.brand_claude),Dock("Add","",R.drawable.ic_add))
         links.addAll(readPinnedShortcuts().map { Dock(it.first,it.second,R.drawable.ic_open_in_new) })
-        links.forEachIndexed { i,item ->
-            val tile=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true;setPadding(dp(2),dp(9),dp(2),dp(9));background=rounded(Color.argb(28,255,255,255),20f);setOnClickListener { if(item.name=="Add")createShortcutDialog() else {tabHome[current]=false;navigate(item.url)} } }
+        val dockOrder = (prefs.getString("home_dock_order", "") ?: "").split("|").filter { it.isNotBlank() }
+        val orderedLinks = links.sortedBy { item -> val at = dockOrder.indexOf(item.name); if (at < 0) Int.MAX_VALUE else at }
+        orderedLinks.forEachIndexed { i,item ->
+            val tile=LinearLayout(this).apply {
+                tag = item.name
+                orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true
+                setPadding(dp(2),dp(9),dp(2),dp(9));background=rounded(Color.argb(28,255,255,255),20f)
+                setOnClickListener { if(item.name=="Add")createShortcutDialog() else {tabHome[current]=false;navigate(item.url)} }
+                setOnLongClickListener { dragged ->
+                    dragged.startDragAndDrop(ClipData.newPlainText("EZ Browser home tile", item.name), View.DragShadowBuilder(dragged), item.name, 0)
+                    Toast.makeText(this@MainActivity, "Drag to another shortcut to rearrange", Toast.LENGTH_SHORT).show()
+                    true
+                }
+                setOnDragListener { target, event ->
+                    when (event.action) {
+                        android.view.DragEvent.ACTION_DROP -> {
+                            val source = event.localState as? String
+                            val targetName = target.tag as? String
+                            if (source != null && targetName != null && source != targetName) {
+                                val names = orderedLinks.map { it.name }.toMutableList()
+                                val from = names.indexOf(source); val to = names.indexOf(targetName)
+                                if (from >= 0 && to >= 0) {
+                                    val moved = names.removeAt(from); names.add(to, moved)
+                                    prefs.edit().putString("home_dock_order", names.joinToString("|")).apply()
+                                    showActive()
+                                }
+                            }
+                            true
+                        }
+                        else -> true
+                    }
+                }
+            }
             tile.addView(FrameLayout(this).apply { background=rounded(Color.argb(34,255,255,255),999f); addView(ImageView(this@MainActivity).apply { setImageResource(item.icon);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=item.name },FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER)) },LinearLayout.LayoutParams(dp(40),dp(40)))
             tile.addView(text(item.name,10f).apply { gravity=Gravity.CENTER;maxLines=1 })
             dock.addView(tile,android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(i/4),android.widget.GridLayout.spec(i%4,1f)).apply { width=0;height=dp(65) })
