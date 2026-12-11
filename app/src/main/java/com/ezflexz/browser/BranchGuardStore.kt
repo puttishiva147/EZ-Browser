@@ -203,6 +203,7 @@ class BranchGuardStore(private val context: Context) {
         synchronized(lock) {
             val vault = readVault()
             val item = vault.optJSONObject(scopeId) ?: return false
+            requireUniquePin(vault, scopeId, newPin)
             item.put("digits", digits).put("pinSalt", encode(salt))
                 .put("pinHash", encode(hash(newPin.toCharArray(), salt)))
                 .put("updatedAt", System.currentTimeMillis())
