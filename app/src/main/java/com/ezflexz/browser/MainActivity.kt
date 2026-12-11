@@ -29,8 +29,8 @@ import androidx.core.content.ContextCompat
 import java.util.UUID
 
 class MainActivity : androidx.fragment.app.FragmentActivity() {
-    private val fg = Color.parseColor("#F4F7FF")
-    private val muted = Color.parseColor("#A9B6D3")
+    private val fg: Int get() = EzBrowserTheme.text(isDark)
+    private val muted: Int get() = EzBrowserTheme.muted(isDark)
     private lateinit var address: EditText
     private lateinit var host: FrameLayout
     private lateinit var prefs: android.content.SharedPreferences
@@ -63,8 +63,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val fileChooserRequestCode = 502
     private val webPermissionRequestCode = 501
 
-    private fun background(): Int = if (::prefs.isInitialized && prefs.getBoolean("amoled", false)) Color.BLACK else Color.parseColor("#050A18")
-    private fun panel(): Int = if (::prefs.isInitialized && prefs.getBoolean("amoled", false)) Color.parseColor("#101010") else Color.parseColor("#16FFFFFF")
+    private fun background(): Int = EzBrowserTheme.background(isDark, ::prefs.isInitialized && prefs.getBoolean("amoled", false))
+    private fun panel(): Int = EzBrowserTheme.surface(isDark, ::prefs.isInitialized && prefs.getBoolean("amoled", false))
     private fun textColor(): Int = fg
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,7 +72,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         prefs = getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
         branchGuard = BranchGuardStore(this)
         isDark = prefs.getBoolean("dark", true)
-        accent = prefs.getInt("accent", Color.parseColor("#2F7BFF"))
+        accent = prefs.getInt("accent", EzBrowserTheme.accent(isDark))
         isDesktop = prefs.getBoolean("desktop", false)
         searchEngine = prefs.getString("engine", "Google") ?: "Google"
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
