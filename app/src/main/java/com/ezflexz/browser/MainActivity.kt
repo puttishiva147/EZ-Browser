@@ -31,8 +31,8 @@ import androidx.core.content.ContextCompat
 import java.util.UUID
 
 class MainActivity : androidx.fragment.app.FragmentActivity() {
-    private val fg = Color.parseColor("#F4F7FF")
-    private val muted = Color.parseColor("#A9B6D3")
+    private val fg: Int get() = themePalette().text
+    private val muted: Int get() = themePalette().muted
     private lateinit var address: EditText
     private lateinit var host: FrameLayout
     private lateinit var prefs: android.content.SharedPreferences
@@ -66,8 +66,46 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val fileChooserRequestCode = 502
     private val webPermissionRequestCode = 501
 
-    private fun background(): Int = Color.parseColor("#050A18")
-    private fun panel(): Int = Color.parseColor("#16FFFFFF")
+    private data class BrowserPalette(
+        val name: String, val background: Int, val panel: Int, val surface: Int,
+        val card: Int, val raised: Int, val chip: Int, val border: Int,
+        val text: Int, val muted: Int, val accent: Int
+    )
+
+    private fun paletteFor(key: String): BrowserPalette = when (key) {
+        "cobalt" -> BrowserPalette("Cobalt Night", Color.parseColor("#071A36"), Color.parseColor("#B30D2E58"),
+            Color.parseColor("#0B2850"), Color.parseColor("#103765"), Color.parseColor("#18508D"),
+            Color.parseColor("#205EA3"), Color.parseColor("#2B5C91"), Color.parseColor("#F4F8FF"),
+            Color.parseColor("#B2CCEB"), Color.parseColor("#4F8FFF"))
+        "ocean" -> BrowserPalette("Ocean Depth", Color.parseColor("#061B2B"), Color.parseColor("#B30C314A"),
+            Color.parseColor("#0C293E"), Color.parseColor("#10374F"), Color.parseColor("#14506F"),
+            Color.parseColor("#1A6689"), Color.parseColor("#1D526D"), Color.parseColor("#EFFBFF"),
+            Color.parseColor("#A8C9D9"), Color.parseColor("#35B8E8"))
+        "arctic" -> BrowserPalette("Arctic Blue", Color.parseColor("#07182A"), Color.parseColor("#B3153555"),
+            Color.parseColor("#102B46"), Color.parseColor("#173A5C"), Color.parseColor("#24527B"),
+            Color.parseColor("#2E6592"), Color.parseColor("#365D80"), Color.parseColor("#F5FAFF"),
+            Color.parseColor("#BCD0E5"), Color.parseColor("#83C5FF"))
+        "royal" -> BrowserPalette("Royal Blue", Color.parseColor("#09132F"), Color.parseColor("#B3142452"),
+            Color.parseColor("#101F46"), Color.parseColor("#172B5D"), Color.parseColor("#203F80"),
+            Color.parseColor("#2D519B"), Color.parseColor("#334D82"), Color.parseColor("#F5F6FF"),
+            Color.parseColor("#BAC7E8"), Color.parseColor("#7198FF"))
+        else -> BrowserPalette("Midnight Blue", Color.parseColor("#061326"), Color.parseColor("#B30D2747"),
+            Color.parseColor("#0B1E38"), Color.parseColor("#10294A"), Color.parseColor("#173B67"),
+            Color.parseColor("#1C4C80"), Color.parseColor("#24496E"), Color.parseColor("#F3F8FF"),
+            Color.parseColor("#A9C3E2"), Color.parseColor("#4B9BFF"))
+    }
+
+    private fun themePalette(): BrowserPalette {
+        val key = if (::prefs.isInitialized) prefs.getString("theme_preset", "midnight") ?: "midnight" else "midnight"
+        return paletteFor(key)
+    }
+    private fun background(): Int = if (::prefs.isInitialized && prefs.getBoolean("amoled", false)) Color.BLACK else themePalette().background
+    private fun panel(): Int = themePalette().panel
+    private fun surfaceColor(): Int = themePalette().surface
+    private fun cardColor(): Int = themePalette().card
+    private fun raisedColor(): Int = themePalette().raised
+    private fun chipColor(): Int = themePalette().chip
+    private fun borderColor(): Int = themePalette().border
     private fun textColor(): Int = fg
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,7 +114,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         branchGuard = BranchGuardStore(this)
         workspaceRepository = WorkspaceRepository(this)
         isDark = prefs.getBoolean("dark", true)
-        accent = prefs.getInt("accent", Color.parseColor("#2F7BFF"))
+        accent = prefs.getInt("accent", themePalette().accent)
         isDesktop = prefs.getBoolean("desktop", false)
         searchEngine = prefs.getString("engine", "Google") ?: "Google"
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
@@ -149,11 +187,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setOnClickListener { setChromeVisible(false) }
         }
         brand.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
-        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(if(activeWorkspace.equals("Work", true)) Color.parseColor("#35D0BA") else Color.parseColor("#7DB2FF")); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(Color.parseColor("#111827"),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
+        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(if(activeWorkspace.equals("Work", true)) Color.parseColor("#35D0BA") else Color.parseColor("#7DB2FF")); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(surfaceColor(),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
         top.addView(brand)
         val bar=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
-            setPadding(dp(10),0,dp(6),0); background=rounded(Color.parseColor("#111827"),15f)
+            setPadding(dp(10),0,dp(6),0); background=rounded(surfaceColor(),15f)
             contentDescription = "Search or enter a website address"
         }
         bar.addView(ImageView(this).apply {
@@ -166,7 +204,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         address.minHeight=dp(48)
         bar.addView(address,LinearLayout.LayoutParams(0,dp(46),1f))
         bar.addView(FrameLayout(this).apply {
-            background = rounded(Color.parseColor("#202F49"), 999f)
+            background = rounded(raisedColor(), 999f)
             isClickable = true; isFocusable = true
             contentDescription = "Reload page"
             setOnClickListener { active()?.reload() }
@@ -184,7 +222,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             textSize = 10f; typeface = Typeface.DEFAULT_BOLD
             setTextColor(fg); gravity = Gravity.CENTER
             setPadding(dp(14), dp(9), dp(14), dp(9))
-            background = rounded(Color.parseColor("#E6101729"), 18f)
+            background = rounded(themePalette().surface, 18f)
             elevation = dp(14).toFloat()
             contentDescription = "Show browser bars"
             visibility = View.GONE
@@ -195,7 +233,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(dp(8),dp(6),dp(8),dp(6)); background=rounded(Color.parseColor("#E6101729"),32f); elevation=dp(12).toFloat()
+            setPadding(dp(8),dp(6),dp(8),dp(6)); background=rounded(themePalette().surface,32f); elevation=dp(12).toFloat()
         }
         fun nav(g:String,t:String,fn:()->Unit) {
             val iconRes = when (t) {
@@ -222,7 +260,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             val iconHolder=FrameLayout(this).apply {
-                background=rounded(if(t=="Home") Color.parseColor("#263B67") else Color.parseColor("#18243A"),999f)
+                background=rounded(if(t=="Home") chipColor() else Color.parseColor("#18243A"),999f)
                 elevation=dp(2).toFloat()
             }
             iconHolder.addView(ImageView(this).apply {
@@ -689,7 +727,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 (web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab")
         }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Your tabs · " + tabs.size).setItems(labels) { _, index ->
-            val actions = arrayOf("Switch to tab", "Protect tab with PIN", "Remove tab protection", "Close tab")
+            val protected = branchGuard.isProtected("tab:" + tabGuardIds[index])
+            val actions = arrayOf("Switch to tab", if (protected) "Change tab lock" else "Set tab PIN / fingerprint",
+                "Remove tab lock", "Close tab")
             AlertDialog.Builder(this).setTitle(labels[index]).setItems(actions) { _, action ->
                 val scope = "tab:" + tabGuardIds[index]
                 when (action) {
@@ -989,7 +1029,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val panelView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(20), dp(16), dp(20))
-            setBackground(rounded(Color.parseColor("#0B1222"), 24f))
+            setBackground(rounded(surfaceColor(), 24f))
             alpha = 0f
             translationX = -dp(28).toFloat()
         }
@@ -1021,12 +1061,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(9), dp(8), dp(9))
-                background = rounded(Color.parseColor("#172238"), 14f)
+                background = rounded(cardColor(), 14f)
                 isClickable = true; isFocusable = true
                 setOnClickListener { dialog.dismiss(); action() }
             }
             val iconChip = FrameLayout(this).apply {
-                background = rounded(Color.parseColor("#263B67"), 999f)
+                background = rounded(chipColor(), 999f)
                 addView(ImageView(this).apply {
                     setImageResource(icon)
                     imageTintList = android.content.res.ColorStateList.valueOf(accent)
@@ -1048,9 +1088,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         item("All tabs", tabs.size.toString() + " open", R.drawable.ic_tabs) { showTabs() }
         item("EZ Side Panel", "Bookmarks, downloads, notes and tools", R.drawable.ic_side_panel) { sidePanelDialog() }
         section("Your library")
-        item("Bookmarks", "Saved websites", R.drawable.ic_bookmark) { showSaved("bookmarks", "Bookmarks") }
-        item("History", "Recently visited pages", R.drawable.ic_history) { showSaved("history", "History") }
-        item("Downloads", "Downloaded files", R.drawable.ic_download) { downloadsDialog() }
         section("Tools & privacy")
         item("Branches & accounts", activeWorkspace, R.drawable.ic_branch) { workspaceDialog() }
         item("Split screen", "Browse two pages", R.drawable.ic_split) { configureSplitView() }
@@ -1118,7 +1155,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         addItem("◷", "History", "Recently visited websites") { showSaved("history", "History") }
         addItem("⇩", "Downloads", "Download progress and files") { downloadsDialog() }
         content.addView(TextView(this).apply {
-            text = "QUICK TOOLS"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+            text = "QUICK NOTES"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
             setTextColor(muted); setPadding(dp(4), dp(12), 0, dp(8))
         })
         addItem("▤", "Quick notes", "Notes saved on this device") {
@@ -1130,11 +1167,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 .setPositiveButton("Save") { _, _ -> prefs.edit().putString("quick_note", note.text.toString()).apply() }
                 .setNegativeButton("Cancel", null).show()
         }
-        addItem("▦", "All tabs", tabs.size.toString() + " open") { showTabs() }
-        addItem("⌂", "Homepage", "Open browser home") { openHome() }
-        addItem("◈", "Privacy centre", "Permissions and browsing data") { privacyDialog() }
-        addItem("⚙", "Browser settings", "Appearance, search and controls") { settingsDialog() }
-        addItem("▣", "Branches & accounts", activeWorkspace + " workspace") { workspaceDialog() }
+        content.addView(TextView(this).apply {
+            text = "THIS TAB"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(muted); setPadding(dp(4), dp(12), 0, dp(8))
+        })
+        addItem("⌂", "Open homepage", "Return to browser start page") { openHome() }
         val scroll = ScrollView(this).apply { addView(content) }
         dialog.setView(scroll)
         dialog.show()
@@ -1195,24 +1232,31 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
 
     private fun workspaceDialog() {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            AlertDialog.Builder(this).setTitle("Branches & accounts")
-                .setMessage("Separate branch sessions require Android System WebView multi-profile support. Update Android System WebView or Chrome to enable isolated logins.")
-                .setPositiveButton("OK", null).show()
-            return
-        }
+        val profileIsolationAvailable = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
         val names = workspaceNames().toList().sortedWith(compareBy<String> { it != "Personal" }.thenBy { it.lowercase() })
         val labels = names.map { name ->
             (if (branchGuard.isProtected("branch:" + name)) "🔒  " else "") +
                 if (name == activeWorkspace) "$name  ·  Current" else name
         }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Branches · separate sessions").setItems(labels) { _, which ->
+        val builder = AlertDialog.Builder(this).setTitle("Branches & accounts")
+        if (!profileIsolationAvailable) {
+            builder.setMessage("Branch PIN and fingerprint protection are available. Separate website logins require Android System WebView multi-profile support; branch switching is disabled here so sessions are never silently shared.")
+        } else {
+            builder.setMessage("Each branch keeps its own website session and can have its own lock.")
+        }
+        builder.setItems(labels) { _, which ->
             val name = names[which]
-            val actions = arrayOf("Open workspace dashboard", "Open branch", "Protect branch with PIN", "Remove branch protection")
+            val protected = branchGuard.isProtected("branch:" + name)
+            val actions = if (profileIsolationAvailable) {
+                arrayOf("Open workspace dashboard", "Open branch", if (protected) "Change branch PIN / fingerprint" else "Set branch PIN / fingerprint", "Remove branch lock")
+            } else {
+                arrayOf("Branch dashboard unavailable on this WebView", "Branch switching unavailable on this WebView",
+                    if (protected) "Change branch PIN / fingerprint" else "Set branch PIN / fingerprint", "Remove branch lock")
+            }
             AlertDialog.Builder(this).setTitle(name).setItems(actions) { _, action ->
                 when (action) {
-                    0 -> openWorkspaceDashboard(name)
-                    1 -> switchWorkspace(name)
+                    0 -> if (profileIsolationAvailable) openWorkspaceDashboard(name) else showProfileIsolationMessage()
+                    1 -> if (profileIsolationAvailable) switchWorkspace(name) else showProfileIsolationMessage()
                     2 -> configureBranchProtection(name)
                     3 -> removeBranchProtection(name)
                 }
@@ -1221,7 +1265,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             .setNegativeButton("Close", null).show()
     }
 
+    private fun showProfileIsolationMessage() {
+        AlertDialog.Builder(this).setTitle("Separate branch sessions unavailable")
+            .setMessage("This Android System WebView does not support multi-profile sessions. Update Android System WebView or Chrome to enable separate website logins. Branch lock settings remain available.")
+            .setPositiveButton("OK", null).show()
+    }
+
     private fun switchWorkspace(name: String) {
+        if (!name.equals("Personal", true) && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            showProfileIsolationMessage()
+            return
+        }
         val scope = "branch:" + name
         fun openBranch() {
             activeWorkspace = name
@@ -1281,6 +1335,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
 
     private fun openWorkspaceDashboard(name: String) {
+        if (!name.equals("Personal", true) && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            showProfileIsolationMessage()
+            return
+        }
         fun open() {
             activeWorkspace = name
             prefs.edit().putString("workspace_active", name).apply()
@@ -1330,14 +1388,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             content.addView(TextView(this).apply {
                 text = "No resources yet. Add GitHub, Netlify, Drive folders, YouTube Studio or any website."
                 textSize = 12f; setTextColor(muted); setPadding(dp(14), dp(14), dp(14), dp(14))
-                background = rounded(Color.parseColor("#111B2D"), 16f)
+                background = rounded(surfaceColor(), 16f)
             })
         }
         resources.forEach { resource ->
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(13), dp(12), dp(10), dp(12))
-                background = rounded(Color.parseColor("#111B2D"), 16f)
+                background = rounded(surfaceColor(), 16f)
             }
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(TextView(this).apply {
@@ -1390,7 +1448,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setTextColor(fg); setHintTextColor(muted); textSize = 13f
             minLines = 5; maxLines = 12; gravity = Gravity.TOP
             setPadding(dp(14), dp(14), dp(14), dp(14))
-            background = rounded(Color.parseColor("#111B2D"), 16f)
+            background = rounded(surfaceColor(), 16f)
         }
         content.addView(note, LinearLayout.LayoutParams(-1, -2))
         content.addView(TextView(this).apply {
@@ -1400,7 +1458,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val save = TextView(this).apply {
             text = "SAVE NOTES"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            background = rounded(Color.parseColor("#263B67"), 15f)
+            background = rounded(chipColor(), 15f)
             setPadding(dp(14), dp(14), dp(14), dp(14))
             setOnClickListener {
                 if (workspaceRepository.saveNote(name, note.text.toString())) {
@@ -1476,7 +1534,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(14), dp(18), dp(12))
-            setBackgroundColor(Color.parseColor("#0B1222"))
+            setBackgroundColor(surfaceColor())
         }
         val back = TextView(this).apply {
             text = "‹"; textSize = 30f; gravity = Gravity.CENTER
@@ -1512,7 +1570,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             })
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = rounded(Color.parseColor("#111B2D"), 18f)
+                background = rounded(surfaceColor(), 18f)
                 setPadding(dp(12), dp(4), dp(12), dp(4))
                 content.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
             }
@@ -1532,28 +1590,28 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             if (value.isNotBlank()) line.addView(TextView(this).apply {
                 text = value; textSize = 11f; setTextColor(accent); gravity = Gravity.CENTER
                 maxWidth = dp(116); setPadding(dp(8), dp(6), dp(8), dp(6))
-                background = rounded(Color.parseColor("#202F49"), 12f)
+                background = rounded(raisedColor(), 12f)
             })
             line.addView(TextView(this).apply { text = "›"; textSize = 23f; setTextColor(muted); setPadding(dp(8), 0, 0, 0) })
             container.addView(line)
-            container.addView(View(this).apply { setBackgroundColor(Color.parseColor("#26344A")) }, LinearLayout.LayoutParams(-1, dp(1)))
+            container.addView(View(this).apply { setBackgroundColor(borderColor()) }, LinearLayout.LayoutParams(-1, dp(1)))
         }
 
-        var appearance = group("Appearance", "Control the browser's look and reading comfort.")
-        row(appearance, "Theme", "Choose dark or light appearance", if (isDark) "Dark" else "Light") {
-            AlertDialog.Builder(this).setTitle("Appearance")
-                .setSingleChoiceItems(arrayOf("Dark", "Light"), if (isDark) 0 else 1) { d, n ->
-                    isDark = n == 0; prefs.edit().putBoolean("dark", isDark).apply(); d.dismiss(); dialog.dismiss(); recreate()
+        val appearance = group("Appearance", "Premium blue colour systems for the entire browser interface.")
+        val paletteKeys = arrayOf("midnight", "cobalt", "ocean", "arctic", "royal")
+        val paletteNames = arrayOf("Midnight Blue", "Cobalt Night", "Ocean Depth", "Arctic Blue", "Royal Blue")
+        val currentPalette = prefs.getString("theme_preset", "midnight") ?: "midnight"
+        row(appearance, "Browser colour theme", "Coordinated backgrounds, cards, controls and accents",
+            paletteFor(currentPalette).name) {
+            AlertDialog.Builder(this).setTitle("Choose a premium blue theme")
+                .setSingleChoiceItems(paletteNames, paletteKeys.indexOf(currentPalette).coerceAtLeast(0)) { d, n ->
+                    val chosen = paletteFor(paletteKeys[n])
+                    prefs.edit().putString("theme_preset", paletteKeys[n]).putInt("accent", chosen.accent).putBoolean("dark", true).apply()
+                    accent = chosen.accent
+                    d.dismiss(); dialog.dismiss(); recreate()
                 }.setNegativeButton("Cancel", null).show()
         }
-        row(appearance, "Accent colour", "Personalise highlights and controls", "Custom") {
-            val colors = intArrayOf(Color.parseColor("#2F7BFF"), Color.parseColor("#7DB2FF"), Color.parseColor("#35D0BA"), Color.parseColor("#0B4BD6"))
-            val names = arrayOf("EZ Blue", "Sky", "Work Teal", "Deep Blue")
-            AlertDialog.Builder(this).setTitle("Accent colour").setItems(names) { d, n ->
-                accent = colors[n]; prefs.edit().putInt("accent", accent).apply(); d.dismiss(); dialog.dismiss(); recreate()
-            }.show()
-        }
-        row(appearance, "AMOLED black", "Use a deeper black browser surface", if (prefs.getBoolean("amoled", false)) "On" else "Off") {
+        row(appearance, "AMOLED black", "Use pure black surfaces with the selected blue accents", if (prefs.getBoolean("amoled", false)) "On" else "Off") {
             prefs.edit().putBoolean("amoled", !prefs.getBoolean("amoled", false)).apply()
             dialog.dismiss(); recreate()
         }
