@@ -707,7 +707,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val locked = branchGuard.isProtected(scope)
             val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(12)); background = rounded(if (index == current) Color.parseColor("#1D3558") else Color.parseColor("#111D30"), 22f); isClickable = true; isFocusable = true }
             val topLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            topLine.addView(TextView(this).apply { text = if (tabPrivate[index]) "PRIVATE TAB" else "TAB ${index + 1}"; textSize = 9f; letterSpacing = 1f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (tabPrivate[index]) Color.parseColor("#C5A7FF") else accent) }, LinearLayout.LayoutParams(0, -2, 1f))
+            topLine.addView(TextView(this).apply { text = if (tabPrivate[index]) "PRIVATE · LIMITED" else "TAB ${index + 1}"; textSize = 9f; letterSpacing = 1f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (tabPrivate[index]) Color.parseColor("#C5A7FF") else accent) }, LinearLayout.LayoutParams(0, -2, 1f))
             topLine.addView(TextView(this).apply { text = if (locked) "● LOCKED" else if (index == current) "● ACTIVE" else "○ OPEN"; textSize = 9f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (locked) Color.parseColor("#F3B65D") else if (index == current) Color.parseColor("#72D6B4") else muted) })
             card.addView(topLine)
             card.addView(TextView(this).apply { text = web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); maxLines = 2; setPadding(0, dp(9), 0, dp(4)) })
@@ -1112,7 +1112,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         section("Tools & privacy")
         item("Branches & accounts", activeWorkspace, R.drawable.ic_branch) { workspaceDialog() }
         item("Split screen", "Browse two pages", R.drawable.ic_split) { configureSplitView() }
-        item("New private tab", "Open a private browsing tab", R.drawable.ic_shield) { addTab(homePage, true) }
+        item("Private tab · limited", "Cache disabled; site data may still be shared", R.drawable.ic_shield) { addTab(homePage, true) }
         item("Find in page", "Search within this website", R.drawable.ic_search) { findOnPage() }
         item("Share page", "Share the current website", R.drawable.ic_share) {
             active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share page")) }
