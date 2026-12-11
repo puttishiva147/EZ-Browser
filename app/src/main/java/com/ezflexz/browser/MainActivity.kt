@@ -1234,23 +1234,47 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 .setPositiveButton("OK", null).show()
             return
         }
+        val dialog = android.app.Dialog(this)
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(16), dp(16), dp(14)) }
+        val titleBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titleBox.addView(TextView(this).apply { text = "Branches"; textSize = 23f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
+        titleBox.addView(TextView(this).apply { text = "Separate spaces for different accounts"; textSize = 11f; setTextColor(muted) })
+        header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply { text = "＋"; textSize = 25f; gravity = Gravity.CENTER; setTextColor(accent); background = rounded(Color.parseColor("#1B2B46"), 999f); setOnClickListener { dialog.dismiss(); createWorkspaceDialog() } }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        page.addView(header)
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(24)) }
         val names = workspaceNames().toList().sortedWith(compareBy<String> { it != "Personal" }.thenBy { it.lowercase() })
-        val labels = names.map { name ->
-            (if (branchGuard.isProtected("branch:" + name)) "🔒  " else "") +
-                if (name == activeWorkspace) "$name  ·  Current" else name
-        }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Branches · separate sessions").setItems(labels) { _, which ->
-            val name = names[which]
-            val actions = arrayOf("Open branch", "Protect branch with PIN", "Remove branch protection")
-            AlertDialog.Builder(this).setTitle(name).setItems(actions) { _, action ->
-                when (action) {
-                    0 -> switchWorkspace(name)
-                    1 -> configureBranchProtection(name)
-                    2 -> removeBranchProtection(name)
-                }
-            }.setNegativeButton("Cancel", null).show()
-        }.setNeutralButton("Create branch") { _, _ -> createWorkspaceDialog() }
-            .setNegativeButton("Close", null).show()
+        names.forEach { name ->
+            val scope = "branch:" + name
+            val locked = branchGuard.isProtected(scope)
+            val active = name == activeWorkspace
+            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(15), dp(16), dp(13)); background = rounded(if (active) Color.parseColor("#1D3558") else Color.parseColor("#111D30"), 23f) }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            row.addView(FrameLayout(this).apply {
+                background = rounded(if (name.equals("Work", true)) Color.parseColor("#23443F") else Color.parseColor("#263B67"), 999f)
+                addView(TextView(this@MainActivity).apply { text = if (name.equals("Work", true)) "▣" else "◉"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(if (name.equals("Work", true)) Color.parseColor("#72D6B4") else accent) }, FrameLayout.LayoutParams(-1, -1))
+            }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            labels.addView(TextView(this).apply { text = name; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
+            labels.addView(TextView(this).apply { text = when { active -> "Currently active"; locked -> "Protected · authentication required"; else -> "Separate website sessions" }; textSize = 10f; setTextColor(if (active) Color.parseColor("#72D6B4") else muted); setPadding(0, dp(3), 0, 0) })
+            row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(TextView(this).apply { text = if (locked) "🔒" else "›"; textSize = 20f; setTextColor(if (locked) Color.parseColor("#F3B65D") else muted) })
+            card.addView(row)
+            val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(13), 0, 0) }
+            fun action(label: String, run: () -> Unit) { controls.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(12), dp(9), dp(12), dp(9)); background = rounded(Color.parseColor("#263B5B"), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
+            action(if (active) "Active" else "Open") { dialog.dismiss(); switchWorkspace(name) }
+            action(if (locked) "Protection" else "Lock branch") { dialog.dismiss(); configureBranchProtection(name) }
+            if (locked) action("Remove lock") { dialog.dismiss(); removeBranchProtection(name) }
+            card.addView(controls)
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(11) })
+        }
+        val note = TextView(this).apply { text = "Each branch uses an isolated WebView profile when your Android System WebView supports multi-profile. Branch protection controls access inside EZ Browser."; textSize = 10f; setTextColor(muted); setPadding(dp(5), dp(8), dp(5), dp(16)) }
+        list.addView(note)
+        scroll.addView(list); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        dialog.setContentView(page); dialog.show()
+        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(-1, -1); setGravity(Gravity.CENTER) }
     }
 
     private fun switchWorkspace(name: String) {
