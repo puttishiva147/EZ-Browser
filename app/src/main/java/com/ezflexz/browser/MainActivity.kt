@@ -1237,10 +1237,50 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun showSaved(key: String, title: String) {
         val values = (prefs.getStringSet(key, emptySet()) ?: emptySet()).toList().reversed()
-        if (values.isEmpty()) { Toast.makeText(this, "Nothing saved yet", Toast.LENGTH_SHORT).show(); return }
-        AlertDialog.Builder(this).setTitle(title).setItems(values.toTypedArray()) { _, i -> addTab(values[i]) }
-            .setNeutralButton("Clear list") { _, _ -> prefs.edit().remove(key).apply(); Toast.makeText(this, "$title cleared", Toast.LENGTH_SHORT).show() }
-            .setNegativeButton("Close", null).show()
+        val dialog = android.app.Dialog(this)
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(14), dp(14), dp(12)) }
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        heading.addView(TextView(this).apply { text = title; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
+        heading.addView(TextView(this).apply { text = values.size.toString() + " saved items"; textSize = 10f; setTextColor(muted) })
+        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        val close = TextView(this).apply { text = "×"; textSize = 26f; gravity = Gravity.CENTER; setTextColor(muted); setOnClickListener { dialog.dismiss() } }
+        header.addView(close, LinearLayout.LayoutParams(dp(42), dp(42)))
+        page.addView(header)
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(6), dp(16), dp(22)) }
+        if (values.isEmpty()) {
+            val empty = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(24), dp(54), dp(24), dp(54)); background = rounded(Color.parseColor("#111D30"), 25f) }
+            empty.addView(TextView(this).apply { text = if (key == "bookmarks") "◇" else "◷"; textSize = 38f; gravity = Gravity.CENTER; setTextColor(accent) })
+            empty.addView(TextView(this).apply { text = if (key == "bookmarks") "No bookmarks yet" else "No browsing history yet"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(fg); setPadding(0, dp(10), 0, dp(5)) })
+            empty.addView(TextView(this).apply { text = if (key == "bookmarks") "Save pages from the browser menu and find them here." else "Websites you visit will appear here."; textSize = 11f; gravity = Gravity.CENTER; setTextColor(muted) })
+            list.addView(empty, LinearLayout.LayoutParams(-1, -2))
+        }
+        values.forEach { url ->
+            val uri = runCatching { Uri.parse(url) }.getOrNull()
+            val card = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(13), dp(13), dp(10), dp(13)); background = rounded(Color.parseColor("#111D30"), 20f) }
+            card.addView(FrameLayout(this).apply {
+                background = rounded(Color.parseColor("#263B67"), 999f)
+                addView(TextView(this@MainActivity).apply { text = if (key == "bookmarks") "◇" else "◷"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(accent) }, FrameLayout.LayoutParams(-1, -1))
+            }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(11) })
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            labels.addView(TextView(this).apply { text = uri?.host ?: url; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            labels.addView(TextView(this).apply { text = url; textSize = 9f; setTextColor(muted); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(3), 0, 0) })
+            card.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            val open = TextView(this).apply { text = "OPEN"; textSize = 9f; typeface = Typeface.DEFAULT_BOLD; setTextColor(accent); setPadding(dp(9), dp(10), dp(9), dp(10)); setOnClickListener { dialog.dismiss(); addTab(url) } }
+            card.addView(open)
+            card.setOnClickListener { dialog.dismiss(); addTab(url) }
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+        scroll.addView(list); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        if (values.isNotEmpty()) {
+            val clear = TextView(this).apply { text = "CLEAR ALL"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#FF9B9B")); setPadding(dp(16), dp(15), dp(16), dp(18)); setOnClickListener {
+                AlertDialog.Builder(this@MainActivity).setTitle("Clear $title?").setMessage("This cannot be undone.").setNegativeButton("Cancel", null).setPositiveButton("Clear") { _, _ -> prefs.edit().remove(key).apply(); dialog.dismiss(); showSaved(key, title) }.show()
+            } }
+            page.addView(clear)
+        }
+        dialog.setContentView(page); dialog.show()
+        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(-1, -1); setGravity(Gravity.CENTER) }
     }
 
     private fun profileId(name: String): String = "ezflexz_" + name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(32)
