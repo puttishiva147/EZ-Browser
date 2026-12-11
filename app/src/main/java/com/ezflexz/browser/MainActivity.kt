@@ -1570,15 +1570,44 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun privacyDialog() {
-        val choices = arrayOf("Clear browsing history", "Clear cookies and site data", "Clear cache", "Open private tab")
-        AlertDialog.Builder(this).setTitle("Privacy & data").setItems(choices) { _, i ->
-            when (i) {
-                0 -> { prefs.edit().remove("history").apply(); Toast.makeText(this,"Browsing history cleared",Toast.LENGTH_SHORT).show() }
-                1 -> { CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); Toast.makeText(this,"Cookies cleared",Toast.LENGTH_SHORT).show() }
-                2 -> { tabs.forEach { it.clearCache(true) }; Toast.makeText(this,"Cache cleared",Toast.LENGTH_SHORT).show() }
-                3 -> addTab(homePage,true)
-            }
-        }.show()
+        val dialog = android.app.Dialog(this)
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(14), dp(14), dp(12)) }
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        heading.addView(TextView(this).apply { text = "Privacy centre"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
+        heading.addView(TextView(this).apply { text = "Manage locally stored browser data"; textSize = 10f; setTextColor(muted) })
+        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply { text = "×"; textSize = 26f; gravity = Gravity.CENTER; setTextColor(muted); setOnClickListener { dialog.dismiss() } }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        page.addView(header)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(22)) }
+        fun action(title: String, detail: String, warning: Boolean = false, run: () -> Unit) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(14), dp(12), dp(14)); background = rounded(Color.parseColor("#111D30"), 20f); isClickable = true; isFocusable = true }
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            labels.addView(TextView(this).apply { text = title; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (warning) Color.parseColor("#FFAAAA") else fg) })
+            labels.addView(TextView(this).apply { text = detail; textSize = 10f; setTextColor(muted); setPadding(0, dp(4), 0, 0) })
+            row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(TextView(this).apply { text = "›"; textSize = 22f; setTextColor(muted) })
+            row.setOnClickListener { run() }
+            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+        action("Clear browsing history", "Remove saved website visits", true) {
+            AlertDialog.Builder(this).setTitle("Clear browsing history?").setMessage("This removes the locally saved history list.").setNegativeButton("Cancel", null).setPositiveButton("Clear") { _, _ -> prefs.edit().remove("history").apply(); Toast.makeText(this, "Browsing history cleared", Toast.LENGTH_SHORT).show(); dialog.dismiss() }.show()
+        }
+        action("Clear cookies & site data", "Sign out of websites in the shared WebView profile", true) {
+            AlertDialog.Builder(this).setTitle("Clear cookies and site data?").setMessage("Websites may sign you out. This affects the shared WebView profile; separately isolated workspace profiles may have their own data.").setNegativeButton("Cancel", null).setPositiveButton("Clear") { _, _ -> CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush(); Toast.makeText(this, "Cookie removal requested", Toast.LENGTH_SHORT).show() }; dialog.dismiss() }.show()
+        }
+        action("Clear cached files", "Remove cached website resources", true) {
+            AlertDialog.Builder(this).setTitle("Clear cache?").setMessage("Websites may load more slowly the next time you visit.").setNegativeButton("Cancel", null).setPositiveButton("Clear") { _, _ -> tabs.forEach { it.clearCache(true) }; Toast.makeText(this, "Cache cleared", Toast.LENGTH_SHORT).show(); dialog.dismiss() }.show()
+        }
+        action("Open private tab", "Open a tab with cache disabled", false) {
+            dialog.dismiss()
+            Toast.makeText(this, "Private tabs disable cache, but may still share cookies and site data on this WebView version.", Toast.LENGTH_LONG).show()
+            addTab(homePage, true)
+        }
+        content.addView(TextView(this).apply { text = "Privacy note: private-tab cache settings alone do not guarantee cookie, storage, network or identity isolation. Do not treat this mode as anonymity or a complete private-browsing guarantee."; textSize = 10f; setTextColor(muted); setPadding(dp(4), dp(12), dp(4), dp(8)) })
+        page.addView(content)
+        dialog.setContentView(page); dialog.show()
+        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(-1, -1); setGravity(Gravity.CENTER) }
     }
 
     private fun handleSystemBack() {
