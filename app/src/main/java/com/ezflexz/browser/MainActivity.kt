@@ -527,9 +527,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         nav("▤","Side panel"){sidePanelDialog()}
         nav("⋯","Menu"){menu()}
         setContentView(root)
+        val navRevealZone=View(this).apply { setBackgroundColor(Color.TRANSPARENT); isClickable=true; contentDescription="Show navigation bar"; setOnClickListener { revealNavigationBar() } }
+        host.addView(navRevealZone,FrameLayout.LayoutParams(-1,dp(12),Gravity.BOTTOM))
         host.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { leftMargin=dp(18); rightMargin=dp(18); bottomMargin=dp(18) })
-        val navRevealZone=View(this).apply { setBackgroundColor(Color.TRANSPARENT); isClickable=true; setOnClickListener { revealNavigationBar() } }
-        host.addView(navRevealZone,FrameLayout.LayoutParams(-1,dp(22),Gravity.BOTTOM))
         scheduleNavigationAutoHide()
         top.setOnClickListener { setChromeVisible(true, userInitiated = true) }
     }
@@ -620,6 +620,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 if (url == null) return false
                 val parsed = Uri.parse(url)
                 if (parsed.scheme == "ezflexz" && parsed.host == "search") { navigate(parsed.getQueryParameter("q") ?: ""); return true }
+                if (parsed.scheme == "ezflexz" && parsed.host == "profile") { profileDialog(); return true }
+                if (parsed.scheme == "ezflexz" && parsed.host == "hidechrome") { setChromeVisible(false, userInitiated = true); return true }
                 if (parsed.scheme == "ezflexz" && parsed.host == "home") { view?.loadDataWithBaseURL("https://ezflexz.local/",homeHtml(),"text/html","UTF-8",null); return true }
                 if (parsed.scheme == "http" || parsed.scheme == "https") return false
                 return try { startActivity(Intent(Intent.ACTION_VIEW, parsed)); true } catch (_: Exception) { true }
@@ -638,6 +640,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val u = request?.url ?: return false
                 if (u.scheme == "ezflexz" && u.host == "search") { navigate(u.getQueryParameter("q") ?: ""); return true }
+                if (u.scheme == "ezflexz" && u.host == "profile") { profileDialog(); return true }
+                if (u.scheme == "ezflexz" && u.host == "hidechrome") { setChromeVisible(false, userInitiated = true); return true }
                 if (u.scheme == "http" || u.scheme == "https") return false
                 return try { startActivity(Intent(Intent.ACTION_VIEW, u)); true } catch (_: Exception) { true }
             }
@@ -1215,7 +1219,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         form{display:flex;align-items:center;gap:8px;padding:7px;background:$card;border:1px solid ${ac}66;border-radius:17px;min-height:64px;width:100%}input{flex:1;width:0;min-width:0;background:transparent;color:$fg;border:0;outline:0;padding:12px 10px;font-size:16px}button{border:0;background:$ac;color:white;border-radius:13px;padding:0 18px;font-weight:bold;min-height:50px;min-width:92px;font-size:14px;touch-action:manipulation}
         .heading{display:flex;justify-content:space-between;margin:27px 2px 13px;font-size:14px;font-weight:bold}.heading small{color:$mutedHtml;font-size:10px}
         .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.tile{background:$card;border:1px solid ${ac}22;border-radius:18px;text-decoration:none;color:$fg;text-align:center;padding:18px 10px;min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;touch-action:manipulation}.ico{display:block;font-size:27px;line-height:1.2}.name{font-size:14px;font-weight:bold}.tile:active{transform:scale(.98);border-color:$ac}@media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-        .workspace{margin-top:23px;padding:16px;border-radius:17px;background:linear-gradient(130deg,${ac}30,${ac}08);border:1px solid ${ac}55}
+        .home-controls{display:flex;gap:12px;margin-top:22px}
+        .home-control{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;min-height:54px;padding:10px 12px;border-radius:15px;background:$card;border:1px solid #383838;color:$fg;text-decoration:none;font-size:12px;font-weight:700}
+        .home-control svg{width:19px;height:19px;stroke:$fg;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+        .workspace{margin-top:15px;padding:16px;border-radius:17px;background:$card;border:1px solid #383838}
         .workspace b{font-size:14px}.workspace p{font-size:12px;color:$mutedHtml;margin:7px 0 0}
         .foot{text-align:center;color:$mutedHtml;font-size:10px;letter-spacing:1px;margin-top:27px}
         </style></head><body><div class="eyebrow">WELCOME TO</div><h1>Browse beyond.<br><span style="color:$ac">EZ Browser.</span></h1>
@@ -1228,7 +1235,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         <a class="tile" href="https://claude.ai"><span class="ico">✳</span><span class="name">Claude</span></a>
         <a class="tile" href="https://app.netlify.com/"><span class="ico">◆</span><span class="name">Netlify dashboard</span></a>
         <a class="tile" href="https://vercel.com/dashboard"><span class="ico">▲</span><span class="name">Vercel</span></a></div>
-        <div class="workspace"><b>▣  $activeWorkspace workspace</b><p>Tap the workspace chip above to switch between separate account sessions.</p></div>
+        <div class="home-controls">
+        <a class="home-control" href="ezflexz://profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.8-4 3.2-6 7.5-6s6.7 2 7.5 6"/></svg><span>Profile &amp; Branch</span></a>
+        <a class="home-control" href="ezflexz://hidechrome"><svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A11 11 0 0112 5c5 0 8.5 4.5 9.5 7-.4 1.1-1.2 2.3-2.4 3.4M6.2 6.2C3.9 7.7 2.8 10 2.5 12c.5 1.4 1.8 3.2 4.1 4.7A10.5 10.5 0 0012 19c1 0 2-.2 2.9-.5"/></svg><span>Hide Browser Bars</span></a>
+        </div>
+        <div class="workspace"><b>▣  $activeWorkspace branch</b><p>This branch opens on your EZ Browser home screen. Its browsing sessions stay separate.</p></div>
         <div class="foot">EZ BROWSER  ·  MADE FOR YOUR FLOW</div></body></html>
         """.trimIndent()
     }
@@ -1673,7 +1684,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         bottom.visibility=View.VISIBLE;bottom.alpha=0f;bottom.translationY=dp(18).toFloat()
         bottom.animate().alpha(1f).translationY(0f).setDuration(180).start();scheduleNavigationAutoHide()
     }
-    private fun scheduleNavigationAutoHide(){navigationAutoHideHandler.removeCallbacks(navigationAutoHideTask);navigationAutoHideHandler.postDelayed(navigationAutoHideTask,3800L)}
+    private fun scheduleNavigationAutoHide(){navigationAutoHideHandler.removeCallbacks(navigationAutoHideTask);navigationAutoHideHandler.postDelayed(navigationAutoHideTask,8000L)}
 
     private fun setChromeVisible(visible: Boolean, userInitiated: Boolean = false) {
         // A manually hidden browser chrome stays hidden through scroll, taps,
