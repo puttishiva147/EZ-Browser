@@ -1,196 +1,194 @@
 <div align="center">
 
-<img src="docs/assets/ez-browser-logo.svg" alt="EZ Browser logo" width="112" />
+<img src="docs/assets/ez-browser-logo.svg" alt="EZ Browser official logo" width="104" />
 
 # EZ Browser
 
-### A focused Android web browser with a customizable home, tab workflows and practical browsing tools.
+**A focused Android browser for organised, flexible everyday browsing.**
 
-[![Android](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
-[![Kotlin](https://img.shields.io/badge/language-Kotlin-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
-[![Min SDK](https://img.shields.io/badge/minSdk-23-informational)](https://developer.android.com/)
-[![Target SDK](https://img.shields.io/badge/targetSdk-35-informational)](https://developer.android.com/about/versions/15)
+Native Android · Kotlin · Android WebView
+
+[![Android](https://img.shields.io/badge/Platform-Android-111111?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/)
+[![Kotlin](https://img.shields.io/badge/Language-Kotlin-111111?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Min SDK](https://img.shields.io/badge/Min%20SDK-23-111111?style=flat-square)](https://developer.android.com/)
+[![Target SDK](https://img.shields.io/badge/Target%20SDK-35-111111?style=flat-square)](https://developer.android.com/about/versions/15)
 [![Build](https://github.com/puttishiva147/EZ-Browser/actions/workflows/build-apk.yml/badge.svg)](https://github.com/puttishiva147/EZ-Browser/actions/workflows/build-apk.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-111111?style=flat-square)](LICENSE)
 
-**Project status: active development · Android application**
+[Source](https://github.com/puttishiva147/EZ-Browser) · [Builds](https://github.com/puttishiva147/EZ-Browser/actions) · [Report an issue](https://github.com/puttishiva147/EZ-Browser/issues)
 
 </div>
 
 ---
 
-## Overview
+## About
 
-EZ Browser is a native Android browser project built with Kotlin and Android WebView. It combines everyday web navigation with a customizable start page, tab controls, bookmarks, history, downloads, workspaces and a two-page split view.
+EZ Browser is a native Android web browser built with **Kotlin** and **Android WebView**. The project brings everyday browsing together with multi-tab navigation, configurable browsing spaces, page tools and a personalised start page.
 
-This README separates implemented behavior from incomplete or proposed work. EZ Browser is under active development and has not been independently security-audited.
+The repository is under active development. Features and security limitations are documented below so that the project does not imply capabilities that are not yet implemented or independently verified.
 
-## Feature status
+## Features
 
-| Area | Current implementation |
+| Area | Current capabilities |
 |---|---|
-| Web browsing | Android WebView navigation, back/forward, reload and URL/search handling |
-| Homepage | Native start page with clock/date, greeting, shortcuts, wallpaper presets/custom image, notes and recently opened tabs |
-| Tabs | Multiple WebView tabs, tab switcher, per-tab PIN, fingerprint and combined authentication, close actions and in-memory recently-closed restoration |
-| Split view | Two-page layout with portrait/landscape arrangements and pane controls |
-| EZ Side Panel | Shortcuts to bookmarks, history, downloads, notes, tabs, home and privacy controls |
-| Bookmarks & history | Local SharedPreferences-backed entries |
-| Downloads | Android DownloadManager-backed list and system downloads handoff |
-| Search | Search-engine selection and address/search navigation |
-| Desktop mode | Desktop user-agent/viewport option |
-| Branches / workspaces | WebView multi-profile sessions when supported; branch PIN, fingerprint and combined authentication through the encrypted BranchGuard vault |
-| Workspace dashboard | Branch-specific website and Drive-folder shortcuts plus private notes, stored separately per branch |
-| Site permissions | Camera/microphone confirmation before passing supported WebView requests to Android |
-| Appearance | Dark/light preference controls and AMOLED option; visual coverage is still being refined |
-| BranchGuard | Encrypted local vault using Android Keystore AES-GCM and Argon2id PIN/recovery hashes; tab and branch PIN/fingerprint controls are integrated |
+| Web navigation | Address and search handling, back/forward navigation, reload and page loading progress |
+| Start page | Personalised home screen, pinned shortcuts, notes and recently visited pages |
+| Tabs | Multiple tabs, tab switcher, close actions and recently closed tab restoration while the process remains active |
+| Browsing spaces | Personal, Work and custom branches with separate workspace settings and saved resources |
+| BranchGuard | Local branch and tab protection using PIN and supported biometric authentication |
+| Split view | View two open pages together |
+| EZ Side Panel | Quick access to browser tools and saved items |
+| Bookmarks & history | Locally stored bookmark and browsing-history entries |
+| Downloads | Android DownloadManager integration |
+| Page controls | Desktop-site mode, find in page and website permission prompts |
+| Appearance | Dark interface and AMOLED display option |
 
-### Important security and capability notes
+## Security and implementation notes
 
-- Private tabs currently disable WebView cache, but this does **not** establish complete cookie, storage, fingerprinting or network isolation from regular tabs. Do not treat this as anonymity. BranchGuard protection supports PIN, strong biometric authentication (fingerprint where enrolled), and a combined PIN + biometric mode. Biometric availability depends on the device hardware and enrolled biometrics; PIN remains available as fallback except in the combined mode, where both are required.
-- WebView multi-profile support depends on the installed Android System WebView provider and supported AndroidX WebKit features.
-- Split view currently supports two pages, not 3–5 page tiling.
-- Recently closed tabs are held in memory and are not guaranteed to survive process death.
-- Browser security also depends on Android System WebView updates and the host device.
+- EZ Browser uses Android WebView for website rendering. Website security and compatibility therefore depend partly on the installed Android System WebView provider and Android version.
+- Private tabs currently disable WebView cache. This alone does **not** guarantee complete isolation of cookies, local storage, identifiers or network activity. Private browsing should not be treated as anonymity.
+- Branch and tab protection controls restrict access within the app; they do not make a website account or its server-side data private.
+- Biometric authentication depends on device hardware and Android biometric enrolment. Availability can vary by device.
+- WebView multi-profile behavior depends on AndroidX WebKit and the installed WebView provider.
+- Split view currently supports two pages.
+- Recently closed tabs are held in memory and may not survive process termination.
+- The project has not undergone an independent security audit.
 
-## Screenshots
+## Technology
 
-No verified in-repository app screenshots are currently available. Add genuine device screenshots here when captured; do not use mockups that imply unavailable functionality.
-
-## Technology stack
-
-- Kotlin and Android SDK
-- Android WebView for page rendering
-- AndroidX WebKit 1.15.0
-- Bouncy Castle 1.83 for Argon2id hashing in BranchGuard
-- Gradle 8.9 in GitHub Actions
-- Java 17
-- GitHub Actions debug APK workflow
+- **Language:** Kotlin
+- **Platform:** Android
+- **Rendering:** Android WebView
+- **AndroidX:** WebKit, Biometric, Core SplashScreen
+- **Cryptography:** Bouncy Castle (used by BranchGuard)
+- **Build:** Gradle 8.9, Java 17
+- **CI:** GitHub Actions
 
 ## Requirements
 
-- Android Studio with a compatible Android Gradle Plugin 8.7.3 toolchain
+- Android Studio with Android Gradle Plugin 8.7.3-compatible tooling
 - JDK 17
 - Android SDK Platform 35
 - Android SDK Build Tools
+- Android device or emulator running Android 6.0 (API 23) or later
 
-The app's minimum SDK is 23 and target SDK is 35.
-
-## Build and run
+## Build from source
 
 Clone the repository:
 
 ```bash
 git clone https://github.com/puttishiva147/EZ-Browser.git
-cd EZflexz-Browser-
+cd EZ-Browser
 ```
 
-Open the project in Android Studio and allow Gradle sync to complete. Select the **app** run configuration and launch it on an Android device or emulator.
+Open the project in Android Studio, allow Gradle sync to finish, then run the **app** configuration on a connected device or emulator.
 
-To build a debug APK with Gradle 8.9 installed locally:
+To build a debug APK from a local Gradle 8.9 installation:
 
 ```bash
 gradle assembleDebug
 ```
 
-Output: `app/build/outputs/apk/debug/app-debug.apk`
-
-> A Gradle wrapper is not currently checked in. The command assumes a compatible local Gradle installation. GitHub Actions provisions Gradle 8.9.
-
-## Project structure
+The APK is generated at:
 
 ```text
-.
-├── .github/workflows/build-apk.yml
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+> **Build note:** A Gradle wrapper is not currently included. The command above assumes Gradle 8.9 is installed locally. The GitHub Actions workflow provisions Gradle 8.9 automatically.
+
+### Automated builds
+
+Every push to `main` or a `feature/**` branch, pull request targeting `main`, and manual workflow dispatch can trigger the APK build workflow.
+
+- [View workflow runs](https://github.com/puttishiva147/EZ-Browser/actions/workflows/build-apk.yml)
+- Successful runs publish the debug APK as the `EZ-Browser-debug-apk` workflow artifact.
+
+Debug APKs are for testing. They are not signed production releases.
+
+## Project layout
+
+```text
+EZ-Browser/
+├── .github/
+│   └── workflows/
+│       └── build-apk.yml
 ├── app/
 │   ├── build.gradle.kts
 │   └── src/main/
 │       ├── AndroidManifest.xml
 │       ├── java/com/ezflexz/browser/
-│       │   ├── MainActivity.kt
-│       │   └── BranchGuardStore.kt
 │       └── res/
-│           ├── drawable/
-│           ├── mipmap-anydpi/
-│           ├── mipmap-anydpi-v26/
-│           └── values/
-├── docs/assets/ez-browser-logo.svg
-├── build.gradle.kts
-├── gradle.properties
-├── settings.gradle.kts
-├── README.md
-├── CONTRIBUTING.md
+├── docs/
+│   └── assets/
+│       └── ez-browser-logo.svg
 ├── CHANGELOG.md
-├── SECURITY.md
 ├── CODE_OF_CONDUCT.md
-└── LICENSE
+├── CONTRIBUTING.md
+├── LICENSE
+├── README.md
+└── SECURITY.md
 ```
 
-## Configuration
+## Project configuration
 
-Defined in `app/build.gradle.kts`:
+Current values declared in `app/build.gradle.kts`:
 
 | Setting | Value |
 |---|---|
-| Application ID / namespace | `com.ezflexz.browser` |
-| Version name / code | `1.2.0` / `3` |
-| Minimum / compile / target SDK | `23` / `35` / `35` |
-| Java/Kotlin target | `17` |
-
-Preferences are stored in SharedPreferences under the internal file name `ezflexz_browser`. BranchGuard's encrypted vault is stored in the app's private internal files directory.
-
-## Usage
-
-- Enter a website address or search query in the address field.
-- Use tab controls to create, switch and close tabs.
-- Use the bottom **Side panel** shortcut or the animated navigation drawer for EZ Side Panel, bookmarks, history, downloads, workspaces, split view and settings.
-- Tap the hide-bars control in the top bar to expand the page. Tap **SHOW BARS** to restore the browser controls at any time.
-- Open **EZ Side Panel** from the bottom navigation or browser menu for quick access to library items, notes, tabs and privacy settings.
-- In the tab switcher, choose **Protect tab** to select a 4-digit PIN, 6-digit PIN, fingerprint with PIN fallback, or PIN + fingerprint. In Workspaces, choose a branch and select **Protect branch** for the same options.
-- Use Homepage personalisation for supported wallpaper and shortcut options.
-- Open at least two tabs to use split view.
-
-## Keyboard shortcuts
-
-A dedicated browser keyboard-shortcut map is not currently implemented or documented. Hardware keyboard behavior is primarily provided by Android text fields and WebView.
+| Application ID | `com.ezflexz.browser` |
+| Namespace | `com.ezflexz.browser` |
+| Version name | `1.2.7` |
+| Version code | `15` |
+| Minimum SDK | `23` |
+| Compile SDK | `35` |
+| Target SDK | `35` |
+| Java / Kotlin target | `17` |
 
 ## Roadmap
 
-These are proposed or incomplete, not current feature claims:
+Planned work is tracked separately from implemented functionality. Current areas for improvement include:
 
-- [ ] Persistent tab restore and tab groups
-- [ ] Real tab thumbnail previews and tab search
-- [ ] Resizable multi-pane browsing beyond two pages
-- [ ] Stronger private-session isolation with testable guarantees
-- [ ] Per-site permission dashboard and revoke flows
-- [ ] Download open/share/retry handling
+- [ ] Persistent tab restoration and tab groups
+- [ ] Tab search and richer tab previews
+- [ ] Expanded multi-pane layouts
+- [ ] Stronger, testable private-session isolation
+- [ ] Per-site permission management and revocation
+- [ ] More complete download management
 - [ ] Search suggestions and optional voice search
-- [ ] Consistent light, dark and AMOLED styling across every screen
-- [ ] Homepage widget management and shortcut organisation
-- [ ] Network error/retry experiences and accessibility checks
-- [ ] Automated unit/instrumentation tests and device test matrix
-- [ ] Gradle wrapper and reproducible release signing workflow
-- [ ] Verified screenshots and versioned release notes
+- [ ] Consistent accessibility and responsive-layout testing
+- [ ] Automated unit and instrumentation tests
+- [ ] Gradle wrapper and reproducible release signing
+- [ ] Verified device screenshots and release documentation
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request. Security-sensitive reports should follow [SECURITY.md](SECURITY.md).
+Contributions, bug reports and focused improvement proposals are welcome.
+
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md).
+2. Search existing [issues](https://github.com/puttishiva147/EZ-Browser/issues) before opening a duplicate.
+3. For security-sensitive reports, follow [SECURITY.md](SECURITY.md).
+4. Keep pull requests focused and include relevant test or build evidence.
+
+Please do not submit credentials, signing keys, private user data or other secrets.
 
 ## License
 
-MIT License. See [LICENSE](LICENSE).
+EZ Browser is distributed under the [MIT License](LICENSE).
 
-## Acknowledgements
+## Maintainer
 
-Android, AndroidX WebKit, Kotlin, Gradle, Bouncy Castle and GitHub Actions.
+**Putti Shiva Mallaya**
 
-## Contact and support
-
-- Maintainer: [Putti Shiva Mallaya](https://github.com/puttishiva147)
+- GitHub: [@puttishiva147](https://github.com/puttishiva147)
 - Repository: [puttishiva147/EZ-Browser](https://github.com/puttishiva147/EZ-Browser)
-- Issues: [GitHub Issues](https://github.com/puttishiva147/EZ-Browser/issues)
-- Builds: [GitHub Actions](https://github.com/puttishiva147/EZ-Browser/actions)
+- Issues and feedback: [GitHub Issues](https://github.com/puttishiva147/EZ-Browser/issues)
 
 <div align="center">
 
-**EZ Browser** · Built for a more organised way to browse.
+<img src="docs/assets/ez-browser-logo.svg" alt="" width="36" />
+
+**EZ Browser**  
+*Browse smarter. Stay organised.*
 
 </div>
