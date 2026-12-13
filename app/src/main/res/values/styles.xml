@@ -18,6 +18,7 @@
         <item name="android:dialogTheme">@style/EZflexzDialog</item>
         <item name="android:buttonStyle">@style/EZflexzButton</item>
         <item name="android:editTextStyle">@style/EZflexzEditText</item>
+        <item name="android:windowAnimationStyle">@style/EZflexzWindowAnimation</item>
     </style>
     <style name="EZflexzDialog" parent="@android:style/Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">#4B9BFF</item>
@@ -31,6 +32,13 @@
         <item name="android:buttonStyle">@style/EZflexzDialogButton</item>
         <item name="android:windowMinWidthMajor">88%</item>
         <item name="android:windowMinWidthMinor">88%</item>
+        <item name="android:windowAnimationStyle">@style/EZflexzWindowAnimation</item>
+    </style>
+    <style name="EZflexzWindowAnimation">
+        <item name="android:windowEnterAnimation">@anim/ez_window_enter</item>
+        <item name="android:windowExitAnimation">@anim/ez_window_exit</item>
+        <item name="android:windowShowAnimation">@anim/ez_window_enter</item>
+        <item name="android:windowHideAnimation">@anim/ez_window_exit</item>
     </style>
     <style name="EZflexzButton" parent="@android:style/Widget.Material.Button">
         <item name="android:background">@drawable/ez_button_background</item>
