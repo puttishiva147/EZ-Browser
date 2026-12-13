@@ -10,7 +10,7 @@
         <item name="android:colorAccent">#4B9BFF</item>
         <item name="android:colorControlActivated">#4B9BFF</item>
         <item name="android:colorControlHighlight">#334B9BFF</item>
-        <item name="android:windowBackground">#061326</item>
+        <item name="android:windowBackground">@drawable/ez_splash_gradient</item>
         <item name="android:statusBarColor">#061326</item>
         <item name="android:navigationBarColor">#0B1E38</item>
         <item name="android:windowLightStatusBar">false</item>
