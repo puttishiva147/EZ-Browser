@@ -63,6 +63,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var current = 0
     private var lastRenderedTabIndex = -1
     private var pageProgress = 0
+    private var systemGestureBottomInset = 0
     private var homePage = "https://www.google.com"
     private var searchEngine = "Google"
     private var isDesktop = false
@@ -108,7 +109,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         activeWorkspace = fallbackWorkspace
         prefs.edit().putString("workspace_active", activeWorkspace).apply()
         window.statusBarColor = background()
-        window.navigationBarColor = panel()
+        window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = if (isDark) 0 else
@@ -116,6 +117,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 window.isStatusBarContrastEnforced = false
                 window.isNavigationBarContrastEnforced = false
@@ -158,11 +161,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
                 val ime = insets.getInsets(WindowInsets.Type.ime())
-                val navigationInset = if (insets.isVisible(WindowInsets.Type.navigationBars())) bars.bottom else 0
-                view.setPadding(bars.left, bars.top, bars.right, maxOf(navigationInset, ime.bottom))
+                systemGestureBottomInset = insets.getInsets(WindowInsets.Type.systemGestures()).bottom
+                view.setPadding(bars.left, bars.top, bars.right, ime.bottom)
+                updateFloatingNavigationDock()
+                tabs.forEach { web -> web.setPadding(0, 0, 0, dp(74) + systemGestureBottomInset) }
             } else {
-                view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
-                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                systemGestureBottomInset = insets.systemWindowInsetBottom
+                view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, 0)
+                updateFloatingNavigationDock()
+                tabs.forEach { web -> web.setPadding(0, 0, 0, dp(74) + systemGestureBottomInset) }
             }
             insets
         }
@@ -245,7 +252,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         chromeReveal.bringToFront()
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(dp(5),dp(5),dp(5),dp(5)); background=rounded(if (isDark) Color.parseColor("#191B20") else Color.WHITE,999f); elevation=dp(24).toFloat(); clipToOutline=true
+            setPadding(dp(5),dp(5),dp(5),dp(5))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#141416"))
+                cornerRadius = dp(36).toFloat()
+                setStroke(maxOf(1, (resources.displayMetrics.density * 0.5f).toInt()), Color.parseColor("#2C2C30"))
+            }
+            elevation=dp(18).toFloat(); clipToOutline=true
         }
         fun nav(g:String,t:String,fn:()->Unit) {
             val iconRes=when(t) {
@@ -313,13 +326,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 else -> true
             }
         }
-        val navDock = FrameLayout(this).apply {
-            setPadding(dp(20), dp(4), dp(20), dp(8)); clipChildren = false; clipToPadding = false
-        }
-        navDock.addView(bottom, FrameLayout.LayoutParams(-1, dp(54), Gravity.CENTER))
-        root.addView(navDock, LinearLayout.LayoutParams(-1, dp(66)));setContentView(root)
+        setContentView(root)
+        attachFloatingNavigationDock()
         top.setOnClickListener { setChromeVisible(true) }
-        host.setOnClickListener { setChromeVisible(true) }
+        // Touches outside the pill pass through to the WebView.
     }
 
     private fun applySavedNavigationOrder() {
@@ -355,6 +365,28 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         chromeReveal.bringToFront()
         chromeReveal.visibility = if (chromeVisible) View.GONE else View.VISIBLE
+        attachFloatingNavigationDock()
+    }
+
+    private fun attachFloatingNavigationDock() {
+        if (!::host.isInitialized || !::bottom.isInitialized) return
+        (bottom.parent as? ViewGroup)?.removeView(bottom)
+        bottom.isClickable = true
+        bottom.isFocusable = true
+        host.addView(bottom, FrameLayout.LayoutParams(-1, dp(60), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            leftMargin = dp(12)
+            rightMargin = dp(12)
+            bottomMargin = dp(14) + systemGestureBottomInset
+        })
+        bottom.bringToFront()
+        bottom.visibility = if (chromeVisible) View.VISIBLE else View.GONE
+    }
+
+    private fun updateFloatingNavigationDock() {
+        if (!::bottom.isInitialized || bottom.parent !== host) return
+        val lp = bottom.layoutParams as? FrameLayout.LayoutParams ?: return
+        lp.bottomMargin = dp(14) + systemGestureBottomInset
+        bottom.layoutParams = lp
     }
 
     private fun active(): WebView? = tabs.getOrNull(current)
@@ -443,6 +475,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
         web.setBackgroundColor(background())
+        web.setPadding(0, 0, 0, dp(74) + systemGestureBottomInset)
+        web.clipToPadding = false
         web.setOnScrollChangeListener { _, _, y, _, oldY ->
             if (y > oldY + dp(8)) setChromeVisible(false)
             else if (y < oldY - dp(8)) setChromeVisible(true)
