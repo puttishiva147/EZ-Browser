@@ -932,38 +932,117 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
      */
     private inner class FloatingShortcutField(context: Context) : ViewGroup(context) {
         private val bubbleSize = dp(82)
-        private var columns = 1
-        private var cellWidth = 0
+        private val px = mutableListOf<Float>()
+        private val py = mutableListOf<Float>()
+        private val vx = mutableListOf<Float>()
+        private val vy = mutableListOf<Float>()
+        private var ready = false
+        private var running = false
+        private var lastFrame = 0L
+        private val frame = object : Runnable {
+            override fun run() {
+                if (!running || childCount == 0) return
+                val now = SystemClock.uptimeMillis()
+                val dt = if (lastFrame == 0L) 0.016f else ((now - lastFrame).coerceIn(8L, 32L) / 1000f)
+                lastFrame = now
+                stepPhysics(dt)
+                requestLayout()
+                postDelayed(this, 16L)
+            }
+        }
 
         fun addBubble(view: View) {
             addView(view, LayoutParams(bubbleSize, bubbleSize))
+            val i = childCount - 1
+            px.add(0f); py.add(0f)
+            val angle = (i * 2.399f)
+            val speed = dp(30 + (i % 4) * 7).toFloat()
+            vx.add(kotlin.math.cos(angle) * speed)
+            vy.add(kotlin.math.sin(angle) * speed)
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val availableWidth = MeasureSpec.getSize(widthMeasureSpec).coerceAtLeast(bubbleSize)
-            columns = maxOf(1, availableWidth / dp(96))
-            cellWidth = availableWidth / columns
-            val rows = (childCount + columns - 1) / columns
-            val desiredHeight = maxOf(dp(96), rows * dp(94) + dp(8))
-            val measuredHeight = resolveSize(desiredHeight, heightMeasureSpec)
-            setMeasuredDimension(resolveSize(availableWidth, widthMeasureSpec), measuredHeight)
-            for (i in 0 until childCount) {
-                getChildAt(i).measure(
-                    MeasureSpec.makeMeasureSpec(bubbleSize, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(bubbleSize, MeasureSpec.EXACTLY)
-                )
+            val w = MeasureSpec.getSize(widthMeasureSpec)
+            val h = MeasureSpec.getSize(heightMeasureSpec)
+            setMeasuredDimension(w, h)
+            for (i in 0 until childCount) getChildAt(i).measure(
+                MeasureSpec.makeMeasureSpec(bubbleSize, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(bubbleSize, MeasureSpec.EXACTLY)
+            )
+            if (!ready && w > 0 && h > 0) {
+                val cols = maxOf(1, w / dp(92))
+                for (i in 0 until childCount) {
+                    val col = i % cols
+                    val row = i / cols
+                    px[i] = (col * dp(91) + dp(5)).toFloat().coerceAtMost((w - bubbleSize).coerceAtLeast(0).toFloat())
+                    py[i] = (row * dp(76) + dp(5)).toFloat().coerceAtMost((h - bubbleSize).coerceAtLeast(0).toFloat())
+                }
+                ready = true
             }
         }
 
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-            val actualCell = if (columns > 0) width / columns else width
             for (i in 0 until childCount) {
-                val column = i % columns
-                val row = i / columns
-                val left = column * actualCell + (actualCell - bubbleSize) / 2
-                val top = row * dp(94) + dp(4)
+                val left = px[i].toInt().coerceIn(0, (width - bubbleSize).coerceAtLeast(0))
+                val top = py[i].toInt().coerceIn(0, (height - bubbleSize).coerceAtLeast(0))
                 getChildAt(i).layout(left, top, left + bubbleSize, top + bubbleSize)
             }
+        }
+
+        private fun stepPhysics(dt: Float) {
+            val maxX = (width - bubbleSize).coerceAtLeast(0).toFloat()
+            val maxY = (height - bubbleSize).coerceAtLeast(0).toFloat()
+            for (i in 0 until childCount) {
+                px[i] += vx[i] * dt
+                py[i] += vy[i] * dt
+                if (px[i] < 0f) { px[i] = 0f; vx[i] = kotlin.math.abs(vx[i]) }
+                if (px[i] > maxX) { px[i] = maxX; vx[i] = -kotlin.math.abs(vx[i]) }
+                if (py[i] < 0f) { py[i] = 0f; vy[i] = kotlin.math.abs(vy[i]) }
+                if (py[i] > maxY) { py[i] = maxY; vy[i] = -kotlin.math.abs(vy[i]) }
+            }
+            val minDistance = bubbleSize * 0.88f
+            for (i in 0 until childCount) for (j in i + 1 until childCount) {
+                val dx = (px[j] + bubbleSize / 2f) - (px[i] + bubbleSize / 2f)
+                val dy = (py[j] + bubbleSize / 2f) - (py[i] + bubbleSize / 2f)
+                val distance = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(0.1f)
+                if (distance < minDistance) {
+                    val nx = dx / distance
+                    val ny = dy / distance
+                    val overlap = (minDistance - distance) * 0.5f
+                    px[i] -= nx * overlap; py[i] -= ny * overlap
+                    px[j] += nx * overlap; py[j] += ny * overlap
+                    val relative = (vx[i] - vx[j]) * nx + (vy[i] - vy[j]) * ny
+                    if (relative > 0f) {
+                        vx[i] -= relative * nx
+                        vy[i] -= relative * ny
+                        vx[j] += relative * nx
+                        vy[j] += relative * ny
+                    }
+                    vx[i] *= 0.985f; vy[i] *= 0.985f
+                    vx[j] *= 0.985f; vy[j] *= 0.985f
+                }
+            }
+            val speedLimit = dp(58).toFloat()
+            for (i in 0 until childCount) {
+                vx[i] = vx[i].coerceIn(-speedLimit, speedLimit)
+                vy[i] = vy[i].coerceIn(-speedLimit, speedLimit)
+                px[i] = px[i].coerceIn(0f, maxX)
+                py[i] = py[i].coerceIn(0f, maxY)
+            }
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            running = true
+            lastFrame = 0L
+            removeCallbacks(frame)
+            post(frame)
+        }
+
+        override fun onDetachedFromWindow() {
+            running = false
+            removeCallbacks(frame)
+            super.onDetachedFromWindow()
         }
     }
 
