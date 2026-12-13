@@ -46,6 +46,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private lateinit var top: LinearLayout
     private lateinit var brandHeader: LinearLayout
     private lateinit var bottom: LinearLayout
+    private lateinit var navRevealZone: View
     private lateinit var titleText: TextView
     private lateinit var progressBar: ProgressBar
     private lateinit var chromeReveal: TextView
@@ -651,8 +652,21 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         nav("▤","Side panel"){sidePanelDialog()}
         nav("⋯","Menu"){menu()}
         setContentView(root)
-        val navRevealZone=View(this).apply { setBackgroundColor(Color.TRANSPARENT); isClickable=true; contentDescription="Show navigation bar"; setOnClickListener { revealNavigationBar() } }
-        host.addView(navRevealZone,FrameLayout.LayoutParams(-1,dp(12),Gravity.BOTTOM))
+        navRevealZone=View(this).apply {
+            setBackgroundColor(Color.TRANSPARENT); isClickable=false
+            contentDescription="Swipe up or tap bottom edge to show navigation bar"
+            var downY=0f
+            setOnTouchListener { _, event ->
+                when(event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { downY=event.rawY; true }
+                    android.view.MotionEvent.ACTION_UP -> { if(downY-event.rawY>dp(10)) revealNavigationBar(); true }
+                    android.view.MotionEvent.ACTION_CANCEL -> true
+                    else -> true
+                }
+            }
+            setOnClickListener { revealNavigationBar() }
+        }
+        host.addView(navRevealZone,FrameLayout.LayoutParams(-1,dp(44),Gravity.BOTTOM))
         host.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { leftMargin=dp(14); rightMargin=dp(14); bottomMargin=dp(12) })
         scheduleNavigationAutoHide()
         top.setOnClickListener { setChromeVisible(true, userInitiated = true) }
@@ -683,13 +697,26 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun attachNavigationOverlay() {
         if (!::host.isInitialized || !::bottom.isInitialized) return
         (bottom.parent as? ViewGroup)?.removeView(bottom)
-        val navRevealZone = View(this).apply {
+        navRevealZone = View(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
-            isClickable = true
-            contentDescription = "Show navigation bar"
+            isClickable = bottom.visibility != View.VISIBLE
+            contentDescription = "Swipe up or tap here to show navigation bar"
+            var downY = 0f
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { downY = event.rawY; true }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        val swipeUp = downY - event.rawY > dp(10)
+                        if (swipeUp || bottom.visibility != View.VISIBLE) revealNavigationBar()
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_CANCEL -> true
+                    else -> true
+                }
+            }
             setOnClickListener { revealNavigationBar() }
         }
-        host.addView(navRevealZone, FrameLayout.LayoutParams(-1, dp(20), Gravity.BOTTOM))
+        host.addView(navRevealZone, FrameLayout.LayoutParams(-1, dp(44), Gravity.BOTTOM))
         host.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             leftMargin = dp(14); rightMargin = dp(14); bottomMargin = dp(12)
         })
@@ -1953,15 +1980,25 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private val navigationAutoHideHandler=android.os.Handler(android.os.Looper.getMainLooper())
     private val navigationAutoHideTask=Runnable {
-        if(::bottom.isInitialized && bottom.visibility==View.VISIBLE) bottom.animate().alpha(0f).translationY(dp(20).toFloat()).setDuration(220).withEndAction{bottom.visibility=View.GONE}.start()
+        if(::bottom.isInitialized && bottom.visibility==View.VISIBLE) {
+            bottom.animate().alpha(0f).translationY(dp(20).toFloat()).setDuration(260).withEndAction {
+                bottom.visibility=View.GONE
+                if(::navRevealZone.isInitialized) navRevealZone.isClickable = true
+            }.start()
+        }
     }
     private fun revealNavigationBar(){
         if(!::bottom.isInitialized)return
         navigationAutoHideHandler.removeCallbacks(navigationAutoHideTask);bottom.animate().cancel()
         bottom.visibility=View.VISIBLE;bottom.alpha=0f;bottom.translationY=dp(18).toFloat()
-        bottom.animate().alpha(1f).translationY(0f).setDuration(180).start();scheduleNavigationAutoHide()
+        if(::navRevealZone.isInitialized) navRevealZone.isClickable = false
+        bottom.animate().alpha(1f).translationY(0f).setDuration(200).start()
+        scheduleNavigationAutoHide()
     }
-    private fun scheduleNavigationAutoHide(){navigationAutoHideHandler.removeCallbacks(navigationAutoHideTask);navigationAutoHideHandler.postDelayed(navigationAutoHideTask,8000L)}
+    private fun scheduleNavigationAutoHide(){
+        navigationAutoHideHandler.removeCallbacks(navigationAutoHideTask)
+        navigationAutoHideHandler.postDelayed(navigationAutoHideTask,20000L)
+    }
 
     private fun setChromeVisible(visible: Boolean, userInitiated: Boolean = false) {
         // A manually hidden browser chrome stays hidden through scroll, taps,
