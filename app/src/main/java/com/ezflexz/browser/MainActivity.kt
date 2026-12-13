@@ -222,9 +222,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
 
     private fun continueAfterSplash() {
-        // Branch selection is optional. New and returning users go straight to their
-        // Personal/default browsing space; branch switching remains available in Home.
-        restoreProfileTabs()
+        // Every new user must choose a browsing space before entering the browser.
+        // Re-prompt after the existing selection session expires.
+        val lastSelection = prefs.getLong("branch_last_selected_at", 0L)
+        val selectionExpired = System.currentTimeMillis() - lastSelection >= 8L * 60L * 60L * 1000L
+        if (selectionExpired) showEntryChooser() else restoreProfileTabs()
     }
 
     private fun openSelectedBranchHome() {
@@ -371,7 +373,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             else openSelectedBranchHome()
         }
         renderBranches()
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
         dialog.setContentView(page); dialog.show()
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(-1, -1)
     }
