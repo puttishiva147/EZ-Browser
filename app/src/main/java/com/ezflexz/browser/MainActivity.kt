@@ -339,16 +339,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     @Suppress("SetJavaScriptEnabled")
     private fun addTab(url: String, incognito: Boolean = false) {
-        if (!incognito && !activeWorkspace.equals("Personal", true) && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            AlertDialog.Builder(this).setTitle("Branch isolation unavailable")
-                .setMessage("This Android System WebView does not support separate browser profiles. EZ Browser will return to Personal rather than silently sharing cookies or website sessions.")
-                .setPositiveButton("OK", null).show()
-            activeWorkspace = "Personal"
-            prefs.edit().putString("workspace_active", activeWorkspace).apply()
-        }
+        // Branch PIN protection works independently of WebView profile isolation.
         val web = WebView(this)
-        if (!incognito && !activeWorkspace.equals("Personal", true) && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            try { WebViewCompat.setProfile(web, profileId(activeWorkspace)) } catch (_: Exception) { Toast.makeText(this, "Could not open isolated profile", Toast.LENGTH_LONG).show() }
+        if (!incognito && !activeWorkspace.equals("Personal", true)) {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                try { WebViewCompat.setProfile(web, profileId(activeWorkspace)) }
+                catch (_: Exception) { Toast.makeText(this, "Branch PIN is active, but website sessions could not be isolated.", Toast.LENGTH_LONG).show() }
+            } else {
+                Toast.makeText(this, "Branch PIN protection works, but website sessions are shared on this Android WebView version.", Toast.LENGTH_LONG).show()
+            }
         }
         web.setBackgroundColor(background())
         web.setOnScrollChangeListener { _, _, y, _, oldY ->
@@ -1362,12 +1361,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
 
     private fun workspaceDialog() {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            AlertDialog.Builder(this).setTitle("Branches & accounts")
-                .setMessage("Separate branch sessions require Android System WebView multi-profile support. Update Android System WebView or Chrome to enable isolated logins.")
-                .setPositiveButton("OK", null).show()
-            return
-        }
+        val multiProfileAvailable = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
         val dialog = android.app.Dialog(this)
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(16), dp(16), dp(14)) }
@@ -1404,7 +1398,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             card.addView(controls)
             list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(11) })
         }
-        val note = TextView(this).apply { text = "Each branch uses an isolated WebView profile when your Android System WebView supports multi-profile. Branch protection controls access inside EZ Browser."; textSize = 10f; setTextColor(muted); setPadding(dp(5), dp(8), dp(5), dp(16)) }
+        val note = TextView(this).apply {
+            text = if (multiProfileAvailable)
+                "Branches can use separate website profiles. PIN protection is enforced independently inside EZ Browser."
+            else
+                "This Android WebView lacks separate profiles, so website cookies and sessions may be shared. Branch PIN protection still works here."
+            textSize = 10f; setTextColor(muted); setPadding(dp(5), dp(8), dp(5), dp(16))
+        }
         list.addView(note)
         scroll.addView(list); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         dialog.setContentView(page); dialog.show()
@@ -1451,10 +1451,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun createWorkspaceDialog() {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            Toast.makeText(this, "Update Android System WebView to enable isolated profiles", Toast.LENGTH_LONG).show()
-            return
-        }
+        val multiProfileAvailable = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
         val dialog = android.app.Dialog(this)
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(22), dp(22), dp(24)); setBackgroundColor(background()) }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -1473,7 +1470,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         page.addView(field, LinearLayout.LayoutParams(-1, -2))
         page.addView(TextView(this).apply {
-            text = "Each branch uses its own WebView profile and website sessions when Android System WebView supports multi-profile. You can set a unique EZ Browser PIN for this branch after creating it."
+            text = if (multiProfileAvailable)
+                "This branch can use an isolated website profile. Set its unique EZ Browser PIN after creating it."
+            else
+                "Branch PIN protection is available on this device, but website cookies and sessions may be shared."
             textSize = 11f; setTextColor(muted); setPadding(dp(2), dp(12), dp(2), dp(18))
         })
         val create = TextView(this).apply {
