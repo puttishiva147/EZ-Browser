@@ -1,7 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
-<title id="title">EZ Browser</title><desc id="desc">Dark rounded-square EZ mark with a blue accent dot, matching the Android launcher icon.</desc>
-<rect width="128" height="128" rx="28" fill="#0B0D12"/>
-<path d="M29 43h25v8H38v8h14v8H38v9h17v8H29z" fill="#fff"/>
-<path d="M61 43h34v8L73 76h23v8H61v-8l22-25H61z" fill="#fff"/>
-<circle cx="101" cy="66" r="7" fill="#2F7BFF"/>
+  <title id="title">EZ Browser</title>
+  <desc id="desc">The EZ Browser Android launcher mark: a blue circular navigation stroke with an orange pointer on a black background.</desc>
+  <rect width="128" height="128" rx="28" fill="#000000"/>
+  <g transform="translate(10 10) scale(1.0)">
+    <g transform="translate(-6 -6)">
+      <g transform="translate(0 0) scale(1)">
+        <path d="M92.7 54.2 A38 38 0 1 1 65.8 27.3" fill="none" stroke="#2B3BFF" stroke-width="13" stroke-linecap="round"/>
+        <path d="M0 -24 L14 16 L0 8 L-14 16 Z" fill="#FF6B3D" stroke="#FF6B3D" stroke-width="4" stroke-linejoin="round" transform="translate(70 50) rotate(45) scale(1.2)"/>
+      </g>
+    </g>
+  </g>
 </svg>
