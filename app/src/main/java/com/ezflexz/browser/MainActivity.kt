@@ -1420,80 +1420,90 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun sidePanelDialog() {
-        val dialog = AlertDialog.Builder(this).create()
-        val content = LinearLayout(this).apply {
+        val dialog = android.app.Dialog(this)
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-            setBackgroundColor(background())
+            setPadding(dp(18),dp(18),dp(18),dp(20))
+            setBackground(rounded(surfaceHeader(),28f))
         }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val header = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
         header.addView(TextView(this).apply {
-            text = "EZ Side Panel"; textSize = 20f; typeface = Typeface.DEFAULT_BOLD; setTextColor(textColor())
-        }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            text="▣"; textSize=22f; gravity=Gravity.CENTER; setTextColor(fg)
+            background=rippleSurface(surfaceRaised(),999f)
+        },LinearLayout.LayoutParams(dp(46),dp(46)))
+        val heading = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(12),0,0,0) }
+        heading.addView(TextView(this).apply { text="Panel"; textSize=21f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg) })
+        heading.addView(TextView(this).apply { text="Your browser hub"; textSize=11f; setTextColor(muted) })
+        header.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
         header.addView(TextView(this).apply {
-            text = "×"; textSize = 26f; gravity = Gravity.CENTER; setTextColor(muted)
+            text="×"; textSize=24f; gravity=Gravity.CENTER; setTextColor(fg)
             setOnClickListener { dialog.dismiss() }
-        })
-        content.addView(header)
-        content.addView(TextView(this).apply {
-            text = active()?.title?.takeIf { it.isNotBlank() } ?: active()?.url ?: "EZ Browser"
-            textSize = 12f; setTextColor(muted); maxLines = 2; setPadding(0, dp(4), 0, dp(16))
-        })
-        fun addItem(icon: String, title: String, detail: String, action: () -> Unit) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(12), dp(10), dp(12)); background = rippleSurface(panel(), 22f)
+        },LinearLayout.LayoutParams(dp(40),dp(42)))
+        page.addView(header)
+        fun row(icon:String,title:String,detail:String,action:()->Unit) {
+            val item=LinearLayout(this).apply {
+                orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
+                setPadding(dp(12),dp(12),dp(10),dp(12))
+                background=rippleSurface(surfaceRaised(),18f)
+                isClickable=true
+                setOnClickListener { dialog.dismiss(); action() }
             }
-            row.addView(FrameLayout(this).apply {
-                background = rounded(surfaceIcon(), 999f)
-                addView(TextView(this@MainActivity).apply { text = icon; textSize = 18f; setTextColor(accent); gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
-            }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(10) })
-            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            labels.addView(TextView(this).apply { text = title; textSize = 13f; setTextColor(textColor()) })
-            labels.addView(TextView(this).apply { text = detail; textSize = 10f; setTextColor(muted) })
-            row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-            row.setOnClickListener { dialog.dismiss(); action() }
-            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            item.addView(TextView(this).apply { text=icon; textSize=21f; setTextColor(fg); gravity=Gravity.CENTER },LinearLayout.LayoutParams(dp(38),dp(38)))
+            val labels=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(10),0,0,0) }
+            labels.addView(TextView(this).apply { text=title; textSize=13f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg) })
+            labels.addView(TextView(this).apply { text=detail; textSize=10f; setTextColor(muted); maxLines=1 })
+            item.addView(labels,LinearLayout.LayoutParams(0,-2,1f))
+            item.addView(TextView(this).apply { text="›"; textSize=22f; setTextColor(muted) })
+            page.addView(item,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(5) })
         }
-        content.addView(TextView(this).apply {
-            text = "YOUR LIBRARY"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(muted); setPadding(dp(4), dp(12), 0, dp(8))
+        page.addView(TextView(this).apply {
+            text="YOUR LIBRARY"; textSize=10f; typeface=Typeface.DEFAULT_BOLD
+            letterSpacing=.14f; setTextColor(muted); setPadding(dp(4),dp(18),0,dp(9))
         })
-        addItem("▣", "Bookmarks", "Saved websites") { showSaved("bookmarks", "Bookmarks") }
-        addItem("◷", "History", "Recently visited websites") { showSaved("history", "History") }
-        addItem("⇩", "Downloads", "Download progress and files") { downloadsDialog() }
-        content.addView(TextView(this).apply {
-            text = "QUICK TOOLS"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(muted); setPadding(dp(4), dp(12), 0, dp(8))
+        row("♧","Bookmarks","Saved pages"){ showSaved("bookmarks","Bookmarks") }
+        row("◷","History","Recently visited pages"){ showSaved("history","History") }
+        row("↓","Downloads","Files and download progress"){ downloadsDialog() }
+        row("▤","Reading list","Saved articles are not available yet"){ Toast.makeText(this,"Reading list is not available yet",Toast.LENGTH_SHORT).show() }
+        page.addView(TextView(this).apply {
+            text="RECENT ACTIVITY"; textSize=10f; typeface=Typeface.DEFAULT_BOLD
+            letterSpacing=.14f; setTextColor(muted); setPadding(dp(4),dp(16),0,dp(9))
         })
-        addItem("▤", "Quick notes", "Notes saved on this device") {
-            val note = EditText(this).apply {
-                setText(prefs.getString("quick_note", "") ?: "")
-                hint = "Write a note"; setTextColor(textColor()); minLines = 4; gravity = Gravity.TOP
+        val recent = tabs.indices.filter { it != current && tabHome.getOrNull(it) != true }.takeLast(3).reversed()
+        if (recent.isEmpty()) {
+            page.addView(TextView(this).apply {
+                text="Your recent pages will appear here."; textSize=11f; setTextColor(muted)
+                background=rounded(surfaceRaised(),18f); setPadding(dp(14),dp(16),dp(14),dp(16))
+            })
+        } else recent.forEach { index ->
+            val web=tabs[index]
+            row("◉",web.title?.takeIf{it.isNotBlank()}?:web.url?:"Website",web.url?:""){ switchToTab(index) }
+        }
+        page.addView(TextView(this).apply {
+            text="QUICK ACCESS"; textSize=10f; typeface=Typeface.DEFAULT_BOLD
+            letterSpacing=.14f; setTextColor(muted); setPadding(dp(4),dp(16),0,dp(9))
+        })
+        val quick=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
+        listOf("Google" to "https://google.com","YouTube" to "https://youtube.com","GitHub" to "https://github.com","ChatGPT" to "https://chatgpt.com").forEach { (name,url) ->
+            val shortcut=TextView(this).apply {
+                text=name.take(1); textSize=17f; typeface=Typeface.DEFAULT_BOLD
+                gravity=Gravity.CENTER; setTextColor(fg); background=rippleSurface(surfaceRaised(),999f)
+                setOnClickListener { dialog.dismiss(); if(tabs.isNotEmpty()){tabHome[current]=false;navigate(url)} }
             }
-            AlertDialog.Builder(this).setTitle("Quick notes").setView(note)
-                .setPositiveButton("Save") { _, _ -> prefs.edit().putString("quick_note", note.text.toString()).apply() }
-                .setNegativeButton("Cancel", null).show()
+            quick.addView(shortcut,LinearLayout.LayoutParams(0,dp(48),1f).apply { marginEnd=dp(6) })
         }
-        addItem("▦", "All tabs", tabs.size.toString() + " open") { showTabs() }
-        addItem("⌂", "Homepage", "Open browser home") { openHome() }
-        addItem("◈", "Privacy centre", "Permissions and browsing data") { privacyDialog() }
-        addItem("⚙", "Browser settings", "Appearance, search and controls") { settingsDialog() }
-        addItem("▣", "Branches & accounts", activeWorkspace + " workspace") { workspaceDialog() }
-        val scroll = ScrollView(this).apply { addView(content) }
-        dialog.setView(scroll)
+        page.addView(quick)
+        val scroll=ScrollView(this).apply { isFillViewport=false; addView(page) }
+        dialog.setContentView(scroll)
         dialog.show()
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
-            setLayout((resources.displayMetrics.widthPixels * 0.88f).toInt(), -1)
+            setLayout((resources.displayMetrics.widthPixels*.9f).toInt(),-1)
             setGravity(Gravity.END)
-            setDimAmount(0.42f)
+            setDimAmount(.46f)
             addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         }
-        content.translationX = dp(24).toFloat()
-        content.alpha = 0f
-        content.animate().translationX(0f).alpha(1f).setDuration(190)
-            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        page.translationX=dp(24).toFloat()
+        page.animate().translationX(0f).setDuration(180).start()
     }
 
     private fun configureSplitView() {
