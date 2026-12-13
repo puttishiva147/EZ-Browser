@@ -289,7 +289,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
             setPadding(0, dp(10), 0, dp(10))
-            addView(branchRows, HorizontalScrollView.LayoutParams(-2, -2))
+            addView(branchRows, FrameLayout.LayoutParams(-2, -2))
         }
         page.addView(branchScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, 0) }
