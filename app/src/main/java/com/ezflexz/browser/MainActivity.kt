@@ -1757,7 +1757,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 const vh = window.innerHeight || document.documentElement.clientHeight;
                 const vw = window.innerWidth || document.documentElement.clientWidth;
                 document.querySelectorAll(selector).forEach(function(el) {
-                  if (!el || !el.isConnected) return;
+                  if (!el || !el.isConnected || el.getAttribute('data-ez-dock-clearance') === '1') return;
                   const st = getComputedStyle(el);
                   const r = el.getBoundingClientRect();
                   const fixed = st.position === 'fixed' || st.position === 'sticky';
@@ -1771,7 +1771,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                       el.setAttribute('data-ez-original-bottom', el.style.bottom || '');
                     }
                     el.style.setProperty('bottom', 'calc(' + OFFSET + ' + env(safe-area-inset-bottom, 0px))', 'important');
-                    el.style.setProperty('transform', 'translateY(0)', 'important');
                     el.setAttribute('data-ez-dock-clearance', '1');
                   }
                 });
