@@ -1122,9 +1122,34 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun <T> runSecurityTask(work:()->T,done:(Result<T>)->Unit){
+        // Argon2id is intentionally memory-hard. Run it off the UI thread and show a
+        // lightweight progress surface so the browser remains responsive while it works.
+        val content=LinearLayout(this).apply {
+            orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
+            setPadding(dp(22),dp(20),dp(22),dp(20)); background=rounded(surfaceHeader(),20f)
+        }
+        content.addView(ProgressBar(this),LinearLayout.LayoutParams(dp(28),dp(28)))
+        content.addView(TextView(this).apply {
+            text="Verifying securely…"; textSize=13f; setTextColor(fg)
+            setPadding(dp(14),0,0,0)
+        })
+        val progress=android.app.Dialog(this)
+        progress.setContentView(content)
+        progress.setCancelable(false)
+        progress.show()
+        progress.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout((resources.displayMetrics.widthPixels*.78f).toInt(),-2)
+            setGravity(Gravity.CENTER)
+        }
         securityExecutor.execute {
             val result=runCatching(work)
-            securityHandler.post { if(!isFinishing && !isDestroyed) done(result) }
+            securityHandler.post {
+                if(!isFinishing && !isDestroyed) {
+                    progress.dismiss()
+                    done(result)
+                } else runCatching { progress.dismiss() }
+            }
         }
     }
 
