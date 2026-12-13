@@ -804,7 +804,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         private val count=34
         private val x=FloatArray(count) { i -> ((i*37+13)%101)/100f }
         private val y=FloatArray(count) { i -> ((i*61+7)%103)/103f }
-        private val radius=FloatArray(count) { i -> dp(2) + (i%5)*dp(0.65f) }
+        private val radius=FloatArray(count) { i -> dp(2).toFloat() + (i%5)*dp(1).toFloat() }
         private val speed=FloatArray(count) { i -> 0.004f + (i%6)*0.00115f }
         private val phase=FloatArray(count) { i -> i*0.83f }
         private val shades=intArrayOf(
