@@ -763,6 +763,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         searchRow.addView(search, LinearLayout.LayoutParams(0, dp(58), 1f).apply { marginEnd = dp(6) })
         val discoveryChip = LinearLayout(this).apply {
+            val chipContainer = this
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(7), dp(7), dp(7), dp(7))
@@ -794,7 +795,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 setOnClickListener {
                     prefs.edit().putLong("app_discovery_last_action_at", System.currentTimeMillis()).apply()
                     visibility = View.GONE
-                    postDelayed({ updateDiscoveryChip(this@apply) }, 20L * 60L * 1000L)
+                    postDelayed({ updateDiscoveryChip(chipContainer) }, 20L * 60L * 1000L)
                 }
             }
             addView(dismiss, LinearLayout.LayoutParams(dp(18), dp(24)))
@@ -884,7 +885,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         private val count=34
         private val x=FloatArray(count) { i -> ((i*37+13)%101)/100f }
         private val y=FloatArray(count) { i -> ((i*61+7)%103)/103f }
-        private val radius=FloatArray(count) { i -> dp(3).toFloat() + (i%5)*dp(1.2f.toInt()).toFloat() }
+        private val radius=FloatArray(count) { i -> dp(3).toFloat() + (i%5)*dp(1).toFloat() }
         private val speed=FloatArray(count) { i -> 0.004f + (i%6)*0.00115f }
         private val phase=FloatArray(count) { i -> i*0.83f }
         private val shades=intArrayOf(
@@ -973,7 +974,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val elapsed = System.currentTimeMillis() - lastAction
         chip.visibility = if (enabled && (lastAction == 0L || elapsed >= cooldown)) View.VISIBLE else View.GONE
         if (enabled && lastAction > 0L && elapsed in 0 until cooldown) {
-            chip.removeCallbacks(null)
             chip.postDelayed({ updateDiscoveryChip(chip) }, cooldown - elapsed)
         }
     }
