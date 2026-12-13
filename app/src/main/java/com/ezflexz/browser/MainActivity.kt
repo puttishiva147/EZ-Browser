@@ -1059,7 +1059,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     // Every protected tab/branch is authenticated only by its own EZ Browser PIN.
     // Android device credentials and system biometrics are deliberately never invoked here.
     private fun showEzPinKeypad(title:String, subtitle:String, digits:Int, actionLabel:String,
-                                onSubmit:(String)->Unit, onRecovery:(()->Unit)?=null) {
+                                onRecovery:(()->Unit)?=null, onSubmit:(String)->Unit) {
         val dialog=android.app.Dialog(this)
         val page=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL; setPadding(dp(22),dp(22),dp(22),dp(18))
@@ -1154,16 +1154,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
         }
-        showEzPinKeypad(title,"Enter this item's unique ${policy.pinDigits}-digit EZ Browser PIN. Device credentials cannot unlock it.",policy.pinDigits,"Unlock",
-            { value ->
-                runSecurityTask({branchGuard.verifyPin(scope,value)}) { result ->
-                    when(result.getOrNull()){
-                        is BranchGuardStore.VerifyResult.Success -> onUnlocked()
-                        is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this,"Too many attempts. Try again later.",Toast.LENGTH_LONG).show()
-                        else -> Toast.makeText(this,"Incorrect item PIN",Toast.LENGTH_SHORT).show()
-                    }
+        showEzPinKeypad(title,"Enter this item's unique ${policy.pinDigits}-digit EZ Browser PIN. Device credentials cannot unlock it.",policy.pinDigits,"Unlock",{askRecovery()}) { value ->
+            runSecurityTask({branchGuard.verifyPin(scope,value)}) { result ->
+                when(result.getOrNull()){
+                    is BranchGuardStore.VerifyResult.Success -> onUnlocked()
+                    is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this,"Too many attempts. Try again later.",Toast.LENGTH_LONG).show()
+                    else -> Toast.makeText(this,"Incorrect item PIN",Toast.LENGTH_SHORT).show()
                 }
-            },{askRecovery()})
+            }
+        }
     }
 
     private fun configureTabProtection(index: Int) {
