@@ -57,6 +57,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var accent = Color.parseColor("#4B9BFF")
     private var activeWorkspace = "Default"
     private var chromeVisible = true
+    private var chromeManuallyHidden = false
     private var splitMode = false
     private var splitFirst = 0
     private var splitSecond = 1
@@ -111,6 +112,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
+        chromeManuallyHidden = prefs.getBoolean("chrome_manually_hidden", false)
         branchGuard = BranchGuardStore(this)
         workspaceRepository = WorkspaceRepository(this)
         isDark = prefs.getBoolean("dark", true)
@@ -130,6 +132,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
         buildUi()
+        if (chromeManuallyHidden) setChromeVisible(false)
         if (Build.VERSION.SDK_INT >= 33) {
             backCallback = OnBackInvokedCallback { handleSystemBack() }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0, backCallback!!)
@@ -184,7 +187,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             contentDescription = "Hide browser bars"
             isClickable = true; isFocusable = true
             setPadding(dp(8), dp(8), dp(8), dp(8))
-            setOnClickListener { setChromeVisible(false) }
+            setOnClickListener { setChromeVisible(false, userInitiated = true) }
         }
         brand.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
         brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(accent); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(surfaceColor(),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
@@ -226,7 +229,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             elevation = dp(14).toFloat()
             contentDescription = "Show browser bars"
             visibility = View.GONE
-            setOnClickListener { setChromeVisible(true) }
+            setOnClickListener { setChromeVisible(true, userInitiated = true) }
         }
         host.addView(chromeReveal, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
             topMargin = dp(12); marginEnd = dp(12)
@@ -287,8 +290,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         nav("▤","Side panel"){sidePanelDialog()}
         nav("⋯","Menu"){menu()}
         root.addView(bottom);setContentView(root)
-        top.setOnClickListener { setChromeVisible(true) }
-        host.setOnClickListener { setChromeVisible(true) }
+        top.setOnClickListener { setChromeVisible(true, userInitiated = true) }
     }
 
     private fun attachChromeReveal() {
@@ -312,6 +314,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     @Suppress("SetJavaScriptEnabled")
     private fun addTab(url: String, incognito: Boolean = false) {
+        if (tabs.size >= MAX_TABS) {
+            Toast.makeText(this, "EZ Browser supports up to $MAX_TABS open tabs. Close a tab to continue.", Toast.LENGTH_LONG).show()
+            showTabs()
+            return
+        }
         if (!incognito && !activeWorkspace.equals("Personal", true) && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             AlertDialog.Builder(this).setTitle("Branch isolation unavailable")
                 .setMessage("This Android System WebView does not support separate browser profiles. EZ Browser will return to Personal rather than silently sharing cookies or website sessions.")
@@ -718,6 +725,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private val recentlyClosedTabs = mutableListOf<String>()
+    private val MAX_TABS = 6
 
     private fun showTabs() {
         if (tabs.isEmpty()) return
@@ -1034,7 +1042,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         Toast.makeText(this, if (enabled) "Desktop site enabled — page reloading" else "Mobile site enabled — page reloading", Toast.LENGTH_SHORT).show()
     }
 
-    private fun setChromeVisible(visible: Boolean) {
+    private fun setChromeVisible(visible: Boolean, userInitiated: Boolean = false) {
+        // A manually hidden browser chrome stays hidden through scroll, taps,
+        // tab changes and gestures. Only an explicit user control can restore it.
+        if (userInitiated) {
+            chromeManuallyHidden = !visible
+            prefs.edit().putBoolean("chrome_manually_hidden", chromeManuallyHidden).apply()
+        } else if (visible && chromeManuallyHidden) {
+            return
+        }
         if (!::top.isInitialized || !::bottom.isInitialized || chromeVisible == visible) return
         chromeVisible = visible
         if (::chromeReveal.isInitialized) chromeReveal.visibility = if (visible) View.GONE else View.VISIBLE
@@ -1138,7 +1154,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         item("Privacy & data", "Manage browsing data", R.drawable.ic_shield) { privacyDialog() }
         item("Settings", "Appearance, search and browser controls", R.drawable.ic_settings) { settingsDialog() }
-        item("Hide browser bars", "Expand the webpage view", R.drawable.ic_visibility_off) { setChromeVisible(false) }
+        item("Hide browser bars", "Keep hidden until you explicitly restore them", R.drawable.ic_visibility_off) { setChromeVisible(false, userInitiated = true) }
         dialog.setContentView(scroll)
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
