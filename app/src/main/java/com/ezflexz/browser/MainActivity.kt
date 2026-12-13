@@ -92,7 +92,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun panel(): Int = if (isDark) Color.parseColor("#111111") else Color.WHITE
     private fun textColor(): Int = fg
 
-    private fun showBrandSplash() {
+    private fun showBrandSplash(requestNotificationPermission: Boolean = true) {
         val splashBg = if (isDark) Color.rgb(18, 22, 58) else Color.WHITE
         val splashFg = if (isDark) Color.WHITE else Color.rgb(18, 22, 58)
         val overlay = FrameLayout(this).apply { setBackgroundColor(splashBg); isClickable = true }
@@ -137,7 +137,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         securityHandler.postDelayed({
             overlay.animate().alpha(0f).setDuration(100).withEndAction {
                 (overlay.parent as? ViewGroup)?.removeView(overlay)
-                requestPostNotificationsAfterSplash()
+                if (requestNotificationPermission) requestPostNotificationsAfterSplash()
             }.start()
         }, animationDuration)
     }
@@ -168,8 +168,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun requestPostNotificationsAfterSplash() {
         if (Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
-        val alreadyAsked = prefs.getBoolean("notification_permission_asked", false)
-        if (alreadyAsked && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+        if (prefs.getBoolean("notification_permission_dismissed", false)) return
+        val systemAsked = prefs.getBoolean("notification_permission_system_asked", false)
+        if (systemAsked && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
             AlertDialog.Builder(this)
                 .setTitle("Notifications are off")
                 .setMessage("You can enable EZ Browser notifications in Android settings to receive download updates.")
@@ -185,11 +186,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             .setTitle("Allow download notifications?")
             .setMessage("EZ Browser can notify you when a download finishes. You can change this anytime in Android settings.")
             .setPositiveButton("Continue") { _, _ ->
-                prefs.edit().putBoolean("notification_permission_asked", true).apply()
+                prefs.edit().putBoolean("notification_permission_system_asked", true).apply()
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 701)
             }
             .setNegativeButton("Not now") { _, _ ->
-                prefs.edit().putBoolean("notification_permission_asked", true).apply()
+                prefs.edit().putBoolean("notification_permission_dismissed", true).apply()
             }
             .show()
     }
@@ -273,12 +274,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0, backCallback!!)
         }
         addTab("ezflexz://home")
-        showBrandSplash()
+        showBrandSplash(requestNotificationPermission = !needsBranchUnlock)
         if (needsBranchUnlock) {
             unlockProtectedScope("branch:" + restoredWorkspace, "Unlock branch · " + restoredWorkspace) {
                 activeWorkspace = restoredWorkspace
                 prefs.edit().putString("workspace_active", restoredWorkspace).apply()
                 addTab(homePage)
+                requestPostNotificationsAfterSplash()
             }
         }
     }
@@ -866,7 +868,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 701) {
-            prefs.edit().putBoolean("notification_permission_asked", true).apply()
+            prefs.edit().putBoolean("notification_permission_system_asked", true).apply()
         } else if (requestCode == webPermissionRequestCode) {
             val request = pendingWebPermission ?: return
             pendingWebPermission = null
