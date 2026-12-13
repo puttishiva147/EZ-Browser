@@ -360,7 +360,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 imageTintList = android.content.res.ColorStateList.valueOf(accent)
             }, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
         }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(4) })
-        bar.addView(hideChrome, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(2) })
+        addressBarContainer.addView(hideChrome, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(2) })
         val bp=LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(2);top.addView(addressBarContainer,bp)
         top.addView(brandRow)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
