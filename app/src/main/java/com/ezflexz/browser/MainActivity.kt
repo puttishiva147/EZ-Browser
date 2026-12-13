@@ -103,11 +103,23 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 text = "from"; textSize = 12f; setTextColor(muted)
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL); includeFontPadding = false
             })
-            addView(ImageView(this@MainActivity).apply {
-                setImageResource(R.drawable.ezflexz_wordmark)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = "EZflexz"
-            }, LinearLayout.LayoutParams(dp(70), dp(22)))
+            val markAndName = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(R.drawable.ic_browser_mark)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = "EZflexz logo"
+                }, LinearLayout.LayoutParams(dp(20), dp(20)))
+                addView(TextView(this@MainActivity).apply {
+                    text = "EZflexz"; textSize = 14f
+                    setTextColor(fg)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setPadding(dp(5), 0, 0, 0)
+                    includeFontPadding = false
+                })
+            }
+            addView(markAndName)
         }
     }
 
