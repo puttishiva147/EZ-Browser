@@ -300,6 +300,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     clipToOutline = true
                 }
                 row.addView(avatar, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
+                avatar.contentDescription = "Change " + meta.optString("name", branch) + " profile photo"
+                avatar.setOnClickListener { showEditBranchProfile(chosenProfile, branch); renderBranches() }
                 val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 labels.addView(TextView(this).apply { text = meta.optString("name", branch); textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) })
                 labels.addView(TextView(this).apply { text = meta.optString("bio").ifBlank { if (branch == "Personal") "Personal browsing space" else "Branch · separate browsing space" }; textSize = 10f; setTextColor(Color.GRAY); maxLines = 2 })
@@ -588,7 +590,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(dp(5),dp(4),dp(5),dp(4)); background=rounded(Color.parseColor("#F01A1A1A"),999f); elevation=dp(22).toFloat(); clipToOutline=true
+            setPadding(dp(6),dp(5),dp(6),dp(5)); background=rounded(Color.parseColor("#F01A1A1A"),999f); elevation=dp(22).toFloat(); clipToOutline=true
         }
         fun nav(g:String,t:String,fn:()->Unit) {
             val iconRes = when (t) {
@@ -602,7 +604,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
             val v=LinearLayout(this).apply {
                 orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-                minimumHeight=dp(44); minimumWidth=dp(32); setPadding(0,dp(1),0,dp(1))
+                minimumHeight=dp(48); minimumWidth=dp(36); setPadding(0,dp(2),0,dp(2))
                 isClickable=true; isFocusable=true
                 contentDescription=t
                 background=rounded(Color.TRANSPARENT,14f)
@@ -618,9 +620,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val iconHolder=FrameLayout(this).apply {
                 background=rounded(if(t=="Home") Color.parseColor("#3A3A3A") else Color.parseColor("#252525"),999f)
                 elevation=dp(3).toFloat()
-                addView(BrowserNavGlyph(this@MainActivity, t), FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER))
+                addView(BrowserNavGlyph(this@MainActivity, t), FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
             }
-            v.addView(iconHolder,LinearLayout.LayoutParams(dp(27),dp(27)))
+            v.addView(iconHolder,LinearLayout.LayoutParams(dp(31),dp(29)))
             v.addView(TextView(this).apply {
                 text=if(t=="Tabs") "Tabs " + tabs.size else t
                 textSize=8f; gravity=Gravity.CENTER
@@ -628,7 +630,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 maxLines=1; includeFontPadding=false
                 importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(-1,dp(15)))
-            bottom.addView(v,LinearLayout.LayoutParams(0,dp(50),1f))
+            bottom.addView(v,LinearLayout.LayoutParams(0,dp(56),1f))
         }
         nav("‹","Back"){active()?.let{if(it.canGoBack())it.goBack()}}
         nav("›","Forward"){active()?.let{if(it.canGoForward())it.goForward()}}
@@ -1048,9 +1050,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         body.addView(label(greeting, 12f, secondary, true).apply {
             letterSpacing = .22f
-            setPadding(0, dp(42), 0, dp(16))
+            setPadding(0, dp(18), 0, dp(12))
         })
-        body.addView(label("Where to?", 48f, foreground, true).apply {
+        body.addView(label(branchMetaTop.optString("name", activeWorkspace), 40f, foreground, true).apply {
             letterSpacing = -.055f
             setPadding(0, 0, 0, dp(12))
         })
@@ -1170,10 +1172,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private inner class HomeParticleLayer(context: Context) : View(context) {
         private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
-        private val count=34
+        private val count=18
         private val x=FloatArray(count) { i -> ((i*37+13)%101)/100f }
         private val y=FloatArray(count) { i -> ((i*61+7)%103)/103f }
-        private val radius=FloatArray(count) { i -> dp(9 + (i%5)*5).toFloat() }
+        private val radius=FloatArray(count) { i -> dp(5 + (i%4)*3).toFloat() }
         private val speed=FloatArray(count) { i -> 0.0018f + (i%6)*0.00055f }
         private val phase=FloatArray(count) { i -> i*0.83f }
         private val shades=intArrayOf(
@@ -1205,13 +1207,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 val py=((y[i]*height+elapsed*speed[i])%(height+dp(20)))-dp(10)
                 paint.color=shades[i%shades.size]
                 paint.style=Paint.Style.FILL
-                paint.alpha=30
-                paint.setShadowLayer(dp(16).toFloat(), 0f, 0f, shades[i%shades.size])
+                paint.alpha=12
+                paint.setShadowLayer(dp(5).toFloat(), 0f, 0f, shades[i%shades.size])
                 canvas.drawCircle(px,py,radius[i],paint)
                 paint.clearShadowLayer()
                 paint.style=Paint.Style.STROKE
                 paint.strokeWidth=dp(1).toFloat()
-                paint.alpha=76
+                paint.alpha=32
                 canvas.drawCircle(px,py,radius[i],paint)
                 paint.style=Paint.Style.FILL
             }
