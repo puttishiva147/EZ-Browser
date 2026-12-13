@@ -28,27 +28,30 @@ This README separates implemented behavior from incomplete or proposed work. EZ 
 
 | Area | Current implementation |
 |---|---|
-| Web browsing | Android WebView navigation, back/forward, reload and URL/search handling |
-| Homepage | Native start page with clock/date, greeting, shortcuts, wallpaper presets/custom image, notes and recently opened tabs |
-| Tabs | Multiple WebView tabs, tab switcher, per-tab PIN, fingerprint and combined authentication, close actions and in-memory recently-closed restoration |
+| Web browsing | Native Android WebView navigation, back/forward, reload, URL/search handling and loading progress |
+| Homepage | Native start page with clock/date, shortcuts, wallpaper presets/custom image, notes and recently opened tabs |
+| Tabs | Multiple WebView tabs, native tab switcher, per-tab PIN protection and in-memory recently closed URL restoration |
 | Split view | Two-page layout with portrait/landscape arrangements and pane controls |
-| EZ Side Panel | Shortcuts to bookmarks, history, downloads, notes, tabs, home and privacy controls |
-| Bookmarks & history | Local SharedPreferences-backed entries |
-| Downloads | Android DownloadManager-backed list and system downloads handoff |
+| EZ Side Panel | Bookmarks, history, downloads, notes, tabs, home, privacy and quick tools |
+| Bookmarks & history | Local SharedPreferences-backed entries; advanced folders, editing, filtering and per-entry management are not implemented |
+| Downloads | Android DownloadManager-backed dashboard with status/progress, open/remove and system downloads handoff |
 | Search | Search-engine selection and address/search navigation |
 | Desktop mode | Desktop user-agent/viewport option |
-| Branches / workspaces | WebView multi-profile sessions when supported; branch PIN, fingerprint and combined authentication through the encrypted BranchGuard vault |
-| Site permissions | Camera/microphone confirmation before passing supported WebView requests to Android |
-| Appearance | Dark/light preference controls and AMOLED option; visual coverage is still being refined |
-| BranchGuard | Encrypted local vault using Android Keystore AES-GCM and Argon2id PIN/recovery hashes; tab and branch PIN/fingerprint controls are integrated |
+| Branches / workspaces | Branch dashboard and per-branch PIN protection; WebView profile isolation depends on installed provider support |
+| Site permissions | Camera/microphone confirmation before supported WebView requests are passed to Android |
+| Appearance | Dark/AMOLED controls and accent/text settings; full light-theme coverage and unified visual redesign remain in progress |
+| BranchGuard | PIN-only protection using unique per-scope PINs, AES-GCM Android Keystore vault and Argon2id hashes |
+
+See [the complete source audit and screen inventory](docs/UI_UX_AUDIT.md) for present, partial, missing and architecture-dependent features.
 
 ### Important security and capability notes
 
-- Private tabs currently disable WebView cache, but this does **not** establish complete cookie, storage, fingerprinting or network isolation from regular tabs. Do not treat this as anonymity. BranchGuard protection supports PIN, strong biometric authentication (fingerprint where enrolled), and a combined PIN + biometric mode. Biometric availability depends on the device hardware and enrolled biometrics; PIN remains available as fallback except in the combined mode, where both are required.
-- WebView multi-profile support depends on the installed Android System WebView provider and supported AndroidX WebKit features.
+- Protected tabs and branches are unlocked with their own unique EZ Browser PIN. Android device credentials and device biometrics are not an unlock path in the current PIN-only implementation.
+- Private tabs currently disable WebView cache, but this does **not** establish complete cookie, storage, fingerprinting or network isolation from regular tabs. Do not treat this as anonymity.
+- WebView multi-profile support depends on the installed Android System WebView provider and supported AndroidX WebKit features. Without provider support, website sessions may be shared between branches.
 - Split view currently supports two pages, not 3–5 page tiling.
 - Recently closed tabs are held in memory and are not guaranteed to survive process death.
-- Browser security also depends on Android System WebView updates and the host device.
+- Browser security also depends on Android System WebView updates and the host device. EZ Browser has not been independently security-audited.
 
 ## Screenshots
 
