@@ -758,8 +758,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 .showSoftInput(homeQuery,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
         }
         body.addView(search,LinearLayout.LayoutParams(-1,dp(58)).apply { bottomMargin=dp(22) })
-        body.addView(text("YOUR DOCK",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(9) })
-        val dock=android.widget.GridLayout(this).apply { columnCount=4;background=glass();setPadding(dp(7),dp(9),dp(7),dp(9)) }
         data class Dock(val name:String,val url:String,val icon:Int)
         val links= mutableListOf(
             Dock("YouTube","https://youtube.com",R.drawable.brand_youtube),Dock("Gmail","https://mail.google.com",R.drawable.brand_gmail),
@@ -767,13 +765,44 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             Dock("Drive","https://drive.google.com",R.drawable.brand_drive),Dock("ChatGPT","https://chatgpt.com",R.drawable.brand_openai),
             Dock("Claude","https://claude.ai",R.drawable.brand_claude),Dock("Add","",R.drawable.ic_add))
         links.addAll(readPinnedShortcuts().map { Dock(it.first,it.second,R.drawable.ic_open_in_new) })
-        links.forEachIndexed { i,item ->
-            val tile=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true;setPadding(dp(2),dp(7),dp(2),dp(7));setOnClickListener { if(item.name=="Add")createShortcutDialog() else {tabHome[current]=false;navigate(item.url)} } }
-            tile.addView(ImageView(this).apply { setImageResource(item.icon);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=item.name },LinearLayout.LayoutParams(dp(29),dp(30)))
-            tile.addView(text(item.name,10f).apply { gravity=Gravity.CENTER;maxLines=1 })
-            dock.addView(tile,android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(i/4),android.widget.GridLayout.spec(i%4,1f)).apply { width=0;height=dp(65) })
+        val floatingField = FloatingShortcutField(this).apply {
+            contentDescription = "Floating website shortcuts"
+            links.forEach { item ->
+                val bubble = FrameLayout(this@MainActivity).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.argb(42, 238, 244, 255))
+                        setStroke(dp(1), Color.argb(72, 220, 230, 255))
+                    }
+                    elevation = dp(5).toFloat()
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = item.name
+                    val iconView = ImageView(this@MainActivity).apply {
+                        setImageResource(item.icon)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        contentDescription = item.name
+                    }
+                    addView(iconView, FrameLayout.LayoutParams(dp(27), dp(27), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(13) })
+                    addView(TextView(this@MainActivity).apply {
+                        text = item.name
+                        textSize = 9f
+                        maxLines = 1
+                        gravity = Gravity.CENTER
+                        includeFontPadding = false
+                        setTextColor(Color.WHITE)
+                        setShadowLayer(3f, 0f, 1f, Color.BLACK)
+                    }, FrameLayout.LayoutParams(dp(68), dp(19), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(8) })
+                    setOnClickListener {
+                        if (item.name == "Add") createShortcutDialog()
+                        else { tabHome[current] = false; navigate(item.url) }
+                    }
+                }
+                addBubble(bubble)
+            }
         }
-        body.addView(dock)
+        body.addView(text("FLOATING SHORTCUTS",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(7) })
+        body.addView(floatingField,LinearLayout.LayoutParams(-1,dp(258)).apply { bottomMargin=dp(5) })
         body.addView(text("AT A GLANCE",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(22);bottomMargin=dp(9) })
         val row=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
         val battery=registerReceiver(null,android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -838,6 +867,126 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 canvas.drawCircle(px,py,radius[i],paint)
             }
             if(attached) postInvalidateDelayed(48L)
+        }
+    }
+
+    /**
+     * Lightweight physics field for home shortcuts. Bubbles drift independently,
+     * bounce off the field edges and softly repel one another on contact.
+     */
+    private inner class FloatingShortcutField(context: Context) : ViewGroup(context) {
+        private val bubbleSize = dp(82)
+        private val px = mutableListOf<Float>()
+        private val py = mutableListOf<Float>()
+        private val vx = mutableListOf<Float>()
+        private val vy = mutableListOf<Float>()
+        private var ready = false
+        private var running = false
+        private var lastFrame = 0L
+        private val frame = object : Runnable {
+            override fun run() {
+                if (!running || childCount == 0) return
+                val now = SystemClock.uptimeMillis()
+                val dt = if (lastFrame == 0L) 0.016f else ((now - lastFrame).coerceIn(8L, 32L) / 1000f)
+                lastFrame = now
+                stepPhysics(dt)
+                requestLayout()
+                postDelayed(this, 16L)
+            }
+        }
+
+        fun addBubble(view: View) {
+            addView(view, LayoutParams(bubbleSize, bubbleSize))
+            val i = childCount - 1
+            px.add(0f); py.add(0f)
+            val angle = (i * 2.399f)
+            val speed = dp(30 + (i % 4) * 7).toFloat()
+            vx.add(kotlin.math.cos(angle) * speed)
+            vy.add(kotlin.math.sin(angle) * speed)
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val w = MeasureSpec.getSize(widthMeasureSpec)
+            val h = MeasureSpec.getSize(heightMeasureSpec)
+            setMeasuredDimension(w, h)
+            for (i in 0 until childCount) getChildAt(i).measure(
+                MeasureSpec.makeMeasureSpec(bubbleSize, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(bubbleSize, MeasureSpec.EXACTLY)
+            )
+            if (!ready && w > 0 && h > 0) {
+                val cols = maxOf(1, w / dp(92))
+                for (i in 0 until childCount) {
+                    val col = i % cols
+                    val row = i / cols
+                    px[i] = (col * dp(91) + dp(5)).toFloat().coerceAtMost((w - bubbleSize).coerceAtLeast(0).toFloat())
+                    py[i] = (row * dp(76) + dp(5)).toFloat().coerceAtMost((h - bubbleSize).coerceAtLeast(0).toFloat())
+                }
+                ready = true
+            }
+        }
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            for (i in 0 until childCount) {
+                val left = px[i].toInt().coerceIn(0, (width - bubbleSize).coerceAtLeast(0))
+                val top = py[i].toInt().coerceIn(0, (height - bubbleSize).coerceAtLeast(0))
+                getChildAt(i).layout(left, top, left + bubbleSize, top + bubbleSize)
+            }
+        }
+
+        private fun stepPhysics(dt: Float) {
+            val maxX = (width - bubbleSize).coerceAtLeast(0).toFloat()
+            val maxY = (height - bubbleSize).coerceAtLeast(0).toFloat()
+            for (i in 0 until childCount) {
+                px[i] += vx[i] * dt
+                py[i] += vy[i] * dt
+                if (px[i] < 0f) { px[i] = 0f; vx[i] = kotlin.math.abs(vx[i]) }
+                if (px[i] > maxX) { px[i] = maxX; vx[i] = -kotlin.math.abs(vx[i]) }
+                if (py[i] < 0f) { py[i] = 0f; vy[i] = kotlin.math.abs(vy[i]) }
+                if (py[i] > maxY) { py[i] = maxY; vy[i] = -kotlin.math.abs(vy[i]) }
+            }
+            val minDistance = bubbleSize * 0.88f
+            for (i in 0 until childCount) for (j in i + 1 until childCount) {
+                val dx = (px[j] + bubbleSize / 2f) - (px[i] + bubbleSize / 2f)
+                val dy = (py[j] + bubbleSize / 2f) - (py[i] + bubbleSize / 2f)
+                val distance = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(0.1f)
+                if (distance < minDistance) {
+                    val nx = dx / distance
+                    val ny = dy / distance
+                    val overlap = (minDistance - distance) * 0.5f
+                    px[i] -= nx * overlap; py[i] -= ny * overlap
+                    px[j] += nx * overlap; py[j] += ny * overlap
+                    val relative = (vx[i] - vx[j]) * nx + (vy[i] - vy[j]) * ny
+                    if (relative > 0f) {
+                        vx[i] -= relative * nx
+                        vy[i] -= relative * ny
+                        vx[j] += relative * nx
+                        vy[j] += relative * ny
+                    }
+                    vx[i] *= 0.985f; vy[i] *= 0.985f
+                    vx[j] *= 0.985f; vy[j] *= 0.985f
+                }
+            }
+            val speedLimit = dp(58).toFloat()
+            for (i in 0 until childCount) {
+                vx[i] = vx[i].coerceIn(-speedLimit, speedLimit)
+                vy[i] = vy[i].coerceIn(-speedLimit, speedLimit)
+                px[i] = px[i].coerceIn(0f, maxX)
+                py[i] = py[i].coerceIn(0f, maxY)
+            }
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            running = true
+            lastFrame = 0L
+            removeCallbacks(frame)
+            post(frame)
+        }
+
+        override fun onDetachedFromWindow() {
+            running = false
+            removeCallbacks(frame)
+            super.onDetachedFromWindow()
         }
     }
 
