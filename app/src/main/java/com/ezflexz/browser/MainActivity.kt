@@ -988,7 +988,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val showingHome = tabHome.getOrNull(current) == true
         // Native Home owns its own header; hide the empty browser chrome strip on Home.
         top.visibility = if (showingHome) View.GONE else View.VISIBLE
-        brandHeader.visibility = if (showingHome) View.GONE else View.VISIBLE
+        // Keep the EZ Browser brand mark on the Home screen only; hide it on every browsing page.
+        brandHeader.visibility = View.GONE
         addressBar.visibility = if (showingHome) View.GONE else View.VISIBLE
         progressBar.visibility = if (showingHome) View.GONE else View.VISIBLE
         if (showingHome) {
