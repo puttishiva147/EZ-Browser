@@ -107,7 +107,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 addView(ImageView(this@MainActivity).apply {
-                    setImageResource(R.drawable.ic_browser_mark)
+                    setImageResource(R.drawable.ic_ezflexz_brand)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = "EZflexz logo"
                 }, LinearLayout.LayoutParams(dp(20), dp(20)))
