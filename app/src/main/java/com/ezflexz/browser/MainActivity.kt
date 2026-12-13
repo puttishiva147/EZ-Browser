@@ -49,6 +49,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private lateinit var titleText: TextView
     private lateinit var progressBar: ProgressBar
     private lateinit var chromeReveal: TextView
+    private var pageErrorOverlay: View? = null
     private val tabs = mutableListOf<WebView>()
     private val tabPrivate = mutableListOf<Boolean>()
     private val tabHome = mutableListOf<Boolean>()
