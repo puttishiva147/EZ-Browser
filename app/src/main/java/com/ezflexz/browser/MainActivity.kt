@@ -461,7 +461,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private inner class BrowserNavGlyph(context: Context, private val action: String) : View(context) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE; style = Paint.Style.STROKE
-            strokeWidth = dp(2).toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+            strokeWidth = resources.displayMetrics.density * 1.25f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         }
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
