@@ -84,8 +84,8 @@ Status meanings:
 7. Browser-level features such as certificate inspection, tracking protection, password/autofill management, translation, extensions, and cloud sync require additional architecture or platform integrations; they are not simple visual additions.
 
 ## Redesign implementation sequence
-1. Establish shared theme tokens, typography, spacing, component styles and responsive surfaces. Shared light/dark surfaces and theme-aware native dialogs are now started; remaining custom surfaces need visual QA.
-2. Redesign the browser shell and home/start page without replacing WebView. Browser chrome surfaces and home content now use theme-aware tokens, but the full visual redesign is still outstanding.
+1. Establish shared theme tokens, typography, spacing, component styles and responsive surfaces. Shared light/dark surfaces, theme-aware native dialogs, and consistent touch ripple feedback on major native controls are now started; remaining custom surfaces need visual QA.
+2. Redesign the browser shell and home/start page without replacing WebView. Browser chrome surfaces and home content now use theme-aware tokens, and major clickable cards/actions receive a shared ripple response; the full visual redesign is still outstanding.
 3. Redesign tab overview, branch dashboard, bookmarks/history library and downloads.
 4. Replace generic settings/dialog styling with consistent native screens and accessible controls.
 5. Add a real layout editor for supported action groups (reorder and hide/show where safe); do not promise arbitrary pixel placement.
