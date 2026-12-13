@@ -757,7 +757,57 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
                 .showSoftInput(homeQuery,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
         }
-        body.addView(search,LinearLayout.LayoutParams(-1,dp(58)).apply { bottomMargin=dp(22) })
+        val searchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        searchRow.addView(search, LinearLayout.LayoutParams(0, dp(58), 1f).apply { marginEnd = dp(6) })
+        val discoveryChip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            background = rounded(Color.parseColor("#1A2A43"), 999f)
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Explore all EZflexz apps"
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_launcher_foreground)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "EZflexz"
+            }, LinearLayout.LayoutParams(dp(18), dp(18)))
+            addView(TextView(this@MainActivity).apply {
+                text = "Explore All Apps"
+                textSize = 9f
+                maxLines = 1
+                includeFontPadding = false
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                setPadding(dp(5), 0, dp(3), 0)
+            })
+            val dismiss = TextView(this@MainActivity).apply {
+                text = "×"
+                textSize = 16f
+                gravity = Gravity.CENTER
+                setTextColor(Color.argb(190, 255, 255, 255))
+                contentDescription = "Dismiss app discovery promotion"
+                setPadding(dp(3), 0, dp(1), 0)
+                setOnClickListener {
+                    prefs.edit().putLong("app_discovery_last_action_at", System.currentTimeMillis()).apply()
+                    visibility = View.GONE
+                    postDelayed({ updateDiscoveryChip(this@apply) }, 20L * 60L * 1000L)
+                }
+            }
+            addView(dismiss, LinearLayout.LayoutParams(dp(18), dp(24)))
+            setOnClickListener {
+                prefs.edit().putLong("app_discovery_last_action_at", System.currentTimeMillis()).apply()
+                visibility = View.GONE
+                addTab("https://appkart-bay.vercel.app/")
+                postDelayed({ updateDiscoveryChip(this) }, 20L * 60L * 1000L)
+            }
+        }
+        searchRow.addView(discoveryChip, LinearLayout.LayoutParams(-2, dp(42)))
+        updateDiscoveryChip(discoveryChip)
+        body.addView(searchRow, LinearLayout.LayoutParams(-1, dp(58)).apply { bottomMargin = dp(22) })
         data class Dock(val name:String,val url:String,val icon:Int)
         val links= mutableListOf(
             Dock("YouTube","https://youtube.com",R.drawable.brand_youtube),Dock("Gmail","https://mail.google.com",R.drawable.brand_gmail),
@@ -803,7 +853,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
         body.addView(text("FLOATING SHORTCUTS",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(7) })
-        body.addView(floatingField,LinearLayout.LayoutParams(-1,dp(258)).apply { bottomMargin=dp(5) })
+        body.addView(floatingField,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(5) })
         body.addView(text("AT A GLANCE",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(22);bottomMargin=dp(9) })
         val row=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
         val battery=registerReceiver(null,android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -834,7 +884,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         private val count=34
         private val x=FloatArray(count) { i -> ((i*37+13)%101)/100f }
         private val y=FloatArray(count) { i -> ((i*61+7)%103)/103f }
-        private val radius=FloatArray(count) { i -> dp(2).toFloat() + (i%5)*dp(1).toFloat() }
+        private val radius=FloatArray(count) { i -> dp(3).toFloat() + (i%5)*dp(1.2f.toInt()).toFloat() }
         private val speed=FloatArray(count) { i -> 0.004f + (i%6)*0.00115f }
         private val phase=FloatArray(count) { i -> i*0.83f }
         private val shades=intArrayOf(
@@ -864,7 +914,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 val px=x[i]*width+drift
                 val py=((y[i]*height+elapsed*speed[i])%(height+dp(20)))-dp(10)
                 paint.color=shades[i%shades.size]
-                paint.alpha=if(i%4==0) 88 else 58
+                paint.alpha=if(i%4==0) 148 else 104
                 canvas.drawCircle(px,py,radius[i],paint)
             }
             if(attached) postInvalidateDelayed(48L)
@@ -875,119 +925,56 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
      * Lightweight physics field for home shortcuts. Bubbles drift independently,
      * bounce off the field edges and softly repel one another on contact.
      */
+    /**
+     * Stable home shortcut grid. Shortcut positions are deterministic and never
+     * drift; only the independent background particle layer is animated.
+     */
     private inner class FloatingShortcutField(context: Context) : ViewGroup(context) {
         private val bubbleSize = dp(82)
-        private val px = mutableListOf<Float>()
-        private val py = mutableListOf<Float>()
-        private val vx = mutableListOf<Float>()
-        private val vy = mutableListOf<Float>()
-        private var ready = false
-        private var running = false
-        private var lastFrame = 0L
-        private val frame = object : Runnable {
-            override fun run() {
-                if (!running || childCount == 0) return
-                val now = SystemClock.uptimeMillis()
-                val dt = if (lastFrame == 0L) 0.016f else ((now - lastFrame).coerceIn(8L, 32L) / 1000f)
-                lastFrame = now
-                stepPhysics(dt)
-                requestLayout()
-                postDelayed(this, 16L)
-            }
-        }
+        private var columns = 1
+        private var cellWidth = 0
 
         fun addBubble(view: View) {
             addView(view, LayoutParams(bubbleSize, bubbleSize))
-            val i = childCount - 1
-            px.add(0f); py.add(0f)
-            val angle = (i * 2.399f)
-            val speed = dp(30 + (i % 4) * 7).toFloat()
-            vx.add(kotlin.math.cos(angle) * speed)
-            vy.add(kotlin.math.sin(angle) * speed)
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val w = MeasureSpec.getSize(widthMeasureSpec)
-            val h = MeasureSpec.getSize(heightMeasureSpec)
-            setMeasuredDimension(w, h)
-            for (i in 0 until childCount) getChildAt(i).measure(
-                MeasureSpec.makeMeasureSpec(bubbleSize, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(bubbleSize, MeasureSpec.EXACTLY)
-            )
-            if (!ready && w > 0 && h > 0) {
-                val cols = maxOf(1, w / dp(92))
-                for (i in 0 until childCount) {
-                    val col = i % cols
-                    val row = i / cols
-                    px[i] = (col * dp(91) + dp(5)).toFloat().coerceAtMost((w - bubbleSize).coerceAtLeast(0).toFloat())
-                    py[i] = (row * dp(76) + dp(5)).toFloat().coerceAtMost((h - bubbleSize).coerceAtLeast(0).toFloat())
-                }
-                ready = true
+            val availableWidth = MeasureSpec.getSize(widthMeasureSpec).coerceAtLeast(bubbleSize)
+            columns = maxOf(1, availableWidth / dp(96))
+            cellWidth = availableWidth / columns
+            val rows = (childCount + columns - 1) / columns
+            val desiredHeight = maxOf(dp(96), rows * dp(94) + dp(8))
+            val measuredHeight = resolveSize(desiredHeight, heightMeasureSpec)
+            setMeasuredDimension(resolveSize(availableWidth, widthMeasureSpec), measuredHeight)
+            for (i in 0 until childCount) {
+                getChildAt(i).measure(
+                    MeasureSpec.makeMeasureSpec(bubbleSize, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(bubbleSize, MeasureSpec.EXACTLY)
+                )
             }
         }
 
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            val actualCell = if (columns > 0) width / columns else width
             for (i in 0 until childCount) {
-                val left = px[i].toInt().coerceIn(0, (width - bubbleSize).coerceAtLeast(0))
-                val top = py[i].toInt().coerceIn(0, (height - bubbleSize).coerceAtLeast(0))
+                val column = i % columns
+                val row = i / columns
+                val left = column * actualCell + (actualCell - bubbleSize) / 2
+                val top = row * dp(94) + dp(4)
                 getChildAt(i).layout(left, top, left + bubbleSize, top + bubbleSize)
             }
         }
+    }
 
-        private fun stepPhysics(dt: Float) {
-            val maxX = (width - bubbleSize).coerceAtLeast(0).toFloat()
-            val maxY = (height - bubbleSize).coerceAtLeast(0).toFloat()
-            for (i in 0 until childCount) {
-                px[i] += vx[i] * dt
-                py[i] += vy[i] * dt
-                if (px[i] < 0f) { px[i] = 0f; vx[i] = kotlin.math.abs(vx[i]) }
-                if (px[i] > maxX) { px[i] = maxX; vx[i] = -kotlin.math.abs(vx[i]) }
-                if (py[i] < 0f) { py[i] = 0f; vy[i] = kotlin.math.abs(vy[i]) }
-                if (py[i] > maxY) { py[i] = maxY; vy[i] = -kotlin.math.abs(vy[i]) }
-            }
-            val minDistance = bubbleSize * 0.88f
-            for (i in 0 until childCount) for (j in i + 1 until childCount) {
-                val dx = (px[j] + bubbleSize / 2f) - (px[i] + bubbleSize / 2f)
-                val dy = (py[j] + bubbleSize / 2f) - (py[i] + bubbleSize / 2f)
-                val distance = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(0.1f)
-                if (distance < minDistance) {
-                    val nx = dx / distance
-                    val ny = dy / distance
-                    val overlap = (minDistance - distance) * 0.5f
-                    px[i] -= nx * overlap; py[i] -= ny * overlap
-                    px[j] += nx * overlap; py[j] += ny * overlap
-                    val relative = (vx[i] - vx[j]) * nx + (vy[i] - vy[j]) * ny
-                    if (relative > 0f) {
-                        vx[i] -= relative * nx
-                        vy[i] -= relative * ny
-                        vx[j] += relative * nx
-                        vy[j] += relative * ny
-                    }
-                    vx[i] *= 0.985f; vy[i] *= 0.985f
-                    vx[j] *= 0.985f; vy[j] *= 0.985f
-                }
-            }
-            val speedLimit = dp(58).toFloat()
-            for (i in 0 until childCount) {
-                vx[i] = vx[i].coerceIn(-speedLimit, speedLimit)
-                vy[i] = vy[i].coerceIn(-speedLimit, speedLimit)
-                px[i] = px[i].coerceIn(0f, maxX)
-                py[i] = py[i].coerceIn(0f, maxY)
-            }
-        }
-
-        override fun onAttachedToWindow() {
-            super.onAttachedToWindow()
-            running = true
-            lastFrame = 0L
-            removeCallbacks(frame)
-            post(frame)
-        }
-
-        override fun onDetachedFromWindow() {
-            running = false
-            removeCallbacks(frame)
-            super.onDetachedFromWindow()
+    private fun updateDiscoveryChip(chip: View) {
+        val enabled = prefs.getBoolean("app_discovery_enabled", true)
+        val lastAction = prefs.getLong("app_discovery_last_action_at", 0L)
+        val cooldown = 20L * 60L * 1000L
+        val elapsed = System.currentTimeMillis() - lastAction
+        chip.visibility = if (enabled && (lastAction == 0L || elapsed >= cooldown)) View.VISIBLE else View.GONE
+        if (enabled && lastAction > 0L && elapsed in 0 until cooldown) {
+            chip.removeCallbacks(null)
+            chip.postDelayed({ updateDiscoveryChip(chip) }, cooldown - elapsed)
         }
     }
 
@@ -2278,6 +2265,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             AlertDialog.Builder(this).setTitle("Website permissions")
                 .setMessage("Camera and microphone access is requested by websites when needed. Android will ask you to allow or deny each request.")
                 .setPositiveButton("OK", null).show()
+        }
+        val discovery = group("App Discovery Promotion", "Control the Explore All Apps chip shown beside the home search bar.")
+        row(discovery, "Stop Promotional Display", "Turn the AppKart discovery promotion off or back on",
+            if (prefs.getBoolean("app_discovery_enabled", true)) "On" else "Off") {
+            val enabled = !prefs.getBoolean("app_discovery_enabled", true)
+            prefs.edit().putBoolean("app_discovery_enabled", enabled).apply()
+            dialog.dismiss()
+            settingsDialog()
         }
         content.addView(TextView(this).apply {
             text = "EZ Browser · Settings"; textSize = 10f; setTextColor(muted)
