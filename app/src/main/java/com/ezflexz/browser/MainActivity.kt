@@ -602,7 +602,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(dp(6),dp(5),dp(6),dp(5)); background=rounded(Color.parseColor("#F01A1A1A"),999f); elevation=dp(22).toFloat(); clipToOutline=true
+            setPadding(dp(7),dp(6),dp(7),dp(6)); background=rounded(Color.parseColor("#F01A1A1A"),999f); elevation=dp(22).toFloat(); clipToOutline=true
         }
         fun nav(g:String,t:String,fn:()->Unit) {
             val iconRes = when (t) {
@@ -616,7 +616,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
             val v=LinearLayout(this).apply {
                 orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-                minimumHeight=dp(48); minimumWidth=dp(36); setPadding(0,dp(2),0,dp(2))
+                minimumHeight=dp(52); minimumWidth=dp(38); setPadding(0,dp(3),0,dp(3))
                 isClickable=true; isFocusable=true
                 contentDescription=t
                 background=rounded(Color.TRANSPARENT,14f)
@@ -632,17 +632,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val iconHolder=FrameLayout(this).apply {
                 background=rounded(if(t=="Home") Color.parseColor("#3A3A3A") else Color.parseColor("#252525"),999f)
                 elevation=dp(3).toFloat()
-                addView(BrowserNavGlyph(this@MainActivity, t), FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
+                addView(BrowserNavGlyph(this@MainActivity, t), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
             }
-            v.addView(iconHolder,LinearLayout.LayoutParams(dp(31),dp(29)))
+            v.addView(iconHolder,LinearLayout.LayoutParams(dp(34),dp(32)))
             v.addView(TextView(this).apply {
                 text=if(t=="Tabs") "Tabs " + tabs.size else t
-                textSize=8f; gravity=Gravity.CENTER
+                textSize=8.5f; gravity=Gravity.CENTER
                 setTextColor(if(t=="Home") fg else muted)
                 maxLines=1; includeFontPadding=false
                 importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(-1,dp(15)))
-            bottom.addView(v,LinearLayout.LayoutParams(0,dp(56),1f))
+            bottom.addView(v,LinearLayout.LayoutParams(0,dp(60),1f))
         }
         nav("‹","Back"){active()?.let{if(it.canGoBack())it.goBack()}}
         nav("›","Forward"){active()?.let{if(it.canGoForward())it.goForward()}}
@@ -674,7 +674,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private inner class BrowserNavGlyph(context: Context, private val action: String) : View(context) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE; style = Paint.Style.STROKE
-            strokeWidth = resources.displayMetrics.density * 1.45f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+            strokeWidth = resources.displayMetrics.density * 1.9f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         }
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
