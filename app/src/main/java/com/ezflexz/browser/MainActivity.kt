@@ -477,6 +477,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             if (clean.isBlank()) {
                 Toast.makeText(this, "Enter a branch name", Toast.LENGTH_SHORT).show()
             } else {
+                val isActiveBranch = profileId == activeProfileId && activeWorkspace.equals(branch, true)
                 saveBranchMeta(profileId, branch, clean, "◈", bio.text.toString(), photoUri)
                 if (!clean.equals(branch, true)) {
                     val store = branchMetaStore(profileId)
@@ -487,12 +488,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     all.remove(branch.lowercase())
                     all.put(clean.lowercase(), org.json.JSONObject().put("name", clean).put("avatar", "◈").put("bio", bio.text.toString().take(120)).put("photo", photoUri))
                     store.edit().putString("branch_metadata", all.toString()).apply()
-                    if (activeWorkspace.equals(branch, true)) activeWorkspace = clean
+                    if (isActiveBranch) {
+                        activeWorkspace = clean
+                        prefs.edit().putString("workspace_active", clean).apply()
+                    }
                 }
                 dialog.dismiss()
-                if (profileId == activeProfileId && branch.equals(activeWorkspace, true) &&
-                    tabs.getOrNull(current)?.let { tabHome.getOrNull(current) == true } == true) {
+                if (isActiveBranch && tabs.getOrNull(current)?.let { tabHome.getOrNull(current) == true } == true) {
                     showActive()
+                } else if (isActiveBranch) {
+                    // Keep the active branch identity in sync even while viewing a website tab.
+                    updateActiveBranchChrome()
                 }
                 Toast.makeText(this, "Branch profile updated", Toast.LENGTH_SHORT).show()
             }
