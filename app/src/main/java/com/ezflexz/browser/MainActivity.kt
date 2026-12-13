@@ -300,6 +300,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 labels.addView(TextView(this).apply { text = meta.optString("name", branch); textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) })
                 labels.addView(TextView(this).apply { text = meta.optString("bio").ifBlank { if (branch == "Personal") "Personal browsing space" else "Branch · separate browsing space" }; textSize = 10f; setTextColor(Color.GRAY); maxLines = 2 })
                 row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(TextView(this).apply {
+                    text = "✎"; textSize = 17f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER
+                    minWidth = dp(38); contentDescription = "Edit branch profile"
+                    setOnClickListener { showEditBranchProfile(chosenProfile, branch); renderBranches() }
+                })
                 row.addView(TextView(this).apply { text = if (selected) "✓" else "›"; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER })
                 branchRows.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             }
@@ -362,6 +367,107 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         dialog.setContentView(page); dialog.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(-1, -1)
+    }
+
+    private fun showEditBranchProfile(profileId: String, branch: String) {
+        val meta = branchMeta(profileId, branch)
+        var photoUri = meta.optString("photo")
+        val dialog = android.app.Dialog(this)
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(22), dp(22), dp(20))
+            setBackgroundColor(Color.BLACK)
+        }
+        form.addView(TextView(this).apply {
+            text = "Branch profile"; textSize = 23f; setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        })
+        form.addView(TextView(this).apply {
+            text = "Update this branch's name, photo and description."
+            textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(6), 0, dp(16))
+        })
+        val photo = ImageView(this).apply {
+            background = rounded(Color.parseColor("#292929"), 999f)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            if (photoUri.isNotBlank()) setImageURI(Uri.parse(photoUri))
+            else { setImageResource(R.drawable.ic_branch); imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE) }
+        }
+        form.addView(photo, LinearLayout.LayoutParams(dp(92), dp(92)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(4)
+        })
+        val choosePhoto = TextView(this).apply {
+            text = "CHANGE PROFILE PHOTO"; textSize = 10f; setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER; setPadding(dp(12), dp(10), dp(12), dp(14))
+        }
+        form.addView(choosePhoto)
+        choosePhoto.setOnClickListener {
+            pendingBranchPhotoCallback = { uri ->
+                photoUri = uri.toString()
+                photo.setImageTintList(null)
+                photo.setImageURI(uri)
+            }
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            }
+            startActivityForResult(intent, branchPhotoRequestCode)
+        }
+        val name = EditText(this).apply {
+            hint = "Branch name"; setText(meta.optString("name", branch))
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); isSingleLine = true
+            background = rounded(Color.parseColor("#202020"), 14f)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        form.addView(name, LinearLayout.LayoutParams(-1, dp(54)))
+        val bio = EditText(this).apply {
+            hint = "Description (optional)"; setText(meta.optString("bio"))
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            background = rounded(Color.parseColor("#202020"), 14f)
+            setPadding(dp(14), dp(12), dp(14), dp(12)); minLines = 2; maxLines = 3
+        }
+        form.addView(bio, LinearLayout.LayoutParams(-1, dp(76)).apply { topMargin = dp(10) })
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val removePhoto = TextView(this).apply {
+            text = "REMOVE PHOTO"; textSize = 10f; setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER; setPadding(dp(10), dp(14), dp(10), dp(14))
+            setOnClickListener {
+                photoUri = ""
+                photo.setImageTintList(android.content.res.ColorStateList.valueOf(Color.WHITE))
+                photo.setImageResource(R.drawable.ic_branch)
+            }
+        }
+        val save = TextView(this).apply {
+            text = "SAVE"; textSize = 11f; setTextColor(Color.BLACK); gravity = Gravity.CENTER
+            background = rounded(Color.WHITE, 14f); setPadding(dp(22), dp(14), dp(22), dp(14))
+        }
+        actions.addView(removePhoto, LinearLayout.LayoutParams(0, dp(50), 1f))
+        actions.addView(save, LinearLayout.LayoutParams(0, dp(50), 1f))
+        form.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        dialog.setContentView(form); dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(-1, -1)
+        save.setOnClickListener {
+            val clean = name.text.toString().trim().take(40)
+            if (clean.isBlank()) {
+                Toast.makeText(this, "Enter a branch name", Toast.LENGTH_SHORT).show()
+            } else {
+                saveBranchMeta(profileId, branch, clean, "◈", bio.text.toString(), photoUri)
+                if (!clean.equals(branch, true)) {
+                    val store = branchMetaStore(profileId)
+                    val names = (store.getStringSet("workspaces", setOf("Personal", "Work")) ?: setOf("Personal", "Work")).toMutableSet()
+                    names.remove(branch); names.add(clean)
+                    store.edit().putStringSet("workspaces", names).apply()
+                    val all = runCatching { org.json.JSONObject(store.getString("branch_metadata", "{}") ?: "{}") }.getOrDefault(org.json.JSONObject())
+                    all.remove(branch.lowercase())
+                    all.put(clean.lowercase(), org.json.JSONObject().put("name", clean).put("avatar", "◈").put("bio", bio.text.toString().take(120)).put("photo", photoUri))
+                    store.edit().putString("branch_metadata", all.toString()).apply()
+                    if (activeWorkspace.equals(branch, true)) activeWorkspace = clean
+                }
+                dialog.dismiss()
+                Toast.makeText(this, "Branch profile updated", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun persistProfileTabs() {
