@@ -1282,6 +1282,100 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             prefs.edit().putStringSet("workspaces", this).apply()
         }
 
+    private val PROFILE_AVATARS = arrayOf("🙂", "🧑", "👩", "👨", "🧑‍💻", "👩‍💻", "👨‍💻", "🎓", "💼", "🎨", "🚀", "⭐")
+
+    private fun profileDialog() {
+        val profiles = profileStore.all()
+        val labels = profiles.map { "${it.avatar}  ${it.name}" + if (it.id == activeProfileId) "  ·  Current" else "" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Who is browsing?")
+            .setItems(labels) { _, index ->
+                val selected = profiles[index]
+                AlertDialog.Builder(this).setTitle("${selected.avatar}  ${selected.name}")
+                    .setItems(arrayOf("Switch to profile", "Edit name, avatar and bio", "Manage branches")) { _, action ->
+                        when (action) {
+                            0 -> switchProfile(selected.id)
+                            1 -> editProfileDialog(selected.id)
+                            2 -> if (selected.id == activeProfileId) workspaceDialog() else switchProfile(selected.id) { workspaceDialog() }
+                        }
+                    }.setNegativeButton("Cancel", null).show()
+            }.setNeutralButton("＋ Add profile") { _, _ -> createProfileDialog() }
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun createProfileDialog() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            AlertDialog.Builder(this).setTitle("Profile isolation unavailable")
+                .setMessage("Update Android System WebView or Chrome to a version that supports multiple profiles. EZ Browser will not create profiles that silently share website logins.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val name = EditText(this).apply { hint="Profile name"; setTextColor(fg); setSingleLine(true) }
+        val bio = EditText(this).apply { hint="Short bio (optional)"; setTextColor(fg); setSingleLine(true) }
+        val avatar = Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, PROFILE_AVATARS) }
+        val form = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(8),dp(20),dp(4)); addView(name); addView(avatar); addView(bio) }
+        val dialog = AlertDialog.Builder(this).setTitle("Create browser profile")
+            .setMessage("Each profile gets its own website session, tabs and browser preferences.")
+            .setView(form).setPositiveButton("Create", null).setNegativeButton("Cancel", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val clean = name.text.toString().trim()
+                if (clean.isBlank() || profileStore.all().any { it.name.equals(clean,true) }) {
+                    Toast.makeText(this, "Enter a unique profile name", Toast.LENGTH_SHORT).show()
+                } else {
+                    val profile = profileStore.create(clean, avatar.selectedItem.toString(), bio.text.toString())
+                    dialog.dismiss(); switchProfile(profile.id)
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun editProfileDialog(id: String) {
+        val profile = profileStore.get(id)
+        val name = EditText(this).apply { setText(profile.name); setTextColor(fg); setSingleLine(true) }
+        val bio = EditText(this).apply { setText(profile.bio); setTextColor(fg); hint="Short bio"; setSingleLine(true) }
+        val avatar = Spinner(this).apply {
+            adapter=ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, PROFILE_AVATARS)
+            setSelection(PROFILE_AVATARS.indexOf(profile.avatar).coerceAtLeast(0))
+        }
+        val form = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(8),dp(20),dp(4)); addView(name); addView(avatar); addView(bio) }
+        AlertDialog.Builder(this).setTitle("Edit profile").setView(form)
+            .setPositiveButton("Save") { _, _ ->
+                val clean=name.text.toString().trim()
+                if (clean.isBlank() || profileStore.all().any { it.id != id && it.name.equals(clean,true) }) {
+                    Toast.makeText(this, "Choose a unique profile name", Toast.LENGTH_SHORT).show()
+                } else { profileStore.update(id,clean,avatar.selectedItem.toString(),bio.text.toString()); if(id==activeProfileId) showActive() }
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun switchProfile(id: String, afterSwitch: (() -> Unit)? = null) {
+        if (id == activeProfileId) { afterSwitch?.invoke(); return }
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            Toast.makeText(this, "Separate browser profiles are not supported by this WebView", Toast.LENGTH_LONG).show()
+            return
+        }
+        host.removeAllViews()
+        profileTabStates[activeProfileId] = ProfileTabs(tabs.toList(),tabPrivate.toList(),tabHome.toList(),tabGuardIds.toList(),current)
+        tabs.clear(); tabPrivate.clear(); tabHome.clear(); tabGuardIds.clear()
+        activeProfileId=id; profileStore.setActive(id)
+        prefs=getSharedPreferences("ezflexz_browser_profile_$id",Context.MODE_PRIVATE)
+        chromeManuallyHidden=prefs.getBoolean("chrome_manually_hidden",false)
+        isDark=prefs.getBoolean("dark",true)
+        accent=prefs.getInt("accent",themePalette().accent)
+        isDesktop=prefs.getBoolean("desktop",false)
+        searchEngine=prefs.getString("engine","Google")?:"Google"
+        homePage=prefs.getString("home","https://www.google.com")?:"https://www.google.com"
+        activeWorkspace=prefs.getString("workspace_active","Personal")?:"Personal"
+        profileTabStates.remove(id)?.let { state ->
+            tabs.addAll(state.tabs); tabPrivate.addAll(state.privateTabs); tabHome.addAll(state.homeTabs); tabGuardIds.addAll(state.guardIds)
+            current=state.current.coerceIn(0,(tabs.size-1).coerceAtLeast(0))
+        } ?: run { current=0 }
+        splitMode=false
+        if(tabs.isEmpty()) addTab("ezflexz://home") else showActive()
+        setChromeVisible(!chromeManuallyHidden,userInitiated=false)
+        afterSwitch?.invoke()
+    }
+
     private fun workspaceDialog() {
         val profileIsolationAvailable = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
         val names = workspaceNames().toList().sortedWith(compareBy<String> { it != "Personal" }.thenBy { it.lowercase() })
@@ -1765,10 +1859,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (Build.VERSION.SDK_INT >= 33) backCallback?.let {
             try { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) } catch (_: Exception) { }
         }
-        tabs.toList().forEach { web ->
+        val allProfileTabs = profileTabStates.values.flatMap { it.tabs }
+        (tabs.toList() + allProfileTabs).distinct().forEach { web ->
             try { web.stopLoading() } catch (_: Exception) { }
             try { web.destroy() } catch (_: Exception) { }
         }
+        profileTabStates.clear()
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
         pendingWebPermission?.deny()
