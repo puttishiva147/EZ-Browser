@@ -139,47 +139,61 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
         buildUi()
-        showBrandSplash()
         if (chromeManuallyHidden) setChromeVisible(false)
         if (Build.VERSION.SDK_INT >= 33) {
             backCallback = OnBackInvokedCallback { handleSystemBack() }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0, backCallback!!)
         }
-        showEntryChooser()
+        showBrandSplash()
     }
 
 
     private fun showBrandSplash() {
-        val decor = window.decorView as? ViewGroup ?: return
+        val decor = window.decorView as? ViewGroup ?: run { showEntryChooser(); return }
         val overlay = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             isClickable = true
             isFocusable = true
         }
+        val stack = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
         val mark = ImageView(this).apply {
             setImageResource(R.drawable.ic_launcher_foreground)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "EZ Browser official logo"
+            alpha = 0f
+            scaleX = 0.72f
+            scaleY = 0.72f
         }
-        overlay.addView(mark, FrameLayout.LayoutParams(dp(116), dp(116), Gravity.CENTER).apply {
-            bottomMargin = dp(34)
-        })
-        val title = TextView(this).apply {
-            text = "EZ Browser"
-            textSize = 22f
+        stack.addView(mark, LinearLayout.LayoutParams(dp(124), dp(124)))
+        val from = TextView(this).apply {
+            text = "From EZflexz"
+            textSize = 16f
+            letterSpacing = 1.15f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
+            alpha = 0f
+            translationY = dp(12).toFloat()
+            setPadding(0, dp(22), 0, 0)
         }
-        overlay.addView(title, FrameLayout.LayoutParams(-1, dp(42), Gravity.CENTER).apply {
-            topMargin = dp(112)
-        })
+        stack.addView(from, LinearLayout.LayoutParams(-1, dp(54)))
+        overlay.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         decor.addView(overlay, ViewGroup.LayoutParams(-1, -1))
-        overlay.postDelayed({
-            overlay.animate().alpha(0f).setDuration(180).withEndAction {
-                (overlay.parent as? ViewGroup)?.removeView(overlay)
+        mark.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(620)
+            .setInterpolator(android.view.animation.OvershootInterpolator(0.8f)).withEndAction {
+                from.animate().alpha(1f).translationY(0f).setStartDelay(120).setDuration(460)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator()).withEndAction {
+                        overlay.postDelayed({
+                            overlay.animate().alpha(0f).setDuration(240).withEndAction {
+                                (overlay.parent as? ViewGroup)?.removeView(overlay)
+                                showEntryChooser()
+                            }.start()
+                        }, 520L)
+                    }.start()
             }.start()
-        }, 760L)
     }
 
 
