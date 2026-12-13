@@ -77,6 +77,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var splashDismissRunnable: Runnable? = null
     private val fileChooserRequestCode = 502
     private val webPermissionRequestCode = 501
+    private var pendingBranchPhotoCallback: ((Uri) -> Unit)? = null
+    private val branchPhotoRequestCode = 605
 
     private data class BrowserPalette(
         val name: String, val background: Int, val panel: Int, val surface: Int,
@@ -181,13 +183,29 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
 
+
+    private fun branchMetaStore(profileId: String) =
+        if (profileId == "personal") getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
+        else getSharedPreferences("ezflexz_browser_profile_$profileId", Context.MODE_PRIVATE)
+
+    private fun branchMeta(profileId: String, branch: String): org.json.JSONObject {
+        val all = runCatching { org.json.JSONObject(branchMetaStore(profileId).getString("branch_metadata", "{}") ?: "{}") }.getOrDefault(org.json.JSONObject())
+        return all.optJSONObject(branch.lowercase()) ?: org.json.JSONObject().put("name", branch).put("avatar", "◈").put("bio", "").put("photo", "")
+    }
+
+    private fun saveBranchMeta(profileId: String, branch: String, name: String, avatar: String, bio: String, photo: String) {
+        val store = branchMetaStore(profileId)
+        val all = runCatching { org.json.JSONObject(store.getString("branch_metadata", "{}") ?: "{}") }.getOrDefault(org.json.JSONObject())
+        all.put(branch.lowercase(), org.json.JSONObject().put("name", name.take(40)).put("avatar", avatar.take(4)).put("bio", bio.take(120)).put("photo", photo))
+        store.edit().putString("branch_metadata", all.toString()).apply()
+    }
+
     private fun showEntryChooser() {
         val dialog = android.app.Dialog(this)
         var chosenProfile = activeProfileId
         var chosenBranch = "Personal"
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(18)); setBackgroundColor(Color.BLACK) }
-        val heading = TextView(this).apply { text = "EZ Browser"; textSize = 25f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
-        page.addView(heading)
+        page.addView(TextView(this).apply { text = "EZ Browser"; textSize = 25f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) })
         page.addView(TextView(this).apply { text = "CHOOSE YOUR BROWSING SPACE"; textSize = 9f; letterSpacing = 1.3f; setTextColor(Color.GRAY); setPadding(0, dp(3), 0, dp(20)) })
         page.addView(TextView(this).apply { text = "1. SELECT PROFILE"; textSize = 10f; letterSpacing = 1.1f; setTextColor(Color.GRAY); setPadding(0, 0, 0, dp(8)) })
         val profileRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -201,68 +219,108 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         footer.addView(add, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginEnd = dp(8) })
         footer.addView(go, LinearLayout.LayoutParams(0, dp(50), 1f))
         page.addView(footer)
-        fun profilePrefs(id: String) = if (id == "personal") getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE) else getSharedPreferences("ezflexz_browser_profile_$id", Context.MODE_PRIVATE)
+
         fun renderBranches() {
             branchRows.removeAllViews()
-            val names = (profilePrefs(chosenProfile).getStringSet("workspaces", setOf("Personal", "Work")) ?: setOf("Personal", "Work")).toMutableSet().apply { remove("Default"); add("Personal"); add("Work") }.sortedWith(compareBy<String> { it != "Personal" }.thenBy { it.lowercase() })
-            if (names.none { it == chosenBranch }) chosenBranch = "Personal"
+            val names = (branchMetaStore(chosenProfile).getStringSet("workspaces", setOf("Personal", "Work")) ?: setOf("Personal", "Work"))
+                .toMutableSet().apply { remove("Default"); add("Personal"); add("Work") }
+                .sortedWith(compareBy<String> { it != "Personal" }.thenBy { it.lowercase() })
+            if (names.none { it == chosenBranch }) chosenBranch = names.firstOrNull() ?: "Personal"
             names.forEach { branch ->
+                val meta = branchMeta(chosenProfile, branch)
                 val selected = branch == chosenBranch
-                branchRows.addView(TextView(this).apply {
-                    text = (if (selected) "✓   " else "     ") + branch
-                    textSize = 14f; setTextColor(Color.WHITE); setPadding(dp(15), dp(16), dp(12), dp(16))
-                    background = rounded(if (selected) Color.parseColor("#343434") else Color.parseColor("#171717"), 15f)
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    background = rounded(if (selected) Color.parseColor("#343434") else Color.parseColor("#171717"), 16f)
+                    isClickable = true; isFocusable = true
                     setOnClickListener { chosenBranch = branch; renderBranches() }
-                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+                }
+                val avatar = ImageView(this).apply {
+                    val photo = meta.optString("photo")
+                    if (photo.isNotBlank()) runCatching { setImageURI(Uri.parse(photo)) }.onFailure { setImageResource(R.drawable.ic_branch) }
+                    else setImageResource(R.drawable.ic_branch)
+                    imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = rounded(Color.parseColor("#292929"), 999f)
+                    clipToOutline = true
+                }
+                row.addView(avatar, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
+                val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                labels.addView(TextView(this).apply { text = meta.optString("name", branch); textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) })
+                labels.addView(TextView(this).apply { text = meta.optString("bio").ifBlank { if (branch == "Personal") "Personal browsing space" else "Branch · separate browsing space" }; textSize = 10f; setTextColor(Color.GRAY); maxLines = 2 })
+                row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(TextView(this).apply { text = if (selected) "✓" else "›"; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER })
+                branchRows.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             }
         }
         fun renderProfiles() {
             profileRows.removeAllViews()
             profileStore.all().forEach { item ->
                 val selected = item.id == chosenProfile
-                profileRows.addView(TextView(this).apply {
-                    text = item.avatar + "   " + item.name + if (selected) "    ✓" else ""
-                    textSize = 14f; setTextColor(Color.WHITE); setPadding(dp(15), dp(13), dp(12), dp(13))
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12), dp(9), dp(12), dp(9))
                     background = rounded(if (selected) Color.parseColor("#343434") else Color.parseColor("#171717"), 15f)
                     setOnClickListener { chosenProfile = item.id; chosenBranch = "Personal"; renderProfiles(); renderBranches() }
-                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+                }
+                row.addView(TextView(this).apply { text = item.avatar; textSize = 22f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(42), dp(42)))
+                val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, 0, 0) }
+                labels.addView(TextView(this).apply { text = item.name; textSize = 14f; setTextColor(Color.WHITE) })
+                labels.addView(TextView(this).apply { text = item.bio; textSize = 10f; setTextColor(Color.GRAY) })
+                row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(TextView(this).apply { text = if (selected) "✓" else "›"; setTextColor(Color.WHITE) })
+                profileRows.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
             }
         }
+
         add.setOnClickListener {
             val create = android.app.Dialog(this)
-            val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(24), dp(22), dp(20)); setBackgroundColor(Color.BLACK) }
-            form.addView(TextView(this).apply { text = "Create a branch"; textSize = 23f; setTextColor(Color.WHITE) })
-            form.addView(TextView(this).apply { text = "A separate browsing space inside this profile."; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(8), 0, dp(18)) })
-            val field = EditText(this).apply { hint = "Branch name"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); isSingleLine = true; background = rounded(Color.parseColor("#202020"), 14f); setPadding(dp(14), dp(12), dp(14), dp(12)) }
-            form.addView(field, LinearLayout.LayoutParams(-1, dp(54)))
+            var photoUri = ""
+            val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(22), dp(22), dp(20)); setBackgroundColor(Color.BLACK) }
+            form.addView(TextView(this).apply { text = "Create a branch"; textSize = 24f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) })
+            form.addView(TextView(this).apply { text = "Give this branch its own identity."; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(7), 0, dp(18)) })
+            val photo = ImageView(this).apply { setImageResource(R.drawable.ic_branch); imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE); background = rounded(Color.parseColor("#292929"), 999f); scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true }
+            form.addView(photo, LinearLayout.LayoutParams(dp(88), dp(88)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(8) })
+            val choosePhoto = TextView(this).apply { text = "ADD PROFILE PHOTO"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(12), dp(10), dp(12), dp(14)) }
+            form.addView(choosePhoto, LinearLayout.LayoutParams(-1, -2))
+            choosePhoto.setOnClickListener {
+                pendingBranchPhotoCallback = { uri -> photoUri = uri.toString(); photo.setImageURI(uri) }
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) }
+                startActivityForResult(intent, branchPhotoRequestCode)
+            }
+            val name = EditText(this).apply { hint = "Branch name"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); isSingleLine = true; background = rounded(Color.parseColor("#202020"), 14f); setPadding(dp(14), dp(12), dp(14), dp(12)) }
+            form.addView(name, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(4) })
+            val bio = EditText(this).apply { hint = "Description (optional)"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); background = rounded(Color.parseColor("#202020"), 14f); setPadding(dp(14), dp(12), dp(14), dp(12)); minLines = 2; maxLines = 3 }
+            form.addView(bio, LinearLayout.LayoutParams(-1, dp(76)).apply { topMargin = dp(10) })
             val save = TextView(this).apply { text = "CREATE BRANCH"; textSize = 11f; setTextColor(Color.BLACK); gravity = Gravity.CENTER; background = rounded(Color.WHITE, 14f); setPadding(dp(12), dp(15), dp(12), dp(15)) }
             form.addView(save, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(16) })
             create.setContentView(form); create.show(); create.window?.setBackgroundDrawableResource(android.R.color.transparent); create.window?.setLayout(-1, -1)
             save.setOnClickListener {
-                val name = field.text.toString().trim().take(40)
-                val store = profilePrefs(chosenProfile)
+                val clean = name.text.toString().trim().take(40)
+                val store = branchMetaStore(chosenProfile)
                 val names = (store.getStringSet("workspaces", setOf("Personal", "Work")) ?: setOf("Personal", "Work")).toMutableSet()
-                if (name.isBlank() || names.any { it.equals(name, true) }) Toast.makeText(this, "Enter a unique branch name", Toast.LENGTH_SHORT).show()
+                if (clean.isBlank() || names.any { it.equals(clean, true) }) Toast.makeText(this, "Enter a unique branch name", Toast.LENGTH_SHORT).show()
                 else if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) Toast.makeText(this, "This WebView cannot isolate branch sessions", Toast.LENGTH_LONG).show()
-                else { names.add(name); store.edit().putStringSet("workspaces", names).apply(); chosenBranch = name; create.dismiss(); renderBranches() }
+                else {
+                    names.add(clean); store.edit().putStringSet("workspaces", names).apply()
+                    saveBranchMeta(chosenProfile, clean, clean, "◈", bio.text.toString(), photoUri)
+                    chosenBranch = clean; create.dismiss(); renderBranches()
+                }
             }
         }
         go.setOnClickListener {
             dialog.dismiss()
-            val store = profilePrefs(chosenProfile)
+            val store = branchMetaStore(chosenProfile)
             if (chosenProfile != activeProfileId) {
-                activeProfileId = chosenProfile
-                profileStore.setActive(chosenProfile)
-                prefs = store
+                activeProfileId = chosenProfile; profileStore.setActive(chosenProfile); prefs = store
                 chromeManuallyHidden = prefs.getBoolean("chrome_manually_hidden", false)
-                isDark = prefs.getBoolean("dark", true)
-                accent = Color.WHITE
+                isDark = prefs.getBoolean("dark", true); accent = Color.WHITE
                 isDesktop = prefs.getBoolean("desktop", false)
                 searchEngine = prefs.getString("engine", "Google") ?: "Google"
                 homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
             }
-            prefs = store
-            activeWorkspace = chosenBranch
+            prefs = store; activeWorkspace = chosenBranch
             prefs.edit().putString("workspace_active", chosenBranch).apply()
             val scope = scopedBranch(chosenBranch)
             if (branchGuard.isProtected(scope)) unlockProtectedScope(scope, "Unlock branch · " + chosenBranch) { restoreProfileTabs() }
@@ -651,6 +709,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     @Deprecated("Deprecated in Android API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == branchPhotoRequestCode) {
+            val selected = if (resultCode == RESULT_OK) data?.data else null
+            if (selected != null) {
+                runCatching { contentResolver.takePersistableUriPermission(selected, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                pendingBranchPhotoCallback?.invoke(selected)
+            }
+            pendingBranchPhotoCallback = null
+            return
+        }
         if (requestCode == 604 && resultCode == RESULT_OK) {
             val selected = data?.data
             if (selected != null) {
