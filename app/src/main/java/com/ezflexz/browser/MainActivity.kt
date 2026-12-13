@@ -143,7 +143,35 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             backCallback = OnBackInvokedCallback { handleSystemBack() }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0, backCallback!!)
         }
-        addTab("ezflexz://home")
+        restoreProfileTabs()
+    }
+
+    private fun persistProfileTabs() {
+        val array = org.json.JSONArray()
+        tabs.forEachIndexed { index, web ->
+            if (tabPrivate.getOrNull(index) != true) {
+                val url = if (tabHome.getOrNull(index) == true) "ezflexz://home" else web.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                if (url != null) array.put(org.json.JSONObject().put("url",url).put("home",tabHome.getOrNull(index)==true))
+            }
+        }
+        prefs.edit().putString("open_tabs_state",array.toString())
+            .putInt("open_tabs_current",current.coerceAtLeast(0)).apply()
+    }
+
+    private fun restoreProfileTabs() {
+        val raw = prefs.getString("open_tabs_state",null)
+        if (raw.isNullOrBlank()) { addTab("ezflexz://home"); return }
+        val saved = runCatching { org.json.JSONArray(raw) }.getOrNull()
+        if (saved == null || saved.length()==0) { addTab("ezflexz://home"); return }
+        val limit=minOf(saved.length(),MAX_TABS)
+        for (i in 0 until limit) {
+            val item=saved.optJSONObject(i) ?: continue
+            val url=item.optString("url","ezflexz://home")
+            if (url=="ezflexz://home" || url.startsWith("https://") || url.startsWith("http://")) addTab(url)
+        }
+        if (tabs.isEmpty()) addTab("ezflexz://home")
+        current=prefs.getInt("open_tabs_current",0).coerceIn(0,tabs.lastIndex)
+        showActive()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -1958,6 +1986,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     override fun onPause() {
+        persistProfileTabs()
         tabs.toList().forEach { web -> try { web.onPause() } catch (_: Exception) { } }
         super.onPause()
     }
