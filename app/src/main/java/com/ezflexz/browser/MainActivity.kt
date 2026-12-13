@@ -592,7 +592,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setOnScrollChangeListener { _, _, y, _, oldY -> if (y > oldY + dp(8)) setChromeVisible(false) else if (y < oldY - dp(8)) setChromeVisible(true) }
         }
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(28)) }
-        val homeForeground = if (isDark || photo != null || prefs.getInt("home_wallpaper", 0) != 0) Color.WHITE else fg
+        val homeForeground = if (isDark || prefs.getString("home_wallpaper_uri", null) != null || prefs.getInt("home_wallpaper", 0) != 0) Color.WHITE else fg
         fun text(value: String, size: Float, color: Int = homeForeground, bold: Boolean = false) = TextView(this).apply {
             text = value; textSize = size; setTextColor(color); if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
