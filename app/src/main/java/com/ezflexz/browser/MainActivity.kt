@@ -1093,10 +1093,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     }
                 }
                 setOnLongClickListener { dragged ->
-                    val clip = ClipData.newPlainText("EZ Browser home tile", item.name)
-                    if (Build.VERSION.SDK_INT >= 24) dragged.startDragAndDrop(clip, View.DragShadowBuilder(dragged), item.name, 0)
-                    else @Suppress("DEPRECATION") dragged.startDrag(clip, View.DragShadowBuilder(dragged), item.name, 0)
-                    Toast.makeText(this@MainActivity, "Drag to rearrange shortcuts", Toast.LENGTH_SHORT).show()
+                    if (item.name == "Add") {
+                        createShortcutDialog()
+                    } else if (item.name in listOf("YouTube","Claude","GitHub","Gmail","Google","ChatGPT","Drive")) {
+                        Toast.makeText(this@MainActivity, "Built-in shortcuts cannot be removed. Long-press a pinned website to edit or remove it.", Toast.LENGTH_LONG).show()
+                    } else {
+                        managePinnedShortcut(item.name, item.url)
+                    }
                     true
                 }
                 setOnDragListener { target, event ->
@@ -1190,7 +1193,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val parsed = runCatching { Uri.parse(cleanUrl) }.getOrNull()
         if (cleanTitle.isBlank() || parsed?.host.isNullOrBlank() || parsed?.scheme !in listOf("http", "https")) return false
         val saved = (prefs.getStringSet("quick_access", emptySet()) ?: emptySet()).toMutableSet()
-        saved.removeAll { it.substringAfter("|", "") == cleanUrl }
+        // Updating a title for the same URL replaces its old entry; URL changes are
+        // handled by removing the previous URL in the edit flow below.
+        saved.removeAll { it.substringAfter("|", "") == cleanUrl || it.substringBefore("|").equals(cleanTitle, true) }
         saved.add("$cleanTitle|$cleanUrl")
         if (!prefs.edit().putStringSet("quick_access", saved).commit()) return false
         if (tabs.isNotEmpty() && tabHome.getOrNull(current) == true) showActive()
@@ -1198,11 +1203,32 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         return true
     }
 
-    private fun createShortcutDialog() {
-        val name = EditText(this).apply { hint = "Shortcut name"; setTextColor(fg); setHintTextColor(muted); setSingleLine(true) }
+    private fun managePinnedShortcut(name: String, url: String) {
+        AlertDialog.Builder(this).setTitle(name)
+            .setItems(arrayOf("Edit shortcut", "Remove from Home")) { _, choice ->
+                when(choice) {
+                    0 -> createShortcutDialog(name, url)
+                    1 -> {
+                        val saved=(prefs.getStringSet("quick_access", emptySet()) ?: emptySet()).toMutableSet()
+                        saved.removeAll { it.substringAfter("|", "") == url }
+                        prefs.edit().putStringSet("quick_access", saved).apply()
+                        prefs.edit().remove("home_dock_order").apply()
+                        if (tabs.isNotEmpty() && tabHome.getOrNull(current) == true) showActive()
+                        Toast.makeText(this, "Removed $name from Home", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }.show()
+    }
+
+    private fun createShortcutDialog(existingName: String = "", existingUrl: String = "") {
+        val editing = existingUrl.isNotBlank()
+        val name = EditText(this).apply {
+            hint = "Shortcut name"; setTextColor(fg); setHintTextColor(muted); setSingleLine(true)
+            setText(existingName)
+        }
         val url = EditText(this).apply {
             hint = "Website address"; setTextColor(fg); setHintTextColor(muted); setSingleLine(true)
-            setText(active()?.url?.takeIf { it.startsWith("http") } ?: "")
+            setText(existingUrl.ifBlank { active()?.url?.takeIf { it.startsWith("http") } ?: "" })
             inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
         val fields = LinearLayout(this).apply {
@@ -1210,12 +1236,18 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             addView(name, LinearLayout.LayoutParams(-1, dp(54)))
             addView(url, LinearLayout.LayoutParams(-1, dp(54)))
         }
-        val dialog = AlertDialog.Builder(this).setTitle("Pin website to Home")
+        val dialog = AlertDialog.Builder(this).setTitle(if (editing) "Edit Home shortcut" else "Pin website to Home")
             .setMessage("Enter a shortcut name and website address. example.com is accepted.")
             .setView(fields).setPositiveButton("Pin", null).setNegativeButton("Cancel", null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                if (savePinnedShortcut(name.text.toString(), url.text.toString())) dialog.dismiss()
+                val newUrl = url.text.toString().trim().let { if (it.isNotBlank() && !it.contains("://")) "https://$it" else it }
+                if (editing) {
+                    val saved=(prefs.getStringSet("quick_access", emptySet()) ?: emptySet()).toMutableSet()
+                    saved.removeAll { it.substringAfter("|", "") == existingUrl }
+                    prefs.edit().putStringSet("quick_access", saved).apply()
+                }
+                if (savePinnedShortcut(name.text.toString(), newUrl)) dialog.dismiss()
                 else Toast.makeText(this, "Enter a name and valid website address", Toast.LENGTH_LONG).show()
             }
         }
@@ -1364,13 +1396,28 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         page.addView(TextView(this).apply { text=title; textSize=22f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg) })
         page.addView(TextView(this).apply { text=subtitle; textSize=11f; setTextColor(muted); setPadding(0,dp(6),0,dp(16)) })
         val entered=StringBuilder()
-        val display=TextView(this).apply {
-            textSize=25f; letterSpacing=.3f; gravity=Gravity.CENTER; setTextColor(fg)
-            background=rounded(surfaceRaised(),16f); setPadding(dp(10),dp(14),dp(10),dp(14))
+        // Render one fixed-width cell per selected PIN digit. No text-spacing tricks:
+        // four-digit PINs always show four cells and six-digit PINs always show six.
+        val display=LinearLayout(this).apply {
+            orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
+            background=rounded(surfaceRaised(),16f); setPadding(dp(8),dp(10),dp(8),dp(10))
         }
-        fun refresh(){ display.text=(0 until digits).joinToString("   "){i->if(i<entered.length) "●" else "○"} }
+        val cells=(0 until digits).map {
+            TextView(this).apply {
+                text="○"; textSize=22f; gravity=Gravity.CENTER; setTextColor(fg)
+                background=rounded(surfaceHeader(),10f)
+            }.also { cell ->
+                display.addView(cell,LinearLayout.LayoutParams(0,dp(38),1f).apply {
+                    marginStart=dp(3); marginEnd=dp(3)
+                })
+            }
+        }
+        fun refresh(){ cells.forEachIndexed { index, cell ->
+            cell.text=if(index<entered.length) "●" else "○"
+            cell.setTextColor(if(index<entered.length) accent else muted)
+        } }
         refresh()
-        page.addView(display,LinearLayout.LayoutParams(-1,dp(56)).apply { bottomMargin=dp(12) })
+        page.addView(display,LinearLayout.LayoutParams(-1,dp(60)).apply { bottomMargin=dp(12) })
         val grid=android.widget.GridLayout(this).apply { columnCount=3; useDefaultMargins=false }
         fun addKey(label:String,run:()->Unit){
             val key=TextView(this).apply {
