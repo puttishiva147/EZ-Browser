@@ -32,6 +32,10 @@ import androidx.webkit.WebViewFeature
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import java.util.UUID
 import kotlin.math.sin
 
@@ -42,6 +46,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private lateinit var addressBar: View
     private lateinit var host: FrameLayout
     private lateinit var prefs: android.content.SharedPreferences
+    private var statusBarInsetPx: Int = 0
     private lateinit var root: LinearLayout
     private lateinit var top: LinearLayout
     private lateinit var brandHeader: LinearLayout
@@ -131,14 +136,16 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
         activeWorkspace = (prefs.getString("workspace_active", "Personal") ?: "Personal").let { if (it == "Default") "Personal" else it }
         prefs.edit().putString("workspace_active", activeWorkspace).apply()
-        window.statusBarColor = Color.parseColor("#0E0E12")
-        window.navigationBarColor = Color.BLACK
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                window.isStatusBarContrastEnforced = false
-                window.isNavigationBarContrastEnforced = false
-            }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
         }
         buildUi()
         if (chromeManuallyHidden) setChromeVisible(false)
@@ -523,22 +530,30 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         GradientDrawable().apply { setColor(color); cornerRadius = dp(maxOf(22, radius.toInt())).toFloat() }
 
     private fun buildUi() {
-        root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(background()) }
-        // Respect status bar, gesture/3-button navigation, display cutouts and the keyboard.
-        // Insets are applied once to the app root so controls never sit beneath system UI.
-        root.clipToPadding = false
-        root.setOnApplyWindowInsetsListener { view, insets ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                val ime = insets.getInsets(WindowInsets.Type.ime())
-                view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
-            } else {
-                view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
-                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            }
-            insets
+        val homeBackdrop = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#0B0B0F"), Color.parseColor("#101018"))
+        )
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = homeBackdrop
+            clipChildren = false
+            clipToPadding = false
         }
-        top = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(14),dp(6),dp(14),dp(5)); setBackgroundColor(background()) }
+        // Keep the content edge-to-edge. Only the non-Home browser toolbar receives
+        // the status-bar inset; Home applies it to its own header.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
+            val bars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            statusBarInsetPx = bars.top
+            view.setPadding(bars.left, 0, bars.right, bars.bottom)
+            if (::top.isInitialized) {
+                top.setPadding(dp(14), bars.top + dp(6), dp(14), dp(5))
+            }
+            windowInsets
+        }
+        top = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(14),dp(6),dp(14),dp(5)); setBackgroundColor(Color.TRANSPARENT) }
         brandHeader = LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
             setPadding(2, 2, 2, 5)
@@ -612,46 +627,58 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(dp(7),dp(6),dp(7),dp(6)); background=rounded(Color.parseColor("#14141A"),28f); elevation=dp(10).toFloat(); clipToOutline=true
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            background=rounded(Color.parseColor("#14141A"),28f)
+            elevation=dp(8).toFloat()
+            clipToOutline=true
         }
         fun nav(g:String,t:String,fn:()->Unit) {
-            val iconRes = when (t) {
-                "Back" -> R.drawable.ic_back
-                "Forward" -> R.drawable.ic_forward
-                "Home" -> R.drawable.ic_home
-                "New tab" -> R.drawable.ic_add
-                "Tabs" -> R.drawable.ic_tabs
-                "Side panel" -> R.drawable.ic_side_panel
-                else -> R.drawable.ic_menu
-            }
-            val v=LinearLayout(this).apply {
-                orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-                minimumHeight=dp(52); minimumWidth=dp(38); setPadding(0,dp(3),0,dp(3))
-                isClickable=true; isFocusable=true
-                contentDescription=t
-                background=rounded(if (t == "Home") Color.parseColor("#292932") else Color.TRANSPARENT,14f)
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                minimumWidth = dp(48)
+                minimumHeight = dp(48)
+                isClickable = true
+                isFocusable = true
+                contentDescription = t
                 setOnClickListener {
                     if (prefs.getBoolean("haptics", true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
-                    animate().scaleX(.93f).scaleY(.93f).setDuration(65).withEndAction {
-                        animate().scaleX(1f).scaleY(1f).setDuration(105).start()
-                    }.start()
                     revealNavigationBar()
                     fn()
                 }
             }
-            val iconHolder=FrameLayout(this).apply {
-                background=if (t == "Home") rounded(Color.parseColor("#25252D"), 999f) else null
-                addView(BrowserNavGlyph(this@MainActivity, t), FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
+            if (t == "Home") {
+                val pill = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                    background = rounded(Color.parseColor("#1E1E26"), 18f)
+                    setPadding(dp(10), 0, dp(10), 0)
+                    minimumHeight = dp(36)
+                    contentDescription = "Home"
+                }
+                pill.addView(BrowserNavGlyph(this@MainActivity, t), LinearLayout.LayoutParams(dp(22), dp(22)))
+                pill.addView(TextView(this).apply {
+                    text = "Home"
+                    textSize = 11f
+                    setTextColor(Color.WHITE)
+                    includeFontPadding = false
+                    setPadding(dp(5), 0, 0, 0)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                })
+                item.addView(pill, LinearLayout.LayoutParams(-2, dp(36)))
+            } else {
+                item.addView(BrowserNavGlyph(this, t), LinearLayout.LayoutParams(dp(22), dp(22)))
+                item.addView(TextView(this).apply {
+                    text = if (t == "Tabs") "Tabs " + tabs.size else t
+                    textSize = 11f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.parseColor("#8A8A94"))
+                    maxLines = 1
+                    includeFontPadding = false
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(-1, dp(15)))
             }
-            v.addView(iconHolder,LinearLayout.LayoutParams(dp(34),dp(32)))
-            v.addView(TextView(this).apply {
-                text=if(t=="Tabs") "Tabs " + tabs.size else t
-                textSize=11f; gravity=Gravity.CENTER
-                setTextColor(if(t=="Home") Color.WHITE else Color.parseColor("#8A8A94"))
-                maxLines=1; includeFontPadding=false
-                importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(-1,dp(15)))
-            bottom.addView(v,LinearLayout.LayoutParams(0,dp(60),1f))
+            bottom.addView(item, LinearLayout.LayoutParams(0, dp(56), 1f))
         }
         nav("‹","Back"){active()?.let{if(it.canGoBack())it.goBack()}}
         nav("›","Forward"){active()?.let{if(it.canGoForward())it.goForward()}}
@@ -675,7 +702,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setOnClickListener { revealNavigationBar() }
         }
         host.addView(navRevealZone,FrameLayout.LayoutParams(-1,dp(44),Gravity.BOTTOM))
-        host.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { leftMargin=dp(14); rightMargin=dp(14); bottomMargin=dp(12) })
+        host.addView(bottom, FrameLayout.LayoutParams(-1, dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { leftMargin=dp(16); rightMargin=dp(16); bottomMargin=dp(12) })
         scheduleNavigationAutoHide()
         top.setOnClickListener { setChromeVisible(true, userInitiated = true) }
     }
@@ -683,7 +710,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private inner class BrowserNavGlyph(context: Context, private val action: String) : View(context) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE; style = Paint.Style.STROKE
-            strokeWidth = resources.displayMetrics.density * 1.6f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+            strokeWidth = resources.displayMetrics.density * 1.5f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         }
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
@@ -692,8 +719,16 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             when(action) {
                 "Back" -> { canvas.drawLine(14f,5f,7f,12f,p); canvas.drawLine(7f,12f,14f,19f,p); canvas.drawLine(7f,12f,21f,12f,p) }
                 "Forward" -> { canvas.drawLine(10f,5f,17f,12f,p); canvas.drawLine(17f,12f,10f,19f,p); canvas.drawLine(3f,12f,17f,12f,p) }
-                "Home" -> { val q=android.graphics.Path().apply { moveTo(3f,11f); lineTo(12f,3.5f); lineTo(21f,11f); lineTo(19f,11f); lineTo(19f,20f); lineTo(14f,20f); lineTo(14f,14f); lineTo(10f,14f); lineTo(10f,20f); lineTo(5f,20f); lineTo(5f,11f); close() }; canvas.drawPath(q,p) }
-                "New tab" -> { canvas.drawRoundRect(4f,4f,20f,20f,5f,5f,p); canvas.drawLine(12f,8f,12f,16f,p); canvas.drawLine(8f,12f,16f,12f,p) }
+                "Home" -> {
+                    val q = android.graphics.Path().apply {
+                        moveTo(3f, 11f); lineTo(12f, 3.5f); lineTo(21f, 11f)
+                        moveTo(5.5f, 10f); lineTo(5.5f, 20f); lineTo(10f, 20f)
+                        lineTo(10f, 14f); lineTo(14f, 14f); lineTo(14f, 20f)
+                        lineTo(18.5f, 20f); lineTo(18.5f, 10f)
+                    }
+                    canvas.drawPath(q, p)
+                }
+                "New tab" -> { canvas.drawRect(4f,4f,20f,20f,p); canvas.drawLine(12f,8f,12f,16f,p); canvas.drawLine(8f,12f,16f,12f,p) }
                 "Tabs" -> { canvas.drawRoundRect(5f,3f,19f,17f,3f,3f,p); canvas.drawRoundRect(3f,7f,17f,21f,3f,3f,p) }
                 "Side panel" -> { canvas.drawRoundRect(3f,3f,21f,21f,3f,3f,p); canvas.drawLine(9f,4f,9f,20f,p); canvas.drawLine(13f,8f,18f,8f,p); canvas.drawLine(13f,12f,18f,12f,p); canvas.drawLine(13f,16f,17f,16f,p) }
                 else -> { canvas.drawCircle(5f,12f,1.3f,p); canvas.drawCircle(12f,12f,1.3f,p); canvas.drawCircle(19f,12f,1.3f,p) }
@@ -725,8 +760,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setOnClickListener { revealNavigationBar() }
         }
         host.addView(navRevealZone, FrameLayout.LayoutParams(-1, dp(44), Gravity.BOTTOM))
-        host.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            leftMargin = dp(14); rightMargin = dp(14); bottomMargin = dp(12)
+        host.addView(bottom, FrameLayout.LayoutParams(-1, dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            leftMargin = dp(16); rightMargin = dp(16); bottomMargin = dp(12)
         })
         bottom.bringToFront()
         if (bottom.visibility != View.VISIBLE) {
@@ -1031,7 +1066,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(30))
+            setPadding(dp(20), dp(16), dp(20), dp(100))
         }
         fun label(value: String, size: Float, color: Int = foreground, bold: Boolean = false) =
             TextView(this).apply {
@@ -1050,8 +1085,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val homeHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(4), dp(20), dp(10))
-            setBackgroundColor(Color.parseColor("#0E0E12"))
+            setPadding(dp(20), statusBarInsetPx + dp(4), dp(20), dp(4))
+            setBackgroundColor(Color.TRANSPARENT)
+            clipChildren = false
+            clipToPadding = false
         }
         val homeLogo = ImageView(this).apply {
             setImageResource(R.drawable.ic_launcher_foreground)
@@ -1081,7 +1118,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             contentDescription = "Edit branch avatar"
             setOnClickListener { showEditBranchProfile(activeProfileId, activeWorkspace) }
         }
-        homeHeader.addView(branchAvatar, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
+        val branchAvatarTarget = FrameLayout(this).apply {
+            addView(branchAvatar, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER))
+            contentDescription = "Edit branch avatar"
+        }
+        homeHeader.addView(branchAvatarTarget, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(4) })
         val branchTop = TextView(this).apply {
             text = branchMetaTop.optString("name", activeWorkspace)
             textSize = 10f
@@ -1089,27 +1130,38 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setTextColor(foreground)
             gravity = Gravity.CENTER
             maxLines = 1
-            setPadding(dp(12), 0, dp(12), 0)
-            background = rounded(Color.parseColor("#16161C"), 999f).apply {
+            setPadding(dp(16), 0, dp(16), 0)
+            minHeight = dp(40)
+            background = rounded(Color.parseColor("#16161C"), 20f).apply {
                 setStroke(dp(1), Color.parseColor("#24242C"))
             }
             contentDescription = "Current branch: " + branchMetaTop.optString("name", activeWorkspace)
             setOnClickListener { showEntryChooser() }
         }
-        homeHeader.addView(branchTop, LinearLayout.LayoutParams(-2, dp(40)).apply { marginEnd = dp(6) })
+        val branchChipTarget = FrameLayout(this).apply {
+            addView(branchTop, FrameLayout.LayoutParams(-2, dp(40), Gravity.CENTER))
+            contentDescription = branchTop.contentDescription
+            setOnClickListener { showEntryChooser() }
+        }
+        homeHeader.addView(branchChipTarget, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(4) })
         val hideChrome = TextView(this).apply {
             text = "⌑"
             textSize = 20f
             setTextColor(secondary)
             gravity = Gravity.CENTER
-            background = rounded(Color.parseColor("#16161C"), 12f).apply {
+            background = rounded(Color.parseColor("#16161C"), 20f).apply {
                 setStroke(dp(1), Color.parseColor("#24242C"))
             }
             contentDescription = "Hide top and navigation bars"
             setOnClickListener { setChromeVisible(false, userInitiated = true) }
         }
-        homeHeader.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
-        body.addView(homeHeader, LinearLayout.LayoutParams(-1, dp(48)).apply {
+        val hideChromeTarget = FrameLayout(this).apply {
+            addView(hideChrome, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER))
+            contentDescription = "Hide top and navigation bars"
+            setOnClickListener { setChromeVisible(false, userInitiated = true) }
+        }
+        homeHeader.addView(hideChromeTarget, LinearLayout.LayoutParams(dp(48), dp(48)))
+        body.addView(homeHeader, LinearLayout.LayoutParams(-1, dp(56) + statusBarInsetPx).apply {
             leftMargin = -dp(20); rightMargin = -dp(20)
         })
         body.addView(View(this).apply { setBackgroundColor(Color.parseColor("#1F1F26")) },
@@ -1206,8 +1258,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     contentDescription = item.name
                 }, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
             }
-            tile.addView(circle, LinearLayout.LayoutParams(dp(54), dp(54)))
-            tile.addView(label(item.name, 12f, foreground, true).apply {
+            tile.addView(circle, LinearLayout.LayoutParams(dp(56), dp(56)))
+            tile.addView(label(item.name, 12f, Color.parseColor("#E6E6EA"), false).apply {
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
                 maxLines = 1
                 setPadding(0, dp(5), 0, 0)
@@ -1242,7 +1295,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 addView(label("Websites you visit will appear here.", 11f, secondary).apply {
                     setPadding(0, dp(5), 0, 0)
                 })
-            }, LinearLayout.LayoutParams(-1, dp(82)))
+            }, LinearLayout.LayoutParams(-1, dp(90)))
         } else {
             val recentStrip = HorizontalScrollView(this).apply {
                 isHorizontalScrollBarEnabled = false
