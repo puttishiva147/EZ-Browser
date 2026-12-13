@@ -66,6 +66,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private lateinit var branchProfileStore: BranchProfileStore
     private data class ProfileTabs(val tabs: List<WebView>, val privateTabs: List<Boolean>, val homeTabs: List<Boolean>, val guardIds: List<String>, val current: Int)
     private val profileTabStates = mutableMapOf<String, ProfileTabs>()
+    private fun profileStateKey(): String = "$activeProfileId::$activeWorkspace"
+    private fun branchTabsKey(): String = "open_tabs_state_${activeWorkspace.lowercase().replace(Regex("[^a-z0-9]+"), "_")}"
+    private fun branchCurrentTabKey(): String = "open_tabs_current_${activeWorkspace.lowercase().replace(Regex("[^a-z0-9]+"), "_")}"
     private var chromeVisible = true
     private var chromeManuallyHidden = false
     private var splitMode = false
@@ -172,7 +175,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (!::host.isInitialized || !host.isAttachedToWindow) return
         persistProfileTabs()
         tabs.forEach { runCatching { it.onPause() } }
-        profileTabStates[activeProfileId] = ProfileTabs(
+        profileTabStates[profileStateKey()] = ProfileTabs(
             tabs.toList(), tabPrivate.toList(), tabHome.toList(), tabGuardIds.toList(), current
         )
         host.removeAllViews()
@@ -183,7 +186,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         profileSelectionStage = 0
         buildUi()
         showBrandSplash()
-        val saved = profileTabStates.remove(activeProfileId)
+        val saved = profileTabStates.remove(profileStateKey())
         if (saved != null) {
             tabs.addAll(saved.tabs)
             tabPrivate.addAll(saved.privateTabs)
@@ -692,12 +695,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 if (url != null) array.put(org.json.JSONObject().put("url",url).put("home",tabHome.getOrNull(index)==true))
             }
         }
-        prefs.edit().putString("open_tabs_state",array.toString())
-            .putInt("open_tabs_current",current.coerceAtLeast(0)).apply()
+        prefs.edit().putString(branchTabsKey(), array.toString())
+            .putInt(branchCurrentTabKey(), current.coerceAtLeast(0)).apply()
     }
 
     private fun restoreProfileTabs() {
-        val raw = prefs.getString("open_tabs_state",null)
+        val legacy = if (activeWorkspace.equals("Personal", true)) prefs.getString("open_tabs_state", null) else null
+        val raw = prefs.getString(branchTabsKey(), legacy)
         if (raw.isNullOrBlank()) { addTab("ezflexz://home"); return }
         val saved = runCatching { org.json.JSONArray(raw) }.getOrNull()
         if (saved == null || saved.length()==0) { addTab("ezflexz://home"); return }
@@ -708,7 +712,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             if (url=="ezflexz://home" || url.startsWith("https://") || url.startsWith("http://")) addTab(url)
         }
         if (tabs.isEmpty()) addTab("ezflexz://home")
-        current=prefs.getInt("open_tabs_current",0).coerceIn(0,tabs.lastIndex)
+        current=prefs.getInt(branchCurrentTabKey(), prefs.getInt("open_tabs_current",0)).coerceIn(0,tabs.lastIndex)
         showActive()
     }
 
