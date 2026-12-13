@@ -1173,10 +1173,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             isFillViewport = true
             setBackgroundColor(Color.TRANSPARENT)
             clipToPadding = false
-            setOnScrollChangeListener { _, _, y, _, oldY ->
-                if (y > oldY + dp(8)) setChromeVisible(false)
-                else if (y < oldY - dp(8)) setChromeVisible(true)
-            }
+            // Keep the Home viewport and browser chrome stable while scrolling.
+            // Auto-hiding the bars changes the available viewport height and
+            // causes the Home content to jump as the scroll position is recalculated.
         }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
