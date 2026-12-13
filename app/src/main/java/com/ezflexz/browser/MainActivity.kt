@@ -288,9 +288,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
                 val avatar = ImageView(this).apply {
                     val photo = meta.optString("photo")
-                    if (photo.isNotBlank()) runCatching { setImageURI(Uri.parse(photo)) }.onFailure { setImageResource(R.drawable.ic_branch) }
-                    else setImageResource(R.drawable.ic_branch)
-                    imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                    if (photo.isNotBlank()) {
+                        runCatching { setImageURI(Uri.parse(photo)); imageTintList = null }
+                            .onFailure { setImageResource(R.drawable.ic_branch); imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE) }
+                    } else {
+                        setImageResource(R.drawable.ic_branch)
+                        imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                    }
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     background = rounded(Color.parseColor("#292929"), 999f)
                     clipToOutline = true
