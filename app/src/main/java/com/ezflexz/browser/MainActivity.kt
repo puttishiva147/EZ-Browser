@@ -750,29 +750,117 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun showTabs() {
         if (tabs.isEmpty()) return
-        val labels = tabs.mapIndexed { i, web ->
-            (if (tabPrivate[i]) "PRIVATE · " else "TAB " + (i + 1) + " · ") +
-                (if (branchGuard.isProtected("tab:" + tabGuardIds[i])) "🔒 " else "") +
-                (web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab")
-        }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Your tabs · " + tabs.size).setItems(labels) { _, index ->
-            val protected = branchGuard.isProtected("tab:" + tabGuardIds[index])
-            val actions = arrayOf("Switch to tab", if (protected) "Change tab password / PIN / fingerprint" else "Set tab password / PIN / fingerprint",
-                "Remove tab lock", "Close tab")
-            AlertDialog.Builder(this).setTitle(labels[index]).setItems(actions) { _, action ->
-                val scope = "tab:" + tabGuardIds[index]
-                when (action) {
-                    0 -> switchToTab(index)
-                    1 -> configureTabProtection(index)
-                    2 -> removeTabProtection(index)
-                    3 -> closeTabAt(index)
+        val dialog = android.app.Dialog(this)
+        val page = LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(16),dp(16),dp(12))
+            setBackgroundColor(background())
+        }
+        val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+        header.addView(TextView(this).apply {
+            text="Your tabs  ·  ${tabs.size}/$MAX_TABS"; textSize=20f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg)
+        },LinearLayout.LayoutParams(0,dp(46),1f))
+        header.addView(TextView(this).apply {
+            text="＋"; textSize=24f; gravity=Gravity.CENTER; setTextColor(accent); minWidth=dp(42)
+            setOnClickListener { dialog.dismiss(); addTab("ezflexz://home") }
+        })
+        page.addView(header)
+        page.addView(TextView(this).apply {
+            text="Long-press ≡ to reorder · swipe a tab left to close"
+            textSize=10f; setTextColor(muted); setPadding(dp(2),0,0,dp(12))
+        })
+        val list=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+        fun renderRows() {
+            list.removeAllViews()
+            tabs.forEachIndexed { index, web ->
+                val row=LinearLayout(this).apply {
+                    orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
+                    setPadding(dp(10),dp(8),dp(8),dp(8)); background=rounded(if(index==current) chipColor() else surfaceColor(),16f)
+                    tag=index
                 }
-            }.setNegativeButton("Cancel", null).show()
-        }.setNeutralButton(if (recentlyClosedTabs.isEmpty()) "New tab" else "Restore closed tab") { _, _ ->
-            if (recentlyClosedTabs.isEmpty()) addTab("ezflexz://home") else {
-                val url = recentlyClosedTabs.removeAt(recentlyClosedTabs.lastIndex); addTab(url)
+                val grip=TextView(this).apply {
+                    text="≡"; textSize=22f; setTextColor(muted); gravity=Gravity.CENTER
+                    minWidth=dp(38); contentDescription="Drag to reorder tab"
+                    setOnLongClickListener {
+                        val clip=android.content.ClipData.newPlainText("tab-index",index.toString())
+                        if(Build.VERSION.SDK_INT>=24) startDragAndDrop(clip,View.DragShadowBuilder(this),index,0)
+                        else @Suppress("DEPRECATION") startDrag(clip,View.DragShadowBuilder(this),index,0)
+                        true
+                    }
+                }
+                row.addView(grip,LinearLayout.LayoutParams(dp(40),dp(48)))
+                val title=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER_VERTICAL }
+                title.addView(TextView(this).apply {
+                    text=(if(tabPrivate[index]) "PRIVATE  ·  " else "")+(web.title?.takeIf{it.isNotBlank()}?:web.url?:"New tab")
+                    textSize=12f; setTextColor(fg); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END
+                })
+                title.addView(TextView(this).apply {
+                    text=if(branchGuard.isProtected("tab:"+tabGuardIds[index])) "Protected tab" else web.url?.let{Uri.parse(it).host}?: "Start page"
+                    textSize=9f; setTextColor(muted); maxLines=1
+                })
+                row.addView(title,LinearLayout.LayoutParams(0,dp(48),1f))
+                row.addView(TextView(this).apply {
+                    text="•••"; textSize=17f; gravity=Gravity.CENTER; setTextColor(accent); minWidth=dp(42)
+                    setOnClickListener {
+                        val protected=branchGuard.isProtected("tab:"+tabGuardIds[index])
+                        val actions=arrayOf("Switch to tab",if(protected)"Change tab password / PIN / fingerprint" else "Set tab password / PIN / fingerprint","Remove tab lock","Close tab")
+                        AlertDialog.Builder(this@MainActivity).setTitle("Tab ${index+1}").setItems(actions){_,action->
+                            when(action){0-> {dialog.dismiss();switchToTab(index)};1->{dialog.dismiss();configureTabProtection(index)};2->{dialog.dismiss();removeTabProtection(index)};3->{closeTabAt(index);if(tabs.isEmpty())dialog.dismiss() else renderRows()}}
+                        }.setNegativeButton("Cancel",null).show()
+                    }
+                })
+                row.setOnClickListener { dialog.dismiss(); switchToTab(index) }
+                row.setOnDragListener { _,event ->
+                    when(event.action) {
+                        android.view.DragEvent.ACTION_DRAG_STARTED -> event.clipDescription?.hasMimeType("text/plain")==true
+                        android.view.DragEvent.ACTION_DROP -> {
+                            val from=event.localState as? Int ?: event.clipData.getItemAt(0).text.toString().toIntOrNull() ?: -1
+                            moveTab(from,index); renderRows(); true
+                        }
+                        else -> true
+                    }
+                }
+                var downX=0f
+                row.setOnTouchListener { view,event ->
+                    when(event.action) {
+                        android.view.MotionEvent.ACTION_DOWN -> {downX=event.x;false}
+                        android.view.MotionEvent.ACTION_UP -> {
+                            val delta=event.x-downX
+                            if(delta < -dp(70)) { closeTabAt(index); if(tabs.isEmpty())dialog.dismiss() else renderRows(); true } else false
+                        }
+                        else -> false
+                    }
+                }
+                list.addView(row,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(7) })
             }
-        }.setPositiveButton("Done", null).show()
+        }
+        renderRows()
+        val scroll=ScrollView(this).apply { addView(list) }
+        page.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        val footer=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+        footer.addView(TextView(this).apply {
+            text=if(recentlyClosedTabs.isEmpty()) "＋ New tab" else "↶ Restore closed"
+            textSize=11f; setTextColor(accent); setPadding(dp(8),dp(12),dp(8),dp(8))
+            setOnClickListener {
+                dialog.dismiss()
+                if(recentlyClosedTabs.isEmpty()) addTab("ezflexz://home")
+                else addTab(recentlyClosedTabs.removeAt(recentlyClosedTabs.lastIndex))
+            }
+        },LinearLayout.LayoutParams(0,-2,1f))
+        footer.addView(TextView(this).apply { text="DONE"; textSize=11f; setTextColor(muted); setPadding(dp(14),dp(12),dp(8),dp(8)); setOnClickListener{dialog.dismiss()} })
+        page.addView(footer)
+        dialog.setContentView(page)
+        dialog.show()
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels*0.94f).toInt(),(resources.displayMetrics.heightPixels*0.78f).toInt())
+    }
+
+    private fun moveTab(from: Int, to: Int) {
+        if(from !in tabs.indices || to !in tabs.indices || from==to) return
+        fun <T> MutableList<T>.moveItem(source:Int,destination:Int) { val item=removeAt(source);add(destination.coerceIn(0,size),item) }
+        tabs.moveItem(from,to);tabPrivate.moveItem(from,to);tabHome.moveItem(from,to);tabGuardIds.moveItem(from,to)
+        current=when { current==from -> to; from<to && current in (from+1)..to -> current-1; to<from && current in to until from -> current+1; else -> current }
+        if(splitFirst==from) splitFirst=to else if(from<splitFirst && splitFirst<=to) splitFirst-- else if(to<=splitFirst && splitFirst<from) splitFirst++
+        if(splitSecond==from) splitSecond=to else if(from<splitSecond && splitSecond<=to) splitSecond-- else if(to<=splitSecond && splitSecond<from) splitSecond++
+        showActive()
     }
 
     private fun switchToTab(index: Int) {
