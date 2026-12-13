@@ -431,7 +431,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(11),0,0,0) }
         titleText=TextView(this).apply { text="EZ Browser"; textSize=17f; setTextColor(textColor()); typeface=Typeface.create("sans-serif-medium", Typeface.NORMAL); maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
         info.addView(titleText)
-        info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brandHeader.addView(info,LinearLayout.LayoutParams(0,-2,1f))
         top.addView(brandHeader)
         val bar=LinearLayout(this).apply {
@@ -1058,12 +1057,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         private val count=34
         private val x=FloatArray(count) { i -> ((i*37+13)%101)/100f }
         private val y=FloatArray(count) { i -> ((i*61+7)%103)/103f }
-        private val radius=FloatArray(count) { i -> dp(2).toFloat() + (i%5)*dp(1).toFloat() }
-        private val speed=FloatArray(count) { i -> 0.004f + (i%6)*0.00115f }
+        private val radius=FloatArray(count) { i -> dp(9 + (i%5)*5).toFloat() }
+        private val speed=FloatArray(count) { i -> 0.0018f + (i%6)*0.00055f }
         private val phase=FloatArray(count) { i -> i*0.83f }
         private val shades=intArrayOf(
-            Color.rgb(82,82,82), Color.rgb(104,104,104),
-            Color.rgb(62,62,62), Color.rgb(90,90,90)
+            Color.rgb(255,72,125), Color.rgb(62,165,255),
+            Color.rgb(166,105,255), Color.rgb(255,177,66),
+            Color.rgb(48,218,185), Color.rgb(255,95,205), Color.rgb(255,220,92)
         )
         private var attached=false
         private val start=SystemClock.uptimeMillis()
@@ -1088,8 +1088,16 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 val px=x[i]*width+drift
                 val py=((y[i]*height+elapsed*speed[i])%(height+dp(20)))-dp(10)
                 paint.color=shades[i%shades.size]
-                paint.alpha=if(i%4==0) 88 else 58
+                paint.style=Paint.Style.FILL
+                paint.alpha=30
+                paint.setShadowLayer(dp(16).toFloat(), 0f, 0f, shades[i%shades.size])
                 canvas.drawCircle(px,py,radius[i],paint)
+                paint.clearShadowLayer()
+                paint.style=Paint.Style.STROKE
+                paint.strokeWidth=dp(1).toFloat()
+                paint.alpha=76
+                canvas.drawCircle(px,py,radius[i],paint)
+                paint.style=Paint.Style.FILL
             }
             if(attached) postInvalidateDelayed(48L)
         }
