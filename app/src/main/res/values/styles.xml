@@ -5,6 +5,12 @@
         <item name="windowSplashScreenAnimationDuration">1200</item>
         <item name="postSplashScreenTheme">@style/EZflexzTheme</item>
     </style>
+    <style name="EZBrowserStartingThemeDark" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#12163A</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_ez_browser_splash_dark</item>
+        <item name="windowSplashScreenAnimationDuration">1200</item>
+        <item name="postSplashScreenTheme">@style/EZflexzTheme</item>
+    </style>
     <style name="EZflexzTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#FFFFFF</item>
