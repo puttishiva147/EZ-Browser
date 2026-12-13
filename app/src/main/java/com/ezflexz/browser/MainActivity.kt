@@ -977,7 +977,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             return
         }
         val showingHome = tabHome.getOrNull(current) == true
-        brandHeader.visibility = if (showingHome) View.VISIBLE else View.GONE
+        // Native Home owns its own header; hide the empty browser chrome strip on Home.
+        top.visibility = if (showingHome) View.GONE else View.VISIBLE
+        brandHeader.visibility = if (showingHome) View.GONE else View.VISIBLE
         addressBar.visibility = if (showingHome) View.GONE else View.VISIBLE
         progressBar.visibility = if (showingHome) View.GONE else View.VISIBLE
         if (showingHome) {
@@ -1019,7 +1021,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(14), dp(20), dp(30))
+            setPadding(dp(20), dp(3), dp(20), dp(30))
         }
         fun label(value: String, size: Float, color: Int = foreground, bold: Boolean = false) =
             TextView(this).apply {
@@ -1051,6 +1053,22 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             marginStart = dp(9)
         })
         val branchMetaTop = branchMeta(activeProfileId, activeWorkspace)
+        val branchAvatar = ImageView(this).apply {
+            val photo = branchMetaTop.optString("photo")
+            if (photo.isNotBlank()) {
+                runCatching { setImageURI(Uri.parse(photo)); imageTintList = null }
+                    .onFailure { setImageResource(R.drawable.ic_branch); imageTintList = android.content.res.ColorStateList.valueOf(foreground) }
+            } else {
+                setImageResource(R.drawable.ic_branch)
+                imageTintList = android.content.res.ColorStateList.valueOf(foreground)
+            }
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = rounded(Color.parseColor("#202020"), 999f)
+            clipToOutline = true
+            contentDescription = "Edit branch avatar"
+            setOnClickListener { showEditBranchProfile(activeProfileId, activeWorkspace) }
+        }
+        homeHeader.addView(branchAvatar, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(7) })
         val branchTop = TextView(this).apply {
             text = branchMetaTop.optString("name", activeWorkspace)
             textSize = 10f
@@ -1063,7 +1081,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 setStroke(dp(1), Color.parseColor("#383838"))
             }
             contentDescription = "Current branch: " + branchMetaTop.optString("name", activeWorkspace)
-            setOnClickListener { workspaceDialog() }
+            setOnClickListener { showEntryChooser() }
         }
         homeHeader.addView(branchTop, LinearLayout.LayoutParams(-2, dp(36)).apply { marginEnd = dp(7) })
         val hideChrome = TextView(this).apply {
@@ -1202,7 +1220,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         scroll.addView(body)
         return FrameLayout(this).apply {
             setBackgroundColor(page)
-            addView(HomeParticleLayer(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
             addView(scroll, FrameLayout.LayoutParams(-1, -1))
         }
     }
