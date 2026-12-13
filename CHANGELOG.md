@@ -3,6 +3,10 @@
 Notable changes to EZ Browser.
 
 ## Unreleased
+- Rebuilt the native home search row with a vertically centered single-line editable query field and a centered Go action.
+- Added a lightweight 34-particle floating background layer with varied sizes and muted charcoal/indigo tones.
+- Aligned the main address field text, hint and cursor vertically within the toolbar.
+- Bumped Android version to 1.2.2 (version code 5).
 - Added a 1.8-second branded gradient splash with a centered EZ mark, fade/scale animation and “From EZflexz” signature.
 - Added a Desktop site On/Off shortcut directly in the main browser menu.
 - Corrected adaptive launcher foreground alignment and safe-zone sizing.
