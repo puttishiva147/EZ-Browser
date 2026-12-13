@@ -19,6 +19,8 @@ import android.view.inputmethod.EditorInfo
 import android.webkit.*
 import android.widget.*
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Animatable
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import android.view.ViewGroup
 import android.os.Build
 import android.view.WindowInsets
@@ -91,34 +93,93 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun textColor(): Int = fg
 
     private fun showBrandSplash() {
-        val overlay = FrameLayout(this).apply { setBackgroundColor(background()); isClickable = true }
+        val splashBg = if (isDark) Color.rgb(18, 22, 58) else Color.WHITE
+        val splashFg = if (isDark) Color.WHITE else Color.rgb(18, 22, 58)
+        val overlay = FrameLayout(this).apply { setBackgroundColor(splashBg); isClickable = true }
         val splashBrand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            addView(ImageView(this@MainActivity).apply {
-                setImageResource(R.drawable.ic_browser_mark)
+            val mark = ImageView(this@MainActivity).apply {
+                setImageResource(if (isDark) R.drawable.avd_ez_browser_splash_dark else R.drawable.avd_ez_browser_splash)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = "EZ Browser logo"
-            }, LinearLayout.LayoutParams(dp(92), dp(92)))
+            }
+            addView(mark, LinearLayout.LayoutParams(dp(116), dp(116)))
+            (mark.drawable as? Animatable)?.start()
             addView(TextView(this@MainActivity).apply {
-                text = "EZ Browser"; textSize = 24f; typeface = Typeface.create("sans-serif-semibold", Typeface.NORMAL)
-                setTextColor(fg); gravity = Gravity.CENTER; setPadding(0, dp(16), 0, dp(4))
+                text = "EZ Browser"; textSize = 27f; typeface = Typeface.create("sans-serif-bold", Typeface.NORMAL)
+                setTextColor(splashFg); gravity = Gravity.CENTER; setPadding(0, dp(15), 0, dp(5))
+                letterSpacing = -.025f
             })
             addView(TextView(this@MainActivity).apply {
-                text = "A better way to explore"; textSize = 11f; letterSpacing = .08f
-                setTextColor(muted); gravity = Gravity.CENTER
+                text = "Browse beyond."; textSize = 12f; letterSpacing = .08f
+                setTextColor(if (isDark) Color.rgb(190, 195, 220) else Color.rgb(100, 105, 130)); gravity = Gravity.CENTER
             })
         }
         overlay.addView(splashBrand, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        val credit = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(TextView(this@MainActivity).apply {
+                text = "From "; textSize = 12f; setTextColor(if (isDark) Color.rgb(170, 175, 200) else Color.rgb(130, 130, 140))
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "EZflexz"; textSize = 12f; setTextColor(if (isDark) Color.rgb(210, 213, 230) else Color.rgb(90, 90, 105))
+                typeface = Typeface.create("sans-serif-bold", Typeface.NORMAL)
+            })
+        }
+        overlay.addView(credit, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(34) + systemGestureBottomInset
+        })
         host.addView(overlay, FrameLayout.LayoutParams(-1, -1))
-        overlay.alpha = 0f
-        overlay.animate().alpha(1f).setDuration(300).withEndAction {
-            securityHandler.postDelayed({
-                overlay.animate().alpha(0f).setDuration(180).withEndAction {
-                    (overlay.parent as? ViewGroup)?.removeView(overlay)
-                }.start()
-            }, 520)
-        }.start()
+        val animationDuration = 1200L
+        securityHandler.postDelayed({
+            overlay.animate().alpha(0f).setDuration(100).withEndAction {
+                (overlay.parent as? ViewGroup)?.removeView(overlay)
+                requestPostNotificationsAfterSplash()
+            }.start()
+        }, animationDuration)
+    }
+
+    private fun createNotificationChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        manager.createNotificationChannel(android.app.NotificationChannel(
+            "downloads", "Downloads", android.app.NotificationManager.IMPORTANCE_DEFAULT
+        ).apply { description = "Download completion updates from EZ Browser" })
+        manager.createNotificationChannel(android.app.NotificationChannel(
+            "general", "General", android.app.NotificationManager.IMPORTANCE_DEFAULT
+        ).apply { description = "Important updates from EZ Browser" })
+    }
+
+    private fun requestPostNotificationsAfterSplash() {
+        if (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val alreadyAsked = prefs.getBoolean("notification_permission_asked", false)
+        if (alreadyAsked && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            AlertDialog.Builder(this)
+                .setTitle("Notifications are off")
+                .setMessage("You can enable EZ Browser notifications in Android settings to receive download updates.")
+                .setPositiveButton("Open settings") { _, _ ->
+                    startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+                }
+                .setNegativeButton("Not now", null)
+                .show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Allow download notifications?")
+            .setMessage("EZ Browser can notify you when a download finishes. You can change this anytime in Android settings.")
+            .setPositiveButton("Continue") { _, _ ->
+                prefs.edit().putBoolean("notification_permission_asked", true).apply()
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 701)
+            }
+            .setNegativeButton("Not now") { _, _ ->
+                prefs.edit().putBoolean("notification_permission_asked", true).apply()
+            }
+            .show()
     }
 
     private fun aboutDialog() {
@@ -154,12 +215,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         val savedDarkMode = applicationContext
             .getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
             .getBoolean("dark", true)
         setTheme(if (savedDarkMode) R.style.EZflexzTheme else R.style.EZflexzLightTheme)
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
+        createNotificationChannels()
         branchGuard = BranchGuardStore(this)
         isDark = prefs.getBoolean("dark", true)
         accent = if (isDark) Color.WHITE else Color.BLACK
@@ -286,8 +349,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         address=EditText(this).apply { hint="Search or enter website";setHintTextColor(muted);setTextColor(textColor());textSize=14f;isSingleLine=true;imeOptions=EditorInfo.IME_ACTION_GO;setPadding(dp(6),0,dp(4),0);background=null }
         address.setOnEditorActionListener{_,act,_->if(act==EditorInfo.IME_ACTION_GO||act==EditorInfo.IME_ACTION_DONE){navigate(address.text.toString());true}else false}
         address.minHeight=dp(48)
-        bar.addView(address,LinearLayout.LayoutParams(0,dp(46),1f))
-        bar.addView(FrameLayout(this).apply {
+        addressBarContainer.addView(address,LinearLayout.LayoutParams(0,dp(46),1f))
+        addressBarContainer.addView(FrameLayout(this).apply {
             background = rounded(surfaceSubtle(), 999f)
             isClickable = true; isFocusable = true
             contentDescription = "Reload page"
@@ -763,7 +826,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == webPermissionRequestCode) {
+        if (requestCode == 701) {
+            prefs.edit().putBoolean("notification_permission_asked", true).apply()
+        } else if (requestCode == webPermissionRequestCode) {
             val request = pendingWebPermission ?: return
             pendingWebPermission = null
             val allGranted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
