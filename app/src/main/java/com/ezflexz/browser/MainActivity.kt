@@ -157,71 +157,93 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun showBrandSplash() {
         val decor = window.decorView as? ViewGroup ?: return
+
+        // Keep the splash in the original dark visual language and reuse the
+        // exact launcher mark. This overlay is only a startup animation.
         val overlay = FrameLayout(this).apply {
             isClickable = true
             isFocusable = true
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    Color.parseColor("#07152F"),
-                    Color.parseColor("#183D83"),
-                    Color.parseColor("#392B78"),
-                    Color.parseColor("#21183D")
-                )
-            )
+            setBackgroundColor(Color.parseColor("#07090F"))
+            alpha = 1f
             elevation = dp(24).toFloat()
         }
 
-        // A restrained warm glow adds depth without competing with the original mark.
-        val glow = View(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0x38FF985C, 0x00FF985C)
-            ).apply { shape = GradientDrawable.OVAL }
-            alpha = 0.8f
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(24), dp(24), dp(24))
         }
-        overlay.addView(glow, FrameLayout.LayoutParams(dp(210), dp(210), Gravity.TOP or Gravity.END).apply {
-            topMargin = dp(110); marginEnd = -dp(82)
-        })
 
+        val markStage = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#101827"))
+                setStroke(dp(1), Color.parseColor("#263B5B"))
+            }
+            alpha = 0f
+            scaleX = 0.78f
+            scaleY = 0.78f
+        }
         val mark = ImageView(this).apply {
             setImageResource(R.drawable.ic_launcher_foreground)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "EZ Browser"
-            alpha = 0f
-            scaleX = 0.88f
-            scaleY = 0.88f
+            contentDescription = "EZ Browser official logo"
         }
-        overlay.addView(mark, FrameLayout.LayoutParams(dp(144), dp(144), Gravity.CENTER))
+        markStage.addView(mark, FrameLayout.LayoutParams(dp(116), dp(116), Gravity.CENTER))
+        content.addView(markStage, LinearLayout.LayoutParams(dp(152), dp(152)))
 
         val brand = TextView(this).apply {
             text = "From EZflexz"
-            textSize = 13f
-            letterSpacing = 0.08f
-            setTextColor(Color.parseColor("#DCE7FF"))
+            textSize = 14f
+            letterSpacing = 0.12f
+            setTextColor(Color.parseColor("#E7EDF7"))
             gravity = Gravity.CENTER
-            alpha = 0f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            alpha = 0f
+            translationY = dp(9).toFloat()
         }
-        overlay.addView(brand, FrameLayout.LayoutParams(-2, dp(36), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = dp(58)
+        content.addView(brand, LinearLayout.LayoutParams(-2, dp(34)).apply {
+            topMargin = dp(18)
         })
 
+        overlay.addView(content, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         decor.addView(overlay, ViewGroup.LayoutParams(-1, -1))
-        mark.animate().alpha(1f).scaleX(1f).scaleY(1f)
-            .setDuration(520).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-        brand.animate().alpha(1f).setStartDelay(260).setDuration(420).start()
+
+        markStage.animate()
+            .alpha(1f).scaleX(1.04f).scaleY(1.04f)
+            .setDuration(620)
+            .setInterpolator(android.view.animation.OvershootInterpolator(0.75f))
+            .withEndAction {
+                markStage.animate().scaleX(1f).scaleY(1f)
+                    .setDuration(180)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator())
+                    .start()
+            }
+            .start()
+
+        brand.animate()
+            .alpha(1f).translationY(0f)
+            .setStartDelay(260)
+            .setDuration(460)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
 
         val dismiss = Runnable {
-            overlay.animate().alpha(0f).setDuration(220)
-                .setInterpolator(android.view.animation.AccelerateInterpolator())
+            brand.animate().alpha(0f).translationY(-dp(5).toFloat()).setDuration(150).start()
+            markStage.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f)
+                .setDuration(180)
                 .withEndAction {
-                    (overlay.parent as? ViewGroup)?.removeView(overlay)
-                    splashDismissRunnable = null
-                }.start()
+                    overlay.animate().alpha(0f).setDuration(160)
+                        .withEndAction {
+                            (overlay.parent as? ViewGroup)?.removeView(overlay)
+                            splashDismissRunnable = null
+                        }
+                        .start()
+                }
+                .start()
         }
         splashDismissRunnable = dismiss
-        overlay.postDelayed(dismiss, 1580L)
+        overlay.postDelayed(dismiss, 1750L)
     }
 
     private fun persistProfileTabs() {
