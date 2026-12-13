@@ -30,6 +30,8 @@ import androidx.webkit.WebViewFeature
 import androidx.core.content.ContextCompat
 import java.util.UUID
 
+private data class HomeParticle(val x: Float, val y: Float, val radius: Float, val speed: Float, val alpha: Int)
+
 class MainActivity : androidx.fragment.app.FragmentActivity() {
     // Semantic theme tokens: all native browser surfaces derive from one light/dark palette.
     private val fg: Int get() = if (isDark) Color.WHITE else Color.BLACK
@@ -974,11 +976,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     /** Subtle animated ambient particles for the native Home surface. */
     private inner class HomeParticleView(context: Context) : View(context) {
-        private data class Particle(val x: Float, val y: Float, val radius: Float, val speed: Float, val alpha: Int)
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         private val particles = (0 until 34).map { i ->
             val random = java.util.Random(4100L + i * 97L)
-            Particle(random.nextFloat(), random.nextFloat(), 1.1f + random.nextFloat() * 1.8f,
+            HomeParticle(random.nextFloat(), random.nextFloat(), 1.1f + random.nextFloat() * 1.8f,
                 .012f + random.nextFloat() * .025f, 20 + random.nextInt(35))
         }
         private var phase = 0f
