@@ -178,9 +178,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             gravity = Gravity.CENTER
             alpha = 0f
             translationY = dp(10).toFloat()
-            setPadding(0, dp(18), 0, 0)
+            includeFontPadding = false
+            setPadding(0, dp(10), 0, dp(5))
         }
-        stack.addView(from, LinearLayout.LayoutParams(-1, dp(25)))
+        stack.addView(from, LinearLayout.LayoutParams(-1, dp(34)))
         val brand = TextView(this).apply {
             text = "EZFLEXZ"
             textSize = 21f
@@ -557,6 +558,28 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
+    private fun attachNavigationOverlay() {
+        if (!::host.isInitialized || !::bottom.isInitialized) return
+        (bottom.parent as? ViewGroup)?.removeView(bottom)
+        val navRevealZone = View(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            isClickable = true
+            contentDescription = "Show navigation bar"
+            setOnClickListener { revealNavigationBar() }
+        }
+        host.addView(navRevealZone, FrameLayout.LayoutParams(-1, dp(20), Gravity.BOTTOM))
+        host.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            leftMargin = dp(18); rightMargin = dp(18); bottomMargin = dp(18)
+        })
+        bottom.bringToFront()
+        if (bottom.visibility != View.VISIBLE) {
+            bottom.alpha = 1f
+            bottom.translationY = 0f
+            bottom.visibility = View.VISIBLE
+        }
+        scheduleNavigationAutoHide()
+    }
+
     private fun attachChromeReveal() {
         if (!::chromeReveal.isInitialized) return
         (chromeReveal.parent as? ViewGroup)?.removeView(chromeReveal)
@@ -800,6 +823,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             pane(splitSecond, 1f)
             host.addView(split, FrameLayout.LayoutParams(-1, -1))
             attachChromeReveal()
+            attachNavigationOverlay()
             address.setText(active()?.url ?: "")
             titleText.text = "Split view · 2 pages"
             return
@@ -811,11 +835,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (showingHome) {
             host.addView(buildNativeHome(), FrameLayout.LayoutParams(-1, -1))
             attachChromeReveal()
+            attachNavigationOverlay()
             address.setText("")
             titleText.text = ""
         } else active()?.let {
             host.addView(it, FrameLayout.LayoutParams(-1, -1))
             attachChromeReveal()
+            attachNavigationOverlay()
             it.alpha = 0.94f
             it.animate().alpha(1f).setDuration(140).start()
             address.setText(it.url ?: "")
