@@ -143,7 +143,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             backCallback = OnBackInvokedCallback { handleSystemBack() }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0, backCallback!!)
         }
-        restoreProfileTabs()
+        showEntryChooser()
     }
 
 
@@ -178,6 +178,100 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 (overlay.parent as? ViewGroup)?.removeView(overlay)
             }.start()
         }, 760L)
+    }
+
+
+    private fun showEntryChooser() {
+        val dialog = android.app.Dialog(this)
+        var chosenProfile = activeProfileId
+        var chosenBranch = "Personal"
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(18)); setBackgroundColor(Color.BLACK) }
+        val heading = TextView(this).apply { text = "EZ Browser"; textSize = 25f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
+        page.addView(heading)
+        page.addView(TextView(this).apply { text = "CHOOSE YOUR BROWSING SPACE"; textSize = 9f; letterSpacing = 1.3f; setTextColor(Color.GRAY); setPadding(0, dp(3), 0, dp(20)) })
+        page.addView(TextView(this).apply { text = "1. SELECT PROFILE"; textSize = 10f; letterSpacing = 1.1f; setTextColor(Color.GRAY); setPadding(0, 0, 0, dp(8)) })
+        val profileRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(profileRows)
+        page.addView(TextView(this).apply { text = "2. SELECT BRANCH"; textSize = 10f; letterSpacing = 1.1f; setTextColor(Color.GRAY); setPadding(0, dp(16), 0, dp(8)) })
+        val branchRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(ScrollView(this).apply { addView(branchRows) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, 0) }
+        val add = TextView(this).apply { text = "+ NEW BRANCH"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; background = rounded(Color.parseColor("#242424"), 15f); setPadding(dp(12), dp(15), dp(12), dp(15)) }
+        val go = TextView(this).apply { text = "CONTINUE"; textSize = 10f; setTextColor(Color.BLACK); gravity = Gravity.CENTER; background = rounded(Color.WHITE, 15f); setPadding(dp(12), dp(15), dp(12), dp(15)) }
+        footer.addView(add, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginEnd = dp(8) })
+        footer.addView(go, LinearLayout.LayoutParams(0, dp(50), 1f))
+        page.addView(footer)
+        fun profilePrefs(id: String) = if (id == "personal") getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE) else getSharedPreferences("ezflexz_browser_profile_$id", Context.MODE_PRIVATE)
+        fun renderBranches() {
+            branchRows.removeAllViews()
+            val names = (profilePrefs(chosenProfile).getStringSet("workspaces", setOf("Personal", "Work")) ?: setOf("Personal", "Work")).toMutableSet().apply { remove("Default"); add("Personal"); add("Work") }.sortedWith(compareBy<String> { it != "Personal" }.thenBy { it.lowercase() })
+            if (names.none { it == chosenBranch }) chosenBranch = "Personal"
+            names.forEach { branch ->
+                val selected = branch == chosenBranch
+                branchRows.addView(TextView(this).apply {
+                    text = (if (selected) "✓   " else "     ") + branch
+                    textSize = 14f; setTextColor(Color.WHITE); setPadding(dp(15), dp(16), dp(12), dp(16))
+                    background = rounded(if (selected) Color.parseColor("#343434") else Color.parseColor("#171717"), 15f)
+                    setOnClickListener { chosenBranch = branch; renderBranches() }
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+            }
+        }
+        fun renderProfiles() {
+            profileRows.removeAllViews()
+            profileStore.all().forEach { item ->
+                val selected = item.id == chosenProfile
+                profileRows.addView(TextView(this).apply {
+                    text = item.avatar + "   " + item.name + if (selected) "    ✓" else ""
+                    textSize = 14f; setTextColor(Color.WHITE); setPadding(dp(15), dp(13), dp(12), dp(13))
+                    background = rounded(if (selected) Color.parseColor("#343434") else Color.parseColor("#171717"), 15f)
+                    setOnClickListener { chosenProfile = item.id; chosenBranch = "Personal"; renderProfiles(); renderBranches() }
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+            }
+        }
+        add.setOnClickListener {
+            val create = android.app.Dialog(this)
+            val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(24), dp(22), dp(20)); setBackgroundColor(Color.BLACK) }
+            form.addView(TextView(this).apply { text = "Create a branch"; textSize = 23f; setTextColor(Color.WHITE) })
+            form.addView(TextView(this).apply { text = "A separate browsing space inside this profile."; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(8), 0, dp(18)) })
+            val field = EditText(this).apply { hint = "Branch name"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); isSingleLine = true; background = rounded(Color.parseColor("#202020"), 14f); setPadding(dp(14), dp(12), dp(14), dp(12)) }
+            form.addView(field, LinearLayout.LayoutParams(-1, dp(54)))
+            val save = TextView(this).apply { text = "CREATE BRANCH"; textSize = 11f; setTextColor(Color.BLACK); gravity = Gravity.CENTER; background = rounded(Color.WHITE, 14f); setPadding(dp(12), dp(15), dp(12), dp(15)) }
+            form.addView(save, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(16) })
+            create.setContentView(form); create.show(); create.window?.setBackgroundDrawableResource(android.R.color.transparent); create.window?.setLayout(-1, -1)
+            save.setOnClickListener {
+                val name = field.text.toString().trim().take(40)
+                val store = profilePrefs(chosenProfile)
+                val names = (store.getStringSet("workspaces", setOf("Personal", "Work")) ?: setOf("Personal", "Work")).toMutableSet()
+                if (name.isBlank() || names.any { it.equals(name, true) }) Toast.makeText(this, "Enter a unique branch name", Toast.LENGTH_SHORT).show()
+                else if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) Toast.makeText(this, "This WebView cannot isolate branch sessions", Toast.LENGTH_LONG).show()
+                else { names.add(name); store.edit().putStringSet("workspaces", names).apply(); chosenBranch = name; create.dismiss(); renderBranches() }
+            }
+        }
+        go.setOnClickListener {
+            dialog.dismiss()
+            val store = profilePrefs(chosenProfile)
+            if (chosenProfile != activeProfileId) {
+                activeProfileId = chosenProfile
+                profileStore.setActive(chosenProfile)
+                prefs = store
+                chromeManuallyHidden = prefs.getBoolean("chrome_manually_hidden", false)
+                isDark = prefs.getBoolean("dark", true)
+                accent = Color.WHITE
+                isDesktop = prefs.getBoolean("desktop", false)
+                searchEngine = prefs.getString("engine", "Google") ?: "Google"
+                homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
+            }
+            prefs = store
+            activeWorkspace = chosenBranch
+            prefs.edit().putString("workspace_active", chosenBranch).apply()
+            val scope = scopedBranch(chosenBranch)
+            if (branchGuard.isProtected(scope)) unlockProtectedScope(scope, "Unlock branch · " + chosenBranch) { restoreProfileTabs() }
+            else restoreProfileTabs()
+        }
+        renderProfiles(); renderBranches()
+        dialog.setContentView(page); dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(-1, -1)
     }
 
     private fun persistProfileTabs() {
@@ -243,9 +337,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             background = rounded(Color.parseColor("#161616"), 14f)
             elevation = dp(5).toFloat()
         }
-        brandHeader.addView(logo,LinearLayout.LayoutParams(dp(36),dp(36)))
+        brandHeader.addView(logo,LinearLayout.LayoutParams(dp(42),dp(42)))
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(11),0,0,0) }
-        titleText=TextView(this).apply { text="EZ Browser"; textSize=14f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
+        titleText=TextView(this).apply { text="EZ Browser"; textSize=17f; setTextColor(textColor()); typeface=Typeface.create("sans-serif-medium", Typeface.NORMAL); maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brandHeader.addView(info,LinearLayout.LayoutParams(0,-2,1f))
@@ -266,7 +360,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setPadding(dp(8), dp(8), dp(8), dp(8))
             setOnClickListener { setChromeVisible(false, userInitiated = true) }
         }
-        brandHeader.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
         brandHeader.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(fg); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(surfaceColor(),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
         top.addView(brandHeader)
         val bar=LinearLayout(this).apply {
@@ -347,7 +440,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             v.addView(iconHolder,LinearLayout.LayoutParams(dp(40),dp(36)))
             v.addView(TextView(this).apply {
                 text=if(t=="Tabs") "Tabs " + tabs.size else t
-                textSize=8.5f; gravity=Gravity.CENTER
+                textSize=8f; gravity=Gravity.CENTER
                 setTextColor(if(t=="Home") fg else muted)
                 maxLines=1; includeFontPadding=false
                 importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -1569,12 +1662,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 background = rounded(chipColor(), 999f)
                 addView(ImageView(this@MainActivity).apply {
                     setImageResource(icon)
-                    imageTintList = android.content.res.ColorStateList.valueOf(accent)
+                    imageTintList = android.content.res.ColorStateList.valueOf(muted)
                     contentDescription = title
                     scaleType = ImageView.ScaleType.CENTER_INSIDE
-                }, FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
+                }, FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER))
             }
-            row.addView(iconChip, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(11) })
+            row.addView(iconChip, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(11) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(TextView(this).apply { text = title; textSize = 13f; setTextColor(fg); typeface = Typeface.DEFAULT_BOLD })
             if (subtitle.isNotBlank()) labels.addView(TextView(this).apply { text = subtitle; textSize = 10f; setTextColor(muted) })
@@ -1586,7 +1679,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         item("Home", "Open your start page", R.drawable.ic_home) { openHome() }
         item("New tab", "Start a fresh tab", R.drawable.ic_add) { addTab("ezflexz://home") }
         item("Tabs & tab locks", tabs.size.toString() + " open · password, PIN or fingerprint", R.drawable.ic_tabs) { showTabs() }
-        item("EZ Side Panel", "Bookmarks, downloads, notes and tools", R.drawable.ic_side_panel) { sidePanelDialog() }
         section("Tools & privacy")
         item("Branches & branch locks", activeWorkspace + " · password, PIN or fingerprint", R.drawable.ic_branch) { workspaceDialog() }
         item("Split screen", "Browse two pages", R.drawable.ic_split) { configureSplitView() }
