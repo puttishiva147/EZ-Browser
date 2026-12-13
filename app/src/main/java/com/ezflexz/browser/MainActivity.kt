@@ -172,9 +172,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             background = rounded(surfaceSubtle(), 999f)
             elevation = dp(5).toFloat()
         }
-        brandRow.addView(logo,LinearLayout.LayoutParams(dp(36),dp(36)))
+        brandRow.addView(logo,LinearLayout.LayoutParams(dp(44),dp(44)))
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(11),0,0,0) }
-        titleText=TextView(this).apply { text="EZ Browser"; textSize=14f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
+        titleText=TextView(this).apply { text="EZ Browser"; textSize=17f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brandRow.addView(info,LinearLayout.LayoutParams(0,-2,1f))
@@ -237,58 +237,45 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(dp(7),dp(3),dp(7),dp(3)); background=rounded(if (isDark) Color.parseColor("#171717") else Color.WHITE,999f); elevation=dp(22).toFloat(); clipToOutline=true
+            setPadding(dp(5),dp(5),dp(5),dp(5)); background=rounded(if (isDark) Color.parseColor("#191B20") else Color.WHITE,999f); elevation=dp(24).toFloat(); clipToOutline=true
         }
         fun nav(g:String,t:String,fn:()->Unit) {
-            val iconRes = when (t) {
-                "Back" -> R.drawable.ic_back
-                "Forward" -> R.drawable.ic_forward
-                "Home" -> R.drawable.ic_home
-                "New tab" -> R.drawable.ic_add
-                "Tabs" -> R.drawable.ic_tabs
-                "Side panel" -> R.drawable.ic_side_panel
-                else -> R.drawable.ic_menu
+            val iconRes=when(t) {
+                "Back"->R.drawable.ic_back; "Forward"->R.drawable.ic_forward
+                "Home"->R.drawable.ic_home; "New tab"->R.drawable.ic_add
+                "Tabs"->R.drawable.ic_tabs; "Side panel"->R.drawable.ic_side_panel
+                else->R.drawable.ic_menu
             }
-            val v=LinearLayout(this).apply {
-                orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-                minimumHeight=dp(58); minimumWidth=dp(42); setPadding(dp(1),dp(4),dp(1),dp(4))
-                isClickable=true; isFocusable=true
-                contentDescription=t
+            val selected=t=="Home" && tabHome.getOrNull(current)==true
+            val v=FrameLayout(this).apply {
+                minimumHeight=dp(46); minimumWidth=dp(40); isClickable=true; isFocusable=true
+                contentDescription=if(t=="Tabs") "Tabs, ${tabs.size}" else t
                 background=rounded(Color.TRANSPARENT,999f)
                 setOnClickListener {
-                    if (prefs.getBoolean("haptics", true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
-                    animate().scaleX(.93f).scaleY(.93f).setDuration(65).withEndAction {
-                        animate().scaleX(1f).scaleY(1f).setDuration(105).start()
-                    }.start()
+                    if(prefs.getBoolean("haptics",true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                    animate().scaleX(.92f).scaleY(.92f).setDuration(55).withEndAction { animate().scaleX(1f).scaleY(1f).setDuration(100).start() }.start()
                     fn()
                 }
             }
-            val iconHolder=FrameLayout(this).apply {
-                background=rounded(if(t=="Home") surfaceIcon() else Color.TRANSPARENT,999f)
-                elevation=dp(2).toFloat()
+            val holder=FrameLayout(this).apply {
+                background=rounded(if(selected) surfaceActive() else Color.TRANSPARENT,999f)
+                elevation=if(selected) dp(3).toFloat() else 0f
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(iconRes)
+                    imageTintList=android.content.res.ColorStateList.valueOf(if(selected) fg else muted)
+                    scaleType=ImageView.ScaleType.CENTER_INSIDE
+                    importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },FrameLayout.LayoutParams(dp(22),dp(22),Gravity.CENTER))
             }
-            iconHolder.addView(ImageView(this).apply {
-                setImageResource(iconRes)
-                imageTintList = android.content.res.ColorStateList.valueOf(if (t == "Home") (if (isDark) Color.BLACK else Color.WHITE) else textColor())
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                scaleType=ImageView.ScaleType.CENTER_INSIDE
-            },FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER))
-            v.addView(iconHolder,LinearLayout.LayoutParams(dp(38),dp(34)))
-            v.addView(TextView(this).apply {
-                text=if(t=="Tabs") "Tabs " + tabs.size else t
-                textSize=8.5f; gravity=Gravity.CENTER
-                setTextColor(if(t=="Home") (if (isDark) Color.BLACK else Color.WHITE) else muted)
-                maxLines=1; includeFontPadding=false
-                importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(-1,dp(17)))
-            v.tag = t
+            v.addView(holder,FrameLayout.LayoutParams(dp(42),dp(42),Gravity.CENTER))
+            v.tag=t
             v.setOnLongClickListener { dragged ->
-                val clip = ClipData.newPlainText("EZ Browser navigation item", t)
-                if (Build.VERSION.SDK_INT >= 24) dragged.startDragAndDrop(clip, View.DragShadowBuilder(dragged), t, 0) else @Suppress("DEPRECATION") dragged.startDrag(clip, View.DragShadowBuilder(dragged), t, 0)
-                Toast.makeText(this, "Drag to another button to move it", Toast.LENGTH_SHORT).show()
-                true
+                val clip=ClipData.newPlainText("EZ Browser navigation item",t)
+                if(Build.VERSION.SDK_INT>=24) dragged.startDragAndDrop(clip,View.DragShadowBuilder(dragged),t,0)
+                else @Suppress("DEPRECATION") dragged.startDrag(clip,View.DragShadowBuilder(dragged),t,0)
+                Toast.makeText(this,"Drag to rearrange navigation",Toast.LENGTH_SHORT).show(); true
             }
-            bottom.addView(v,LinearLayout.LayoutParams(0,dp(58),1f))
+            bottom.addView(v,LinearLayout.LayoutParams(0,dp(48),1f))
         }
         nav("‹","Back"){active()?.let{if(it.canGoBack())it.goBack()}}
         nav("›","Forward"){active()?.let{if(it.canGoForward())it.goForward()}}
@@ -321,8 +308,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val navDock = FrameLayout(this).apply {
             setPadding(dp(20), dp(4), dp(20), dp(8)); clipChildren = false; clipToPadding = false
         }
-        navDock.addView(bottom, FrameLayout.LayoutParams(-1, dp(64), Gravity.CENTER))
-        root.addView(navDock, LinearLayout.LayoutParams(-1, dp(76)));setContentView(root)
+        navDock.addView(bottom, FrameLayout.LayoutParams(-1, dp(54), Gravity.CENTER))
+        root.addView(navDock, LinearLayout.LayoutParams(-1, dp(66)));setContentView(root)
         top.setOnClickListener { setChromeVisible(true) }
         host.setOnClickListener { setChromeVisible(true) }
     }
@@ -674,6 +661,22 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         showActive()
     }
 
+    private fun shortcutIcon(name: String, url: String): Int {
+        val key=(name+" "+url).lowercase()
+        return when {
+            "youtube" in key -> R.drawable.brand_youtube
+            "claude" in key -> R.drawable.brand_claude
+            "github" in key -> R.drawable.brand_github
+            "gmail" in key || "mail.google" in key -> R.drawable.brand_gmail
+            "google" in key -> R.drawable.brand_google
+            "chatgpt" in key || "openai" in key -> R.drawable.brand_openai
+            "drive" in key -> R.drawable.brand_drive
+            "vercel" in key -> R.drawable.brand_vercel
+            "netlify" in key -> R.drawable.brand_netlify
+            else -> R.drawable.ic_open_in_new
+        }
+    }
+
     private fun buildNativeHome(): View {
         val foreground = if (isDark) Color.WHITE else Color.BLACK
         val secondary = if (isDark) Color.parseColor("#B8B8B8") else Color.parseColor("#666666")
@@ -703,39 +706,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             rounded(if (isDark) Color.rgb(17,17,17) else Color.WHITE, radius).apply {
                 setStroke(dp(1), if (isDark) Color.rgb(54,54,54) else Color.rgb(220,220,220))
             }
-
-        // Compact identity row; the browser's live address bar remains available above the page.
-        val identity = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val mark = TextView(this).apply {
-            text = "EZ"
-            textSize = 22f
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD_ITALIC)
-            setTextColor(foreground)
-            gravity = Gravity.CENTER
-        }
-        identity.addView(ImageView(this).apply { setImageResource(R.drawable.ic_launcher_foreground); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "EZ Browser" }, LinearLayout.LayoutParams(dp(58), dp(52)))
-        val identityText = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), 0, 0, 0)
-        }
-        identityText.addView(label("EZ Browser", 22f, foreground, true))
-        identityText.addView(label("Fast  ·  Private  ·  Powerful", 11f, secondary))
-        identity.addView(identityText, LinearLayout.LayoutParams(0, -2, 1f))
-        val settings = TextView(this).apply {
-            text = "⚙"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(foreground)
-            background = rippleSurface(if (isDark) Color.rgb(22,22,22) else Color.WHITE, 999f)
-            setPadding(dp(11), dp(8), dp(11), dp(8))
-            contentDescription = "Personalize home screen"
-            setOnClickListener { homePersonalizeDialog() }
-        }
-        identity.addView(settings, LinearLayout.LayoutParams(dp(44), dp(44)))
-        body.addView(identity)
 
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val greeting = when (hour) {
@@ -796,7 +766,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             Dock("Drive", "https://drive.google.com", R.drawable.brand_drive),
             Dock("Add", "", R.drawable.ic_add)
         )
-        links.addAll(readPinnedShortcuts().map { Dock(it.first, it.second, R.drawable.ic_open_in_new) })
+        links.addAll(readPinnedShortcuts().map { Dock(it.first,it.second,shortcutIcon(it.first,it.second)) })
         val dockOrder = (prefs.getString("home_dock_order", "") ?: "").split("|").filter { it.isNotBlank() }
         val orderedLinks = links.sortedBy { item ->
             val at = dockOrder.indexOf(item.name)
@@ -814,7 +784,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
-                setPadding(dp(4), dp(10), dp(4), dp(8))
+                setPadding(dp(3), dp(4), dp(3), dp(4))
                 background = rippleSurface(Color.TRANSPARENT, 999f)
                 contentDescription = item.name
                 setOnClickListener {
@@ -851,27 +821,27 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             val circle = FrameLayout(this).apply {
-                background = glass(999f)
-                elevation = dp(2).toFloat()
+                background = rounded(if(isDark) Color.rgb(24,24,24) else Color.WHITE,999f)
+                elevation = dp(7).toFloat()
                 addView(ImageView(this@MainActivity).apply {
                     setImageResource(item.icon)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     imageTintList = if (item.name == "Add") android.content.res.ColorStateList.valueOf(foreground) else null
                     contentDescription = item.name
-                }, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
+                }, FrameLayout.LayoutParams(dp(27), dp(27), Gravity.CENTER))
             }
-            tile.addView(circle, LinearLayout.LayoutParams(dp(104), dp(104)))
+            tile.addView(circle, LinearLayout.LayoutParams(dp(54), dp(54)))
             tile.addView(label(item.name, 12f, foreground, true).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
-                setPadding(0, dp(8), 0, 0)
+                setPadding(0, dp(5), 0, 0)
             }, LinearLayout.LayoutParams(-1, -2))
             dock.addView(tile, android.widget.GridLayout.LayoutParams(
                 android.widget.GridLayout.spec(index / 3, 1f),
                 android.widget.GridLayout.spec(index % 3, 1f)
             ).apply {
                 width = 0
-                height = dp(142)
+                height = dp(86)
                 setMargins(dp(2), dp(2), dp(2), dp(2))
             })
         }
@@ -1463,17 +1433,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setOnClickListener { dialog.dismiss() }
         }, LinearLayout.LayoutParams(dp(42),dp(42)))
         page.addView(header)
-        data class Action(val title:String,val icon:String,val run:()->Unit)
+        data class Action(val title:String,val icon:Int,val run:()->Unit)
         val actions = listOf(
-            Action("New Tab","＋"){ addTab("ezflexz://home") },
-            Action("Private Tab","♧"){ addTab(homePage,true) },
-            Action("Branches","◇"){ workspaceDialog() },
-            Action("Bookmarks","♧"){ showSaved("bookmarks","Bookmarks") },
-            Action("History","◷"){ showSaved("history","History") },
-            Action("Downloads","↓"){ downloadsDialog() },
-            Action("Share","↗"){ active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,it),"Share page")) } },
-            Action("Find in Page","⌕"){ findOnPage() },
-            Action("Split View","▣"){ configureSplitView() }
+            Action("New Tab",R.drawable.ic_add){ addTab("ezflexz://home") },
+            Action("Private Tab",R.drawable.ic_shield){ addTab(homePage,true) },
+            Action("Branches",R.drawable.ic_branch){ workspaceDialog() },
+            Action("Bookmarks",R.drawable.ic_bookmark){ showSaved("bookmarks","Bookmarks") },
+            Action("History",R.drawable.ic_history){ showSaved("history","History") },
+            Action("Downloads",R.drawable.ic_download){ downloadsDialog() },
+            Action("Share",R.drawable.ic_share){ active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,it),"Share page")) } },
+            Action("Find in Page",R.drawable.ic_search){ findOnPage() },
+            Action("Split View",R.drawable.ic_split){ configureSplitView() }
         )
         val grid = android.widget.GridLayout(this).apply {
             columnCount = 3
@@ -1488,11 +1458,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 setPadding(dp(4),dp(8),dp(4),dp(8))
                 setOnClickListener { dialog.dismiss(); action.run() }
             }
-            val circle = TextView(this).apply {
-                text = action.icon; textSize = 26f; gravity = Gravity.CENTER
-                setTextColor(fg); background = rippleSurface(surfaceRaised(),999f)
+            val circle=FrameLayout(this).apply {
+                background=rounded(surfaceRaised(),999f); elevation=dp(4).toFloat()
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(action.icon); imageTintList=android.content.res.ColorStateList.valueOf(fg)
+                    scaleType=ImageView.ScaleType.CENTER_INSIDE
+                },FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER))
             }
-            cell.addView(circle, LinearLayout.LayoutParams(dp(72),dp(72)))
+            cell.addView(circle,LinearLayout.LayoutParams(dp(52),dp(52)))
             cell.addView(TextView(this).apply {
                 text = action.title; textSize = 10f; gravity = Gravity.CENTER
                 setTextColor(fg); maxLines = 2
@@ -1501,7 +1474,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             grid.addView(cell, android.widget.GridLayout.LayoutParams(
                 android.widget.GridLayout.spec(index/3,1f),
                 android.widget.GridLayout.spec(index%3,1f)
-            ).apply { width=0; height=dp(112) })
+            ).apply { width=0; height=dp(88) })
         }
         page.addView(grid)
         val settings = LinearLayout(this).apply {
@@ -1593,12 +1566,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         val quick=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
         listOf("Google" to "https://google.com","YouTube" to "https://youtube.com","GitHub" to "https://github.com","ChatGPT" to "https://chatgpt.com").forEach { (name,url) ->
-            val shortcut=TextView(this).apply {
-                text=name.take(1); textSize=17f; typeface=Typeface.DEFAULT_BOLD
-                gravity=Gravity.CENTER; setTextColor(fg); background=rippleSurface(surfaceRaised(),999f)
+            val shortcut=FrameLayout(this).apply {
+                background=rounded(surfaceRaised(),999f); elevation=dp(4).toFloat()
+                isClickable=true; isFocusable=true
                 setOnClickListener { dialog.dismiss(); if(tabs.isNotEmpty()){tabHome[current]=false;navigate(url)} }
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(shortcutIcon(name,url)); scaleType=ImageView.ScaleType.FIT_CENTER
+                },FrameLayout.LayoutParams(dp(24),dp(24),Gravity.CENTER))
             }
-            quick.addView(shortcut,LinearLayout.LayoutParams(0,dp(48),1f).apply { marginEnd=dp(6) })
+            quick.addView(shortcut,LinearLayout.LayoutParams(0,dp(46),1f).apply { marginEnd=dp(7) })
         }
         page.addView(quick)
         val scroll=ScrollView(this).apply { isFillViewport=false; addView(page) }
