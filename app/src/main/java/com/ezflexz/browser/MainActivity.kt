@@ -671,24 +671,27 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             if (t == "Home") {
-                val pill = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER
+                // Keep the active pill around the icon only. A horizontal "Home" pill
+                // is wider than one of six navigation slots on narrow phone screens,
+                // which squeezes the label into a vertical stack.
+                val pill = FrameLayout(this).apply {
                     background = rounded(Color.parseColor("#1E1E26"), 18f)
-                    setPadding(dp(10), 0, dp(10), 0)
-                    minimumHeight = dp(36)
                     contentDescription = "Home"
+                    addView(
+                        BrowserNavGlyph(this@MainActivity, t),
+                        FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)
+                    )
                 }
-                pill.addView(BrowserNavGlyph(this@MainActivity, t), LinearLayout.LayoutParams(dp(22), dp(22)))
-                pill.addView(TextView(this).apply {
+                item.addView(pill, LinearLayout.LayoutParams(dp(36), dp(36)))
+                item.addView(TextView(this).apply {
                     text = "Home"
                     textSize = 11f
+                    gravity = Gravity.CENTER
                     setTextColor(Color.WHITE)
+                    maxLines = 1
                     includeFontPadding = false
-                    setPadding(dp(5), 0, 0, 0)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                })
-                item.addView(pill, LinearLayout.LayoutParams(-2, dp(36)))
+                }, LinearLayout.LayoutParams(-1, dp(15)))
             } else {
                 item.addView(BrowserNavGlyph(this, t), LinearLayout.LayoutParams(dp(22), dp(22)))
                 item.addView(TextView(this).apply {
