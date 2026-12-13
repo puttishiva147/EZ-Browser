@@ -56,6 +56,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var isDark = true
     private var accent = Color.parseColor("#4B9BFF")
     private var activeWorkspace = "Default"
+    private var activeProfileId = "personal"
+    private lateinit var profileStore: BrowserProfileStore
+    private data class ProfileTabs(val tabs: List<WebView>, val privateTabs: List<Boolean>, val homeTabs: List<Boolean>, val guardIds: List<String>, val current: Int)
+    private val profileTabStates = mutableMapOf<String, ProfileTabs>()
     private var chromeVisible = true
     private var chromeManuallyHidden = false
     private var splitMode = false
@@ -111,7 +115,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefs = getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
+        profileStore = BrowserProfileStore(this)
+        activeProfileId = profileStore.activeId()
+        prefs = if (activeProfileId == "personal") getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE) else getSharedPreferences("ezflexz_browser_profile_$activeProfileId", Context.MODE_PRIVATE)
         chromeManuallyHidden = prefs.getBoolean("chrome_manually_hidden", false)
         branchGuard = BranchGuardStore(this)
         workspaceRepository = WorkspaceRepository(this)
@@ -181,6 +187,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brand.addView(info,LinearLayout.LayoutParams(0,-2,1f))
+        brand.addView(TextView(this).apply {
+            val profile = profileStore.get(activeProfileId)
+            text = "${profile.avatar} ${profile.name}"
+            textSize=11f; setTextColor(accent); maxWidth=dp(110); maxLines=1
+            ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER
+            setPadding(dp(8),dp(8),dp(8),dp(8)); background=rounded(surfaceColor(),14f)
+            minHeight=dp(40); contentDescription="Switch browser profile"
+            setOnClickListener { profileDialog() }
+        })
         val hideChrome = ImageView(this).apply {
             setImageResource(R.drawable.ic_visibility_off)
             imageTintList = android.content.res.ColorStateList.valueOf(muted)
@@ -327,8 +342,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             prefs.edit().putString("workspace_active", activeWorkspace).apply()
         }
         val web = WebView(this)
-        if (!incognito && !activeWorkspace.equals("Personal", true) && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            try { WebViewCompat.setProfile(web, profileId(activeWorkspace)) } catch (_: Exception) { Toast.makeText(this, "Could not open isolated profile", Toast.LENGTH_LONG).show() }
+        if (!incognito && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            val webProfile = when {
+                activeWorkspace.equals("Personal", true) && activeProfileId == "personal" -> null
+                activeWorkspace.equals("Personal", true) -> profileId("personal")
+                else -> profileId(activeWorkspace)
+            }
+            if (webProfile != null) try { WebViewCompat.setProfile(web, webProfile) }
+            catch (_: Exception) { Toast.makeText(this, "Could not open isolated profile session", Toast.LENGTH_LONG).show() }
         }
         web.setBackgroundColor(background())
         web.setOnScrollChangeListener { _, _, y, _, oldY ->
@@ -1272,7 +1293,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             .setNegativeButton("Close", null).show()
     }
 
-    private fun profileId(name: String): String = "ezflexz_" + name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(32)
+    private fun profileId(name: String): String = "ezflexz_" + (if (activeProfileId == "personal") "" else activeProfileId + "_") +
+        name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(32)
+
+    private fun scopedBranch(name: String): String = "profile:" + activeProfileId + ":branch:" + name
 
     private fun workspaceNames(): MutableSet<String> =
         (prefs.getStringSet("workspaces", setOf("Personal", "Work")) ?: setOf("Personal", "Work")).toMutableSet().apply {
@@ -1380,7 +1404,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val profileIsolationAvailable = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
         val names = workspaceNames().toList().sortedWith(compareBy<String> { it != "Personal" }.thenBy { it.lowercase() })
         val labels = names.map { name ->
-            (if (branchGuard.isProtected("branch:" + name)) "🔒  " else "") +
+            (if (branchGuard.isProtected(scopedBranch(name))) "🔒  " else "") +
                 if (name == activeWorkspace) "$name  ·  Current" else name
         }.toTypedArray()
         val builder = AlertDialog.Builder(this).setTitle("Branches & accounts")
@@ -1391,7 +1415,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         builder.setItems(labels) { _, which ->
             val name = names[which]
-            val protected = branchGuard.isProtected("branch:" + name)
+            val protected = branchGuard.isProtected(scopedBranch(name))
             val canOpenBranch = profileIsolationAvailable || name.equals("Personal", true)
             val actions = if (canOpenBranch) {
                 arrayOf("Open workspace dashboard", "Open branch", if (protected) "Change branch password / PIN / fingerprint" else "Set branch password / PIN / fingerprint", "Remove branch lock")
@@ -1422,7 +1446,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             showProfileIsolationMessage()
             return
         }
-        val scope = "branch:" + name
+        val scope = scopedBranch(name)
         fun openBranch() {
             activeWorkspace = name
             prefs.edit().putString("workspace_active", name).apply()
@@ -1433,7 +1457,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun configureBranchProtection(name: String) {
-        val scope = "branch:" + name
+        val scope = scopedBranch(name)
         fun configure() {
             configureProtection(scope, "Protect branch · " + name, "Branch protection saved") {
                 if (activeWorkspace.equals(name, true) && !name.equals("Personal", true)) {
@@ -1447,7 +1471,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun removeBranchProtection(name: String) {
-        val scope = "branch:" + name
+        val scope = scopedBranch(name)
         if (!branchGuard.isProtected(scope)) {
             Toast.makeText(this, "This branch is not protected", Toast.LENGTH_SHORT).show(); return
         }
@@ -1489,7 +1513,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             addTab("ezflexz://home")
             workspaceDashboard(name)
         }
-        val scope = "branch:" + name
+        val scope = scopedBranch(name)
         if (!branchGuard.isProtected(scope)) open()
         else unlockProtectedScope(scope, "Unlock workspace · " + name) { open() }
     }
@@ -1527,7 +1551,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             typeface = Typeface.DEFAULT_BOLD; setTextColor(muted)
             setPadding(dp(2), dp(4), 0, dp(9))
         })
-        val resources = workspaceRepository.resources(name)
+        val resources = workspaceRepository.resources("$activeProfileId::$name")
         if (resources.isEmpty()) {
             content.addView(TextView(this).apply {
                 text = "No resources yet. Add GitHub, Netlify, Drive folders, YouTube Studio or any website."
@@ -1563,7 +1587,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     AlertDialog.Builder(this@MainActivity).setTitle("Remove shortcut?")
                         .setMessage("This removes only the shortcut. It does not delete files or website account data.")
                         .setPositiveButton("Remove") { _, _ ->
-                            workspaceRepository.removeResource(name, resource.id)
+                            workspaceRepository.removeResource("$activeProfileId::$name", resource.id)
                             dialog.dismiss(); workspaceDashboard(name)
                         }.setNegativeButton("Cancel", null).show()
                 }
@@ -1588,7 +1612,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         val note = EditText(this).apply {
             hint = "Notes saved only in this branch…"
-            setText(workspaceRepository.note(name))
+            setText(workspaceRepository.note("$activeProfileId::$name"))
             setTextColor(fg); setHintTextColor(muted); textSize = 13f
             minLines = 5; maxLines = 12; gravity = Gravity.TOP
             setPadding(dp(14), dp(14), dp(14), dp(14))
@@ -1605,7 +1629,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             background = rounded(chipColor(), 15f)
             setPadding(dp(14), dp(14), dp(14), dp(14))
             setOnClickListener {
-                if (workspaceRepository.saveNote(name, note.text.toString())) {
+                if (workspaceRepository.saveNote("$activeProfileId::$name", note.text.toString())) {
                     Toast.makeText(this@MainActivity, "Notes saved in " + name, Toast.LENGTH_SHORT).show()
                 } else Toast.makeText(this@MainActivity, "Could not save notes", Toast.LENGTH_SHORT).show()
             }
@@ -1649,7 +1673,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             alert.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val kind = if (drive.isChecked) WorkspaceRepository.ResourceType.DRIVE_FOLDER
                     else WorkspaceRepository.ResourceType.WEBSITE
-                if (workspaceRepository.addResource(name, title.text.toString(), url.text.toString(), kind)) {
+                if (workspaceRepository.addResource("$activeProfileId::$name", title.text.toString(), url.text.toString(), kind)) {
                     alert.dismiss(); workspaceDashboard(name)
                 } else Toast.makeText(this, "Enter a valid website or Drive folder URL", Toast.LENGTH_SHORT).show()
             }
@@ -1663,7 +1687,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             prefs.edit().putString("workspace_active", name).apply()
             addTab(url)
         }
-        val scope = "branch:" + name
+        val scope = scopedBranch(name)
         if (!branchGuard.isProtected(scope)) open()
         else unlockProtectedScope(scope, "Unlock workspace · " + name) { open() }
     }
