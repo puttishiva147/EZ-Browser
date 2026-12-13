@@ -23,6 +23,7 @@ import android.view.ViewGroup
 import android.os.Build
 import android.view.WindowInsets
 import android.window.OnBackInvokedCallback
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import androidx.biometric.BiometricManager
@@ -68,6 +69,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var backCallback: OnBackInvokedCallback? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingWebPermission: PermissionRequest? = null
+    private var splashDismissRunnable: Runnable? = null
     private val fileChooserRequestCode = 502
     private val webPermissionRequestCode = 501
 
@@ -114,6 +116,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun textColor(): Int = fg
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         profileStore = BrowserProfileStore(this)
         activeProfileId = profileStore.activeId()
@@ -138,12 +141,83 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
         buildUi()
+        showBrandSplash()
         if (chromeManuallyHidden) setChromeVisible(false)
         if (Build.VERSION.SDK_INT >= 33) {
             backCallback = OnBackInvokedCallback { handleSystemBack() }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0, backCallback!!)
         }
         restoreProfileTabs()
+    }
+
+
+    private fun showBrandSplash() {
+        val decor = window.decorView as? ViewGroup ?: return
+        val overlay = FrameLayout(this).apply {
+            isClickable = true
+            isFocusable = true
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    Color.parseColor("#07152F"),
+                    Color.parseColor("#183D83"),
+                    Color.parseColor("#392B78"),
+                    Color.parseColor("#21183D")
+                )
+            )
+            elevation = dp(24).toFloat()
+        }
+
+        // A restrained warm glow adds depth without competing with the original mark.
+        val glow = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0x38FF985C, 0x00FF985C)
+            ).apply { shape = GradientDrawable.OVAL }
+            alpha = 0.8f
+        }
+        overlay.addView(glow, FrameLayout.LayoutParams(dp(210), dp(210), Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(110); marginEnd = -dp(82)
+        })
+
+        val mark = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher_foreground)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "EZ Browser"
+            alpha = 0f
+            scaleX = 0.88f
+            scaleY = 0.88f
+        }
+        overlay.addView(mark, FrameLayout.LayoutParams(dp(144), dp(144), Gravity.CENTER))
+
+        val brand = TextView(this).apply {
+            text = "From EZflexz"
+            textSize = 13f
+            letterSpacing = 0.08f
+            setTextColor(Color.parseColor("#DCE7FF"))
+            gravity = Gravity.CENTER
+            alpha = 0f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        overlay.addView(brand, FrameLayout.LayoutParams(-2, dp(36), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(58)
+        })
+
+        decor.addView(overlay, ViewGroup.LayoutParams(-1, -1))
+        mark.animate().alpha(1f).scaleX(1f).scaleY(1f)
+            .setDuration(520).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        brand.animate().alpha(1f).setStartDelay(260).setDuration(420).start()
+
+        val dismiss = Runnable {
+            overlay.animate().alpha(0f).setDuration(220)
+                .setInterpolator(android.view.animation.AccelerateInterpolator())
+                .withEndAction {
+                    (overlay.parent as? ViewGroup)?.removeView(overlay)
+                    splashDismissRunnable = null
+                }.start()
+        }
+        splashDismissRunnable = dismiss
+        overlay.postDelayed(dismiss, 1580L)
     }
 
     private fun persistProfileTabs() {
@@ -1287,6 +1361,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         section("Tools & privacy")
         item("Branches & branch locks", activeWorkspace + " · password, PIN or fingerprint", R.drawable.ic_branch) { workspaceDialog() }
         item("Split screen", "Browse two pages", R.drawable.ic_split) { configureSplitView() }
+        item("Desktop site", "Request desktop layout · " + (if (isDesktop) "On" else "Off"), R.drawable.ic_visibility) { setDesktopMode(!isDesktop) }
         item("New private tab", "Open a private browsing tab", R.drawable.ic_shield) { addTab(homePage, true) }
         item("Find in page", "Search within this website", R.drawable.ic_search) { findOnPage() }
         item("Share page", "Share the current website", R.drawable.ic_share) {
@@ -2015,6 +2090,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         pendingFileCallback = null
         pendingWebPermission?.deny()
         pendingWebPermission = null
+        splashDismissRunnable = null
         tabs.clear()
         tabPrivate.clear()
         tabHome.clear()
