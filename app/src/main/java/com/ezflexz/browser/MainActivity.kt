@@ -39,6 +39,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val fg: Int get() = themePalette().text
     private val muted: Int get() = themePalette().muted
     private lateinit var address: EditText
+    private lateinit var addressBar: View
     private lateinit var host: FrameLayout
     private lateinit var prefs: android.content.SharedPreferences
     private lateinit var root: LinearLayout
@@ -233,14 +234,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun showEntryChooser() {
         val dialog = android.app.Dialog(this)
-        var chosenProfile = activeProfileId
-        var chosenBranch = "Personal"
+        val chosenProfile = activeProfileId
+        var chosenBranch = activeWorkspace
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(18)); setBackgroundColor(Color.BLACK) }
         page.addView(TextView(this).apply { text = "EZ Browser"; textSize = 25f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) })
         page.addView(TextView(this).apply { text = "CHOOSE YOUR BROWSING SPACE"; textSize = 9f; letterSpacing = 1.3f; setTextColor(Color.GRAY); setPadding(0, dp(3), 0, dp(20)) })
-        page.addView(TextView(this).apply { text = "1. SELECT PROFILE"; textSize = 10f; letterSpacing = 1.1f; setTextColor(Color.GRAY); setPadding(0, 0, 0, dp(8)) })
-        val profileRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        page.addView(profileRows)
         page.addView(TextView(this).apply { text = "2. SELECT BRANCH"; textSize = 10f; letterSpacing = 1.1f; setTextColor(Color.GRAY); setPadding(0, dp(16), 0, dp(8)) })
         val branchRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(ScrollView(this).apply { addView(branchRows) }, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -285,25 +283,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 branchRows.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             }
         }
-        fun renderProfiles() {
-            profileRows.removeAllViews()
-            profileStore.all().forEach { item ->
-                val selected = item.id == chosenProfile
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(12), dp(9), dp(12), dp(9))
-                    background = rounded(if (selected) Color.parseColor("#343434") else Color.parseColor("#171717"), 15f)
-                    setOnClickListener { chosenProfile = item.id; chosenBranch = "Personal"; renderProfiles(); renderBranches() }
-                }
-                row.addView(TextView(this).apply { text = item.avatar; textSize = 22f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(42), dp(42)))
-                val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, 0, 0) }
-                labels.addView(TextView(this).apply { text = item.name; textSize = 14f; setTextColor(Color.WHITE) })
-                labels.addView(TextView(this).apply { text = item.bio; textSize = 10f; setTextColor(Color.GRAY) })
-                row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-                row.addView(TextView(this).apply { text = if (selected) "✓" else "›"; setTextColor(Color.WHITE) })
-                profileRows.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
-            }
-        }
+
 
         add.setOnClickListener {
             val create = android.app.Dialog(this)
@@ -357,7 +337,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             if (branchGuard.isProtected(scope)) unlockProtectedScope(scope, "Unlock branch · " + chosenBranch) { openSelectedBranchHome() }
             else openSelectedBranchHome()
         }
-        renderProfiles(); renderBranches()
+        renderBranches()
         dialog.setContentView(page); dialog.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(-1, -1)
@@ -457,6 +437,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 imageTintList = android.content.res.ColorStateList.valueOf(accent)
             }, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
         }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(4) })
+        addressBar = bar
         val bp=LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(7);top.addView(bar,bp)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
         top.addView(progressBar,LinearLayout.LayoutParams(-1,dp(2)));root.addView(top)
@@ -803,8 +784,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             titleText.text = "Split view · 2 pages"
             return
         }
-        brandHeader.visibility = if (tabHome.getOrNull(current) == true) View.VISIBLE else View.GONE
-        if (tabHome.getOrNull(current) == true) {
+        val showingHome = tabHome.getOrNull(current) == true
+        brandHeader.visibility = if (showingHome) View.VISIBLE else View.GONE
+        addressBar.visibility = if (showingHome) View.GONE else View.VISIBLE
+        progressBar.visibility = if (showingHome) View.GONE else View.VISIBLE
+        if (showingHome) {
             host.addView(buildNativeHome(), FrameLayout.LayoutParams(-1, -1))
             attachChromeReveal()
             address.setText("")
@@ -967,7 +951,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(20), 0, dp(4))
         }
-        fun homeControl(icon: Int, title: String, detail: String, action: () -> Unit) {
+        fun homeControl(icon: Int, title: String, detail: String, action: () -> Unit, photoUri: String? = null) {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -977,9 +961,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 setOnClickListener { action() }
             }
             val glyph = ImageView(this).apply {
-                setImageResource(icon)
-                imageTintList = android.content.res.ColorStateList.valueOf(foreground)
+                if (!photoUri.isNullOrBlank()) {
+                    val loaded = runCatching { setImageURI(Uri.parse(photoUri)); drawable != null }.getOrDefault(false)
+                    if (!loaded) setImageResource(icon)
+                } else setImageResource(icon)
+                if (photoUri.isNullOrBlank()) imageTintList = android.content.res.ColorStateList.valueOf(foreground)
                 contentDescription = title
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = rounded(Color.parseColor("#292929"), 999f)
+                clipToOutline = true
             }
             card.addView(glyph, LinearLayout.LayoutParams(dp(24), dp(24)).apply { bottomMargin = dp(8) })
             card.addView(label(title, 12f, foreground, true))
@@ -988,8 +978,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 if (homeControls.childCount == 0) marginEnd = dp(8) else marginStart = dp(8)
             })
         }
-        val activeProfile = profileStore.get(activeProfileId)
-        homeControl(android.R.drawable.ic_menu_myplaces, activeProfile.name, "Profile & branch", { profileDialog() })
+        val branchIdentity = branchMeta(activeProfileId, activeWorkspace)
+        val branchPhoto = branchIdentity.optString("photo").takeIf { it.isNotBlank() }
+        homeControl(android.R.drawable.ic_menu_myplaces, branchIdentity.optString("name", activeWorkspace), "Current branch", { workspaceDialog() }, branchPhoto)
         homeControl(android.R.drawable.ic_menu_view, "Hide browser bars", "Focus on the page", { setChromeVisible(false, userInitiated = true) })
         body.addView(homeControls, LinearLayout.LayoutParams(-1, -2))
 
