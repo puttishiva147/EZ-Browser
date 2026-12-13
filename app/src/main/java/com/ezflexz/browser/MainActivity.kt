@@ -63,6 +63,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var activeWorkspace = "Default"
     private var activeProfileId = "personal"
     private lateinit var profileStore: BrowserProfileStore
+    private lateinit var branchProfileStore: BranchProfileStore
     private data class ProfileTabs(val tabs: List<WebView>, val privateTabs: List<Boolean>, val homeTabs: List<Boolean>, val guardIds: List<String>, val current: Int)
     private val profileTabStates = mutableMapOf<String, ProfileTabs>()
     private var chromeVisible = true
@@ -123,20 +124,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         profileStore = BrowserProfileStore(this)
+        branchProfileStore = BranchProfileStore(this)
         activeProfileId = profileStore.activeId()
-        prefs = if (activeProfileId == "personal") getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE) else getSharedPreferences("ezflexz_browser_profile_$activeProfileId", Context.MODE_PRIVATE)
-        chromeManuallyHidden = prefs.getBoolean("chrome_manually_hidden", false)
+        prefs = if (activeProfileId == "personal") getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
+            else getSharedPreferences("ezflexz_browser_profile_$activeProfileId", Context.MODE_PRIVATE)
         branchGuard = BranchGuardStore(this)
         workspaceRepository = WorkspaceRepository(this)
-        isDark = prefs.getBoolean("dark", true)
-        accent = prefs.getInt("accent", themePalette().accent)
-        isDesktop = prefs.getBoolean("desktop", false)
-        searchEngine = prefs.getString("engine", "Google") ?: "Google"
-        homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
-        activeWorkspace = (prefs.getString("workspace_active", "Personal") ?: "Personal").let { if (it == "Default") "Personal" else it }
-        prefs.edit().putString("workspace_active", activeWorkspace).apply()
-        window.statusBarColor = background()
-        window.navigationBarColor = panel()
+        loadActiveProfilePreferences()
+        window.statusBarColor = Color.parseColor("#07090F")
+        window.navigationBarColor = Color.parseColor("#07090F")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -144,14 +140,453 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 window.isNavigationBarContrastEnforced = false
             }
         }
-        buildUi()
-        showBrandSplash()
-        if (chromeManuallyHidden) setChromeVisible(false)
         if (Build.VERSION.SDK_INT >= 33) {
-            backCallback = OnBackInvokedCallback { handleSystemBack() }
+            backCallback = OnBackInvokedCallback {
+                if (::host.isInitialized && host.isAttachedToWindow) handleSystemBack()
+                else if (profileSelectionStage == 2) showProfileSelectionScreen()
+                else finish()
+            }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0, backCallback!!)
         }
-        restoreProfileTabs()
+        // Profile and branch selection are the app's entry flow, not dialogs.
+        showProfileSelectionScreen()
+    }
+
+    private var profileSelectionStage = 0
+
+    private fun loadActiveProfilePreferences() {
+        prefs = if (activeProfileId == "personal") getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
+            else getSharedPreferences("ezflexz_browser_profile_$activeProfileId", Context.MODE_PRIVATE)
+        chromeManuallyHidden = prefs.getBoolean("chrome_manually_hidden", false)
+        isDark = prefs.getBoolean("dark", true)
+        accent = prefs.getInt("accent", themePalette().accent)
+        isDesktop = prefs.getBoolean("desktop", false)
+        searchEngine = prefs.getString("engine", "Google") ?: "Google"
+        homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
+        activeWorkspace = (prefs.getString("workspace_active", "Personal") ?: "Personal")
+            .let { if (it == "Default") "Personal" else it }
+        prefs.edit().putString("workspace_active", activeWorkspace).apply()
+    }
+
+    private fun saveCurrentProfileState() {
+        if (!::host.isInitialized || !host.isAttachedToWindow) return
+        persistProfileTabs()
+        tabs.forEach { runCatching { it.onPause() } }
+        profileTabStates[activeProfileId] = ProfileTabs(
+            tabs.toList(), tabPrivate.toList(), tabHome.toList(), tabGuardIds.toList(), current
+        )
+        host.removeAllViews()
+        tabs.clear(); tabPrivate.clear(); tabHome.clear(); tabGuardIds.clear()
+    }
+
+    private fun enterBrowserForSelectedBranch() {
+        profileSelectionStage = 0
+        buildUi()
+        showBrandSplash()
+        val saved = profileTabStates.remove(activeProfileId)
+        if (saved != null) {
+            tabs.addAll(saved.tabs)
+            tabPrivate.addAll(saved.privateTabs)
+            tabHome.addAll(saved.homeTabs)
+            tabGuardIds.addAll(saved.guardIds)
+            current = saved.current.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
+            if (tabs.isEmpty()) addTab("ezflexz://home") else showActive()
+            tabs.forEach { runCatching { it.onResume() } }
+        } else {
+            restoreProfileTabs()
+        }
+        if (chromeManuallyHidden) setChromeVisible(false)
+    }
+
+    private fun makeSelectionPage(title: String, subtitle: String): LinearLayout {
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#07090F"))
+            setPadding(dp(22), dp(18), dp(22), dp(20))
+            clipToPadding = false
+            setOnApplyWindowInsetsListener { view, insets ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                    view.setPadding(dp(22) + bars.left, dp(18) + bars.top,
+                        dp(22) + bars.right, dp(20) + bars.bottom)
+                } else {
+                    view.setPadding(dp(22) + insets.systemWindowInsetLeft,
+                        dp(18) + insets.systemWindowInsetTop,
+                        dp(22) + insets.systemWindowInsetRight,
+                        dp(20) + insets.systemWindowInsetBottom)
+                }
+                insets
+            }
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(12), 0, dp(24))
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher_foreground)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "EZ Browser official logo"
+        }
+        header.addView(logo, LinearLayout.LayoutParams(dp(66), dp(66)))
+        header.addView(TextView(this).apply {
+            text = title
+            textSize = 25f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, dp(5))
+        })
+        header.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 12f
+            setTextColor(Color.parseColor("#9EABC0"))
+            gravity = Gravity.CENTER
+        })
+        page.addView(header)
+        return page
+    }
+
+    private fun selectionButton(label: String, primary: Boolean = false, action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            gravity = Gravity.CENTER
+            setTextColor(if (primary) Color.WHITE else Color.parseColor("#D5DEEC"))
+            background = rounded(if (primary) Color.parseColor("#245AA6") else Color.parseColor("#151D2B"), 16f)
+            setPadding(dp(18), dp(15), dp(18), dp(15))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+
+    private fun profileCard(profile: BrowserProfileStore.Profile, manage: Boolean, onClick: () -> Unit): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            background = rounded(Color.parseColor("#111927"), 18f)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+        }
+        val avatar = TextView(this).apply {
+            text = profile.avatar
+            textSize = 31f
+            gravity = Gravity.CENTER
+            background = rounded(Color.parseColor("#202D42"), 17f)
+        }
+        card.addView(avatar, LinearLayout.LayoutParams(dp(64), dp(64)))
+        val labels = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), 0, dp(8), 0)
+        }
+        labels.addView(TextView(this).apply {
+            text = profile.name
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        })
+        labels.addView(TextView(this).apply {
+            text = profile.title
+            textSize = 11f
+            setTextColor(Color.parseColor("#9EABC0"))
+            maxLines = 2
+        })
+        card.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        if (manage) card.addView(TextView(this).apply {
+            text = "EDIT"
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#8DBBFF"))
+            setPadding(dp(8), dp(8), dp(4), dp(8))
+        })
+        return card
+    }
+
+    private fun showProfileSelectionScreen() {
+        if (profileSelectionStage == 0 && ::host.isInitialized && host.isAttachedToWindow) saveCurrentProfileState()
+        profileSelectionStage = 1
+        val page = makeSelectionPage("Who's watching?", "Choose a profile to continue")
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, dp(16))
+        }
+        profileStore.all().forEach { profile ->
+            val card = profileCard(profile, false) { selectProfileForEntry(profile.id) }
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(11) })
+        }
+        scroll.addView(list)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        page.addView(selectionButton("MANAGE PROFILES") { showProfileManagementScreen() },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        page.addView(TextView(this).apply {
+            text = "From EZflexz"
+            textSize = 10f
+            letterSpacing = .12f
+            setTextColor(Color.parseColor("#77869D"))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(18), 0, dp(2))
+        })
+        setContentView(page)
+    }
+
+    private fun selectProfileForEntry(id: String) {
+        if (id != activeProfileId && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            showProfileIsolationMessage()
+            return
+        }
+        activeProfileId = id
+        profileStore.setActive(id)
+        loadActiveProfilePreferences()
+        showBranchSelectionScreen()
+    }
+
+    private fun showBranchSelectionScreen() {
+        profileSelectionStage = 2
+        val profile = profileStore.get(activeProfileId)
+        val page = makeSelectionPage("Choose your branch", "${profile.avatar}  ${profile.name} · Select a separate browsing space")
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val branches = workspaceNames().toList().sortedWith(compareBy<String> { it != "Personal" }.thenBy { it.lowercase() })
+        branches.forEach { branchKey ->
+            val meta = branchProfileStore.get(activeProfileId, branchKey)
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = rounded(Color.parseColor("#111927"), 18f)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { selectBranchForEntry(branchKey) }
+            }
+            card.addView(TextView(this).apply {
+                text = meta.avatar
+                textSize = 29f
+                gravity = Gravity.CENTER
+                background = rounded(Color.parseColor("#202D42"), 16f)
+            }, LinearLayout.LayoutParams(dp(58), dp(58)))
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(13), 0, 0, 0) }
+            labels.addView(TextView(this).apply {
+                text = meta.name
+                textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+            })
+            labels.addView(TextView(this).apply {
+                text = meta.title + if (meta.description.isNotBlank()) " · " + meta.description else ""
+                textSize = 10f
+                setTextColor(Color.parseColor("#9EABC0"))
+                maxLines = 2
+            })
+            card.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            if (branchGuard.isProtected(scopedBranch(branchKey))) {
+                card.addView(TextView(this).apply { text = "🔒"; textSize = 15f; setPadding(dp(8), 0, 0, 0) })
+            }
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(11) })
+        }
+        scroll.addView(list)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        page.addView(selectionButton("+  ADD BRANCH") { showBranchEditorScreen(null) },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        page.addView(selectionButton("BACK TO PROFILES") { showProfileSelectionScreen() },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
+        setContentView(page)
+    }
+
+    private fun selectBranchForEntry(branchKey: String) {
+        if (!branchKey.equals("Personal", true) && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            showProfileIsolationMessage()
+            return
+        }
+        fun enter() {
+            activeWorkspace = branchKey
+            prefs.edit().putString("workspace_active", branchKey).apply()
+            enterBrowserForSelectedBranch()
+        }
+        val scope = scopedBranch(branchKey)
+        if (branchGuard.isProtected(scope)) unlockProtectedScope(scope, "Unlock branch · " + branchProfileStore.get(activeProfileId, branchKey).name, ::enter)
+        else enter()
+    }
+
+    private fun showProfileManagementScreen() {
+        val page = makeSelectionPage("Manage profiles", "Edit profile identity and add another profile")
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        profileStore.all().forEach { profile ->
+            val card = profileCard(profile, true) { showProfileEditorScreen(profile.id) }
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        }
+        scroll.addView(list)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        page.addView(selectionButton("+  ADD PROFILE", true) { showProfileEditorScreen(null) })
+        page.addView(selectionButton("BACK") { showProfileSelectionScreen() },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
+        setContentView(page)
+    }
+
+    private fun addEditorField(label: String, value: String, multiline: Boolean = false): Pair<LinearLayout, EditText> {
+        val group = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(14)) }
+        group.addView(TextView(this).apply {
+            text = label.uppercase()
+            textSize = 9f
+            letterSpacing = 1f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#9EABC0"))
+            setPadding(dp(2), 0, 0, dp(7))
+        })
+        val input = EditText(this).apply {
+            setText(value)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#77869D"))
+            textSize = 14f
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            background = rounded(Color.parseColor("#151F30"), 13f)
+            if (multiline) { minLines = 3; maxLines = 5; gravity = Gravity.TOP }
+            else setSingleLine(true)
+        }
+        group.addView(input, LinearLayout.LayoutParams(-1, -2))
+        return group to input
+    }
+
+    private fun showProfileEditorScreen(id: String?) {
+        val existing = id?.let { profileStore.get(it) }
+        val page = makeSelectionPage(if (existing == null) "Create profile" else "Edit profile",
+            "Personalise this browser profile")
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(18)) }
+        val nameField = addEditorField("Profile name", existing?.name ?: "")
+        val titleField = addEditorField("Title", existing?.title ?: "Your space")
+        val bioField = addEditorField("About this profile", existing?.bio ?: "", true)
+        form.addView(nameField.first); form.addView(titleField.first); form.addView(bioField.first)
+        val avatarLabel = TextView(this).apply {
+            text = "PROFILE AVATAR"
+            textSize = 9f
+            letterSpacing = 1f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#9EABC0"))
+            setPadding(dp(2), 0, 0, dp(8))
+        }
+        form.addView(avatarLabel)
+        val avatar = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, PROFILE_AVATARS)
+            setSelection(PROFILE_AVATARS.indexOf(existing?.avatar ?: "🙂").coerceAtLeast(0))
+        }
+        form.addView(avatar, LinearLayout.LayoutParams(-1, dp(48)))
+        scroll.addView(form)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        page.addView(selectionButton(if (existing == null) "CREATE PROFILE" else "SAVE PROFILE", true) {
+            val name = nameField.second.text.toString().trim()
+            if (name.isBlank() || profileStore.all().any { it.id != id && it.name.equals(name, true) }) {
+                Toast.makeText(this, "Enter a unique profile name", Toast.LENGTH_SHORT).show()
+            } else {
+                if (existing == null) {
+                    if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                        showProfileIsolationMessage()
+                        return@selectionButton
+                    }
+                    val created = profileStore.create(name, avatar.selectedItem.toString(),
+                        titleField.second.text.toString(), bioField.second.text.toString())
+                    activeProfileId = created.id
+                    profileStore.setActive(created.id)
+                    loadActiveProfilePreferences()
+                    showBranchSelectionScreen()
+                } else {
+                    profileStore.update(existing.id, name, avatar.selectedItem.toString(),
+                        titleField.second.text.toString(), bioField.second.text.toString())
+                    showProfileManagementScreen()
+                }
+            }
+        })
+        page.addView(selectionButton("CANCEL") { showProfileManagementScreen() },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
+        setContentView(page)
+    }
+
+    private fun showBranchManagementScreen() {
+        val page = makeSelectionPage("Your branches", "Manage the identity and details of each browsing space")
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        workspaceNames().toList().sorted().forEach { branchKey ->
+            val meta = branchProfileStore.get(activeProfileId, branchKey)
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(13), dp(14), dp(13))
+                background = rounded(Color.parseColor("#111927"), 18f)
+            }
+            card.addView(TextView(this).apply {
+                text = meta.avatar; textSize = 28f; gravity = Gravity.CENTER
+                background = rounded(Color.parseColor("#202D42"), 16f)
+            }, LinearLayout.LayoutParams(dp(56), dp(56)))
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(8), 0) }
+            labels.addView(TextView(this).apply { text = meta.name; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+            labels.addView(TextView(this).apply { text = meta.title; textSize = 10f; setTextColor(Color.parseColor("#9EABC0")) })
+            card.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            card.addView(TextView(this).apply {
+                text = "EDIT"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#8DBBFF"))
+                setOnClickListener { showBranchEditorScreen(branchKey) }
+            })
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        }
+        scroll.addView(list)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        page.addView(selectionButton("+  ADD BRANCH") { showBranchEditorScreen(null) })
+        page.addView(selectionButton("BACK TO BROWSER") {
+            if (::host.isInitialized && !host.isAttachedToWindow) enterBrowserForSelectedBranch()
+            else showBranchSelectionScreen()
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
+        setContentView(page)
+    }
+
+    private fun showBranchEditorScreen(branchKey: String?) {
+        val existing = branchKey?.let { branchProfileStore.get(activeProfileId, it) }
+        val page = makeSelectionPage(if (existing == null) "Create branch" else "Edit branch",
+            "Set the branch name, title and description")
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val nameField = addEditorField("Branch name", existing?.name ?: "")
+        val titleField = addEditorField("Title", existing?.title ?: "Browser branch")
+        val descriptionField = addEditorField("About this branch", existing?.description ?: "", true)
+        form.addView(nameField.first); form.addView(titleField.first); form.addView(descriptionField.first)
+        form.addView(TextView(this).apply {
+            text = "BRANCH ICON"; textSize = 9f; letterSpacing = 1f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#9EABC0"))
+        })
+        val avatars = arrayOf("🙂", "💼", "🎓", "🚀", "🎨", "⭐", "▣", "🔒")
+        val avatar = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, avatars)
+            setSelection(avatars.indexOf(existing?.avatar ?: "▣").coerceAtLeast(0))
+        }
+        form.addView(avatar, LinearLayout.LayoutParams(-1, dp(48)))
+        scroll.addView(form)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        page.addView(selectionButton(if (existing == null) "CREATE BRANCH" else "SAVE BRANCH", true) {
+            val name = nameField.second.text.toString().trim()
+            if (name.isBlank()) {
+                Toast.makeText(this, "Enter a branch name", Toast.LENGTH_SHORT).show()
+            } else if (existing == null && workspaceNames().any { branchProfileStore.get(activeProfileId, it).name.equals(name, true) }) {
+                Toast.makeText(this, "A branch with this name already exists", Toast.LENGTH_SHORT).show()
+            } else {
+                val key = branchKey ?: "branch_" + UUID.randomUUID().toString().take(10)
+                if (branchKey == null) {
+                    val names = workspaceNames()
+                    names.add(key)
+                    prefs.edit().putStringSet("workspaces", names).apply()
+                }
+                branchProfileStore.update(activeProfileId, key, BranchProfileStore.BranchProfile(
+                    name, titleField.second.text.toString(), descriptionField.second.text.toString(), avatar.selectedItem.toString()
+                ))
+                if (branchKey == null) showBranchSelectionScreen() else showBranchManagementScreen()
+            }
+        })
+        page.addView(selectionButton("CANCEL") {
+            if (branchKey == null) showBranchSelectionScreen() else showBranchManagementScreen()
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
+        setContentView(page)
     }
 
 
@@ -333,7 +768,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setOnClickListener { setChromeVisible(false, userInitiated = true) }
         }
         brand.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
-        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(accent); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(surfaceColor(),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
+        brand.addView(TextView(this).apply { text="◉  "+branchProfileStore.get(activeProfileId, activeWorkspace).name; textSize=12f; setTextColor(accent); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(surfaceColor(),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
         top.addView(brand)
         val bar=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
@@ -1780,132 +2215,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val PROFILE_AVATARS = arrayOf("🙂", "🧑", "👩", "👨", "🧑‍💻", "👩‍💻", "👨‍💻", "🎓", "💼", "🎨", "🚀", "⭐")
 
     private fun profileDialog() {
-        val profiles = profileStore.all()
-        val labels = profiles.map { "${it.avatar}  ${it.name}" + if (it.id == activeProfileId) "  ·  Current" else "" }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Who is browsing?")
-            .setItems(labels) { _, index ->
-                val selected = profiles[index]
-                AlertDialog.Builder(this).setTitle("${selected.avatar}  ${selected.name}")
-                    .setItems(arrayOf("Switch to profile", "Edit name, avatar and bio", "Manage branches")) { _, action ->
-                        when (action) {
-                            0 -> switchProfile(selected.id)
-                            1 -> editProfileDialog(selected.id)
-                            2 -> if (selected.id == activeProfileId) workspaceDialog() else switchProfile(selected.id) { workspaceDialog() }
-                        }
-                    }.setNegativeButton("Cancel", null).show()
-            }.setNeutralButton("＋ Add profile") { _, _ -> createProfileDialog() }
-            .setNegativeButton("Close", null).show()
-    }
-
-    private fun createProfileDialog() {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            AlertDialog.Builder(this).setTitle("Profile isolation unavailable")
-                .setMessage("Update Android System WebView or Chrome to a version that supports multiple profiles. EZ Browser will not create profiles that silently share website logins.")
-                .setPositiveButton("OK", null).show()
-            return
-        }
-        val name = EditText(this).apply { hint="Profile name"; setTextColor(fg); setSingleLine(true) }
-        val bio = EditText(this).apply { hint="Short bio (optional)"; setTextColor(fg); setSingleLine(true) }
-        val avatar = Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, PROFILE_AVATARS) }
-        val form = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(8),dp(20),dp(4)); addView(name); addView(avatar); addView(bio) }
-        val dialog = AlertDialog.Builder(this).setTitle("Create browser profile")
-            .setMessage("Each profile gets its own website session, tabs and browser preferences.")
-            .setView(form).setPositiveButton("Create", null).setNegativeButton("Cancel", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val clean = name.text.toString().trim()
-                if (clean.isBlank() || profileStore.all().any { it.name.equals(clean,true) }) {
-                    Toast.makeText(this, "Enter a unique profile name", Toast.LENGTH_SHORT).show()
-                } else {
-                    val profile = profileStore.create(clean, avatar.selectedItem.toString(), bio.text.toString())
-                    dialog.dismiss(); switchProfile(profile.id)
-                }
-            }
-        }
-        dialog.show()
-    }
-
-    private fun editProfileDialog(id: String) {
-        val profile = profileStore.get(id)
-        val name = EditText(this).apply { setText(profile.name); setTextColor(fg); setSingleLine(true) }
-        val bio = EditText(this).apply { setText(profile.bio); setTextColor(fg); hint="Short bio"; setSingleLine(true) }
-        val avatar = Spinner(this).apply {
-            adapter=ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, PROFILE_AVATARS)
-            setSelection(PROFILE_AVATARS.indexOf(profile.avatar).coerceAtLeast(0))
-        }
-        val form = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(8),dp(20),dp(4)); addView(name); addView(avatar); addView(bio) }
-        AlertDialog.Builder(this).setTitle("Edit profile").setView(form)
-            .setPositiveButton("Save") { _, _ ->
-                val clean=name.text.toString().trim()
-                if (clean.isBlank() || profileStore.all().any { it.id != id && it.name.equals(clean,true) }) {
-                    Toast.makeText(this, "Choose a unique profile name", Toast.LENGTH_SHORT).show()
-                } else { profileStore.update(id,clean,avatar.selectedItem.toString(),bio.text.toString()); if(id==activeProfileId) showActive() }
-            }.setNegativeButton("Cancel", null).show()
-    }
-
-    private fun switchProfile(id: String, afterSwitch: (() -> Unit)? = null) {
-        if (id == activeProfileId) { afterSwitch?.invoke(); return }
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            Toast.makeText(this, "Separate browser profiles are not supported by this WebView", Toast.LENGTH_LONG).show()
-            return
-        }
-        host.removeAllViews()
-        tabs.forEach { runCatching { it.onPause() } }
-        profileTabStates[activeProfileId] = ProfileTabs(tabs.toList(),tabPrivate.toList(),tabHome.toList(),tabGuardIds.toList(),current)
-        tabs.clear(); tabPrivate.clear(); tabHome.clear(); tabGuardIds.clear()
-        activeProfileId=id; profileStore.setActive(id)
-        prefs=getSharedPreferences("ezflexz_browser_profile_$id",Context.MODE_PRIVATE)
-        chromeManuallyHidden=prefs.getBoolean("chrome_manually_hidden",false)
-        isDark=prefs.getBoolean("dark",true)
-        accent=prefs.getInt("accent",themePalette().accent)
-        isDesktop=prefs.getBoolean("desktop",false)
-        searchEngine=prefs.getString("engine","Google")?:"Google"
-        homePage=prefs.getString("home","https://www.google.com")?:"https://www.google.com"
-        activeWorkspace=prefs.getString("workspace_active","Personal")?:"Personal"
-        profileTabStates.remove(id)?.let { state ->
-            tabs.addAll(state.tabs); tabPrivate.addAll(state.privateTabs); tabHome.addAll(state.homeTabs); tabGuardIds.addAll(state.guardIds)
-            current=state.current.coerceIn(0,(tabs.size-1).coerceAtLeast(0))
-            tabs.forEach { runCatching { it.onResume() } }
-        } ?: run { current=0 }
-        splitMode=false
-        if(tabs.isEmpty()) addTab("ezflexz://home") else showActive()
-        setChromeVisible(!chromeManuallyHidden,userInitiated=false)
-        afterSwitch?.invoke()
+        showProfileSelectionScreen()
     }
 
     private fun workspaceDialog() {
-        val profileIsolationAvailable = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
-        val names = workspaceNames().toList().sortedWith(compareBy<String> { it != "Personal" }.thenBy { it.lowercase() })
-        val labels = names.map { name ->
-            (if (branchGuard.isProtected(scopedBranch(name))) "🔒  " else "") +
-                if (name == activeWorkspace) "$name  ·  Current" else name
-        }.toTypedArray()
-        val builder = AlertDialog.Builder(this).setTitle("Branches & accounts")
-        if (!profileIsolationAvailable) {
-            builder.setMessage("Branch PIN and fingerprint protection are available. Separate website logins require Android System WebView multi-profile support; branch switching is disabled here so sessions are never silently shared.")
-        } else {
-            builder.setMessage("Each branch keeps its own website session and can have its own lock.")
-        }
-        builder.setItems(labels) { _, which ->
-            val name = names[which]
-            val protected = branchGuard.isProtected(scopedBranch(name))
-            val canOpenBranch = profileIsolationAvailable || name.equals("Personal", true)
-            val actions = if (canOpenBranch) {
-                arrayOf("Open workspace dashboard", "Open branch", if (protected) "Change branch password / PIN / fingerprint" else "Set branch password / PIN / fingerprint", "Remove branch lock")
-            } else {
-                arrayOf("Branch dashboard unavailable on this WebView", "Branch switching unavailable on this WebView",
-                    if (protected) "Change branch password / PIN / fingerprint" else "Set branch password / PIN / fingerprint", "Remove branch lock")
-            }
-            AlertDialog.Builder(this).setTitle(name).setItems(actions) { _, action ->
-                when (action) {
-                    0 -> if (canOpenBranch) openWorkspaceDashboard(name) else showProfileIsolationMessage()
-                    1 -> if (canOpenBranch) switchWorkspace(name) else showProfileIsolationMessage()
-                    2 -> configureBranchProtection(name)
-                    3 -> removeBranchProtection(name)
-                }
-            }.setNegativeButton("Cancel", null).show()
-        }.setNeutralButton("Create branch") { _, _ -> createWorkspaceDialog() }
-            .setNegativeButton("Close", null).show()
+        showBranchManagementScreen()
     }
 
     private fun showProfileIsolationMessage() {
