@@ -13,6 +13,8 @@ import android.graphics.Color
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.SystemClock
+import android.animation.ValueAnimator
+import android.provider.Settings
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
@@ -254,6 +256,38 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    // Respect Android animator accessibility settings and the global animation scale.
+    private fun motionAllowed(): Boolean {
+        val animatorEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled()
+        val scale = runCatching { Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f)
+        return animatorEnabled && scale > 0f
+    }
+
+    private fun animateEntrance(view: View, offsetY: Float = dp(8).toFloat(), duration: Long = 170L) {
+        view.animate().cancel()
+        if (!motionAllowed()) {
+            view.alpha = 1f
+            view.translationY = 0f
+            return
+        }
+        view.alpha = 0f
+        view.translationY = offsetY
+        view.animate().alpha(1f).translationY(0f).setDuration(duration)
+            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+    }
+
+    private fun animatePress(view: View, action: () -> Unit) {
+        view.animate().cancel()
+        if (!motionAllowed()) { action(); return }
+        view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(65L)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .withEndAction {
+                view.animate().scaleX(1f).scaleY(1f).setDuration(105L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator())
+                    .withEndAction(action).start()
+            }.start()
+    }
+
     // One consistent rounded language across the entire browser UI.
     // Small controls become soft capsules/circles; cards keep generous rounded corners.
     private fun rounded(color: Int, radius: Float = 24f): GradientDrawable =
@@ -377,10 +411,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 background=rounded(Color.TRANSPARENT,14f)
                 setOnClickListener {
                     if (prefs.getBoolean("haptics", true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
-                    animate().scaleX(.93f).scaleY(.93f).setDuration(65).withEndAction {
-                        animate().scaleX(1f).scaleY(1f).setDuration(105).start()
-                    }.start()
-                    fn()
+                    animatePress(this) { fn() }
                 }
             }
             val iconHolder=FrameLayout(this).apply {
@@ -649,7 +680,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             return
         }
         if (tabHome.getOrNull(current) == true) {
-            host.addView(buildNativeHome(), FrameLayout.LayoutParams(-1, -1))
+            val home = buildNativeHome()
+            host.addView(home, FrameLayout.LayoutParams(-1, -1))
+            animateEntrance(home, dp(7).toFloat(), 180L)
             attachChromeReveal()
             address.setText("")
             titleText.text = "EZ Browser"
@@ -1609,28 +1642,35 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (::chromeReveal.isInitialized) chromeReveal.visibility = if (visible) View.GONE else View.VISIBLE
         top.animate().cancel()
         bottom.animate().cancel()
-        if (visible) {
-            // GONE (not INVISIBLE) removes the chrome from the vertical layout.
-            // Reset translations before revealing to avoid a blank top/bottom gap.
-            top.translationY = 0f
-            bottom.translationY = 0f
+        if (!motionAllowed()) {
+            top.visibility = if (visible) View.VISIBLE else View.GONE
+            bottom.visibility = if (visible) View.VISIBLE else View.GONE
             top.alpha = 1f
             bottom.alpha = 1f
+            top.translationY = 0f
+            bottom.translationY = 0f
+            return
+        }
+        if (visible) {
             top.visibility = View.VISIBLE
             bottom.visibility = View.VISIBLE
+            top.alpha = 0f
+            bottom.alpha = 0f
+            top.translationY = -dp(5).toFloat()
+            bottom.translationY = dp(5).toFloat()
+            top.animate().alpha(1f).translationY(0f).setDuration(155L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            bottom.animate().alpha(1f).translationY(0f).setDuration(155L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         } else {
-            top.animate().alpha(0f).setDuration(140).withEndAction {
-                if (!chromeVisible) {
-                    top.visibility = View.GONE
-                    top.alpha = 1f
-                }
-            }.start()
-            bottom.animate().alpha(0f).setDuration(140).withEndAction {
-                if (!chromeVisible) {
-                    bottom.visibility = View.GONE
-                    bottom.alpha = 1f
-                }
-            }.start()
+            top.animate().alpha(0f).translationY(-dp(5).toFloat()).setDuration(125L)
+                .setInterpolator(android.view.animation.AccelerateInterpolator()).withEndAction {
+                    if (!chromeVisible) { top.visibility = View.GONE; top.alpha = 1f; top.translationY = 0f }
+                }.start()
+            bottom.animate().alpha(0f).translationY(dp(5).toFloat()).setDuration(125L)
+                .setInterpolator(android.view.animation.AccelerateInterpolator()).withEndAction {
+                    if (!chromeVisible) { bottom.visibility = View.GONE; bottom.alpha = 1f; bottom.translationY = 0f }
+                }.start()
         }
     }
 
