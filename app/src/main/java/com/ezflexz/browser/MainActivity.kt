@@ -30,16 +30,16 @@ import java.util.UUID
 
 class MainActivity : androidx.fragment.app.FragmentActivity() {
     // Semantic theme tokens: all native browser surfaces derive from one light/dark palette.
-    private val fg: Int get() = if (::prefs.isInitialized && !isDark) Color.parseColor("#172033") else Color.parseColor("#F4F7FF")
-    private val muted: Int get() = if (::prefs.isInitialized && !isDark) Color.parseColor("#68758A") else Color.parseColor("#A9B6D3")
-    private fun surfaceCard(): Int = if (isDark) Color.parseColor("#111D30") else Color.WHITE
-    private fun surfaceRaised(): Int = if (isDark) Color.parseColor("#172238") else Color.parseColor("#FFFFFF")
-    private fun surfaceChip(): Int = if (isDark) Color.parseColor("#263B5B") else Color.parseColor("#E8EDF5")
-    private fun surfaceIcon(): Int = if (isDark) Color.parseColor("#263B67") else Color.parseColor("#E8EFFA")
-    private fun surfaceHeader(): Int = if (isDark) Color.parseColor("#0B1222") else Color.parseColor("#FFFFFF")
-    private fun surfaceToolbar(): Int = if (isDark) Color.parseColor("#111827") else Color.parseColor("#FFFFFF")
-    private fun surfaceSubtle(): Int = if (isDark) Color.parseColor("#1B2B46") else Color.parseColor("#EEF2F8")
-    private fun surfaceActive(): Int = if (isDark) Color.parseColor("#1D3558") else Color.parseColor("#DCE9FC")
+    private val fg: Int get() = if (isDark) Color.WHITE else Color.BLACK
+    private val muted: Int get() = if (isDark) Color.parseColor("#A6A6A6") else Color.parseColor("#777777")
+    private fun surfaceCard(): Int = if (isDark) Color.parseColor("#151515") else Color.WHITE
+    private fun surfaceRaised(): Int = if (isDark) Color.parseColor("#202020") else Color.parseColor("#FFFFFF")
+    private fun surfaceChip(): Int = if (isDark) Color.parseColor("#303030") else Color.parseColor("#EAEAEA")
+    private fun surfaceIcon(): Int = if (isDark) Color.WHITE else Color.BLACK
+    private fun surfaceHeader(): Int = if (isDark) Color.BLACK else Color.WHITE
+    private fun surfaceToolbar(): Int = if (isDark) Color.parseColor("#171717") else Color.WHITE
+    private fun surfaceSubtle(): Int = if (isDark) Color.parseColor("#292929") else Color.parseColor("#F0F0F0")
+    private fun surfaceActive(): Int = if (isDark) Color.parseColor("#383838") else Color.parseColor("#E5E5E5")
     private lateinit var address: EditText
     private lateinit var host: FrameLayout
     private lateinit var prefs: android.content.SharedPreferences
@@ -63,7 +63,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var searchEngine = "Google"
     private var isDesktop = false
     private var isDark = true
-    private var accent = Color.parseColor("#2F7BFF")
+    private var accent = Color.WHITE
     private var activeWorkspace = "Default"
     private var chromeVisible = true
     private var splitMode = false
@@ -75,8 +75,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val fileChooserRequestCode = 502
     private val webPermissionRequestCode = 501
 
-    private fun background(): Int = if (isDark && ::prefs.isInitialized && prefs.getBoolean("amoled", false)) Color.BLACK else if (isDark) Color.parseColor("#080D18") else Color.parseColor("#F3F5FA")
-    private fun panel(): Int = if (isDark && ::prefs.isInitialized && prefs.getBoolean("amoled", false)) Color.parseColor("#101010") else if (isDark) Color.parseColor("#182235") else Color.WHITE
+    private fun background(): Int = if (isDark) Color.BLACK else Color.parseColor("#F7F7F7")
+    private fun panel(): Int = if (isDark) Color.parseColor("#111111") else Color.WHITE
     private fun textColor(): Int = fg
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,7 +88,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         prefs = getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
         branchGuard = BranchGuardStore(this)
         isDark = prefs.getBoolean("dark", true)
-        accent = prefs.getInt("accent", Color.parseColor("#2F7BFF"))
+        accent = if (isDark) Color.WHITE else Color.BLACK
         isDesktop = prefs.getBoolean("desktop", false)
         searchEngine = prefs.getString("engine", "Google") ?: "Google"
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
@@ -184,7 +184,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         brand.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
         brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(if(activeWorkspace.equals("Work", true)) Color.parseColor("#35D0BA") else Color.parseColor("#7DB2FF")); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(11),dp(8),dp(11),dp(8)); background=rounded(surfaceToolbar(),999f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
-        top.addView(brand)
         val bar=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
             setPadding(dp(10),0,dp(6),0); background=rounded(surfaceToolbar(),15f)
@@ -212,7 +211,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 imageTintList = android.content.res.ColorStateList.valueOf(accent)
             }, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
         }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(4) })
-        val bp=LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(7);top.addView(bar,bp)
+        val bp=LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(2);top.addView(bar,bp)
+        top.addView(brand)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
         top.addView(progressBar,LinearLayout.LayoutParams(-1,dp(2)));root.addView(top)
         host=FrameLayout(this);root.addView(host,LinearLayout.LayoutParams(-1,0,1f))
@@ -232,7 +232,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(dp(8),dp(6),dp(8),dp(6)); background=rounded(if (isDark) Color.parseColor("#E6101729") else Color.argb(238,255,255,255),32f); elevation=dp(12).toFloat()
+            setPadding(dp(7),dp(3),dp(7),dp(3)); background=rippleSurface(if (isDark) Color.parseColor("#171717") else Color.WHITE,999f); elevation=dp(18).toFloat(); clipToOutline=true
         }
         fun nav(g:String,t:String,fn:()->Unit) {
             val iconRes = when (t) {
@@ -259,12 +259,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             val iconHolder=FrameLayout(this).apply {
-                background=rounded(if(t=="Home") surfaceIcon() else surfaceSubtle(),999f)
+                background=rounded(if(t=="Home") surfaceIcon() else Color.TRANSPARENT,999f)
                 elevation=dp(2).toFloat()
             }
             iconHolder.addView(ImageView(this).apply {
                 setImageResource(iconRes)
-                imageTintList = android.content.res.ColorStateList.valueOf(if (t == "Home") accent else textColor())
+                imageTintList = android.content.res.ColorStateList.valueOf(if (t == "Home") (if (isDark) Color.BLACK else Color.WHITE) else textColor())
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 scaleType=ImageView.ScaleType.CENTER_INSIDE
             },FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER))
@@ -272,7 +272,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             v.addView(TextView(this).apply {
                 text=if(t=="Tabs") "Tabs " + tabs.size else t
                 textSize=8.5f; gravity=Gravity.CENTER
-                setTextColor(if(t=="Home") accent else muted)
+                setTextColor(if(t=="Home") fg else muted)
                 maxLines=1; includeFontPadding=false
                 importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(-1,dp(17)))
@@ -313,7 +313,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 else -> true
             }
         }
-        root.addView(bottom);setContentView(root)
+        val navDock = FrameLayout(this).apply {
+            setPadding(dp(14), dp(4), dp(14), dp(8)); clipChildren = false; clipToPadding = false
+        }
+        navDock.addView(bottom, FrameLayout.LayoutParams(-1, dp(62), Gravity.CENTER))
+        root.addView(navDock, LinearLayout.LayoutParams(-1, dp(74)));setContentView(root)
         top.setOnClickListener { setChromeVisible(true) }
         host.setOnClickListener { setChromeVisible(true) }
     }
@@ -663,12 +667,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun buildNativeHome(): View {
-        val palette = if (!isDark) intArrayOf(Color.rgb(242,246,252), Color.rgb(228,236,247), Color.rgb(245,247,251)) else when (prefs.getInt("home_wallpaper", 0)) {
-            1 -> intArrayOf(Color.rgb(7,38,57), Color.rgb(23,79,91), Color.rgb(7,16,32))
-            2 -> intArrayOf(Color.rgb(48,26,72), Color.rgb(22,43,79), Color.rgb(7,14,31))
-            3 -> intArrayOf(Color.rgb(74,42,29), Color.rgb(37,59,72), Color.rgb(8,16,29))
-            else -> intArrayOf(Color.rgb(13,31,54), Color.rgb(28,49,78), Color.rgb(7,14,29))
-        }
+        val palette = if (!isDark) intArrayOf(Color.rgb(250,250,250), Color.rgb(235,235,235), Color.rgb(245,245,245)) else intArrayOf(Color.BLACK, Color.rgb(18,18,18), Color.rgb(5,5,5))
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             val selectedWallpaper = prefs.getString("home_wallpaper_uri", null)
@@ -682,7 +681,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         fun text(value: String, size: Float, color: Int = homeForeground, bold: Boolean = false) = TextView(this).apply {
             text = value; textSize = size; setTextColor(color); if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
-        fun glass() = rounded(if (isDark) Color.argb(40,255,255,255) else Color.argb(235,255,255,255),22f).apply { setStroke(dp(1), if (isDark) Color.argb(38,255,255,255) else Color.rgb(220,227,238)) }
+        fun glass() = rounded(if (isDark) Color.argb(24,255,255,255) else Color.argb(245,255,255,255),22f).apply { setStroke(dp(1), if (isDark) Color.argb(45,255,255,255) else Color.rgb(220,220,220)) }
         val head = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
         head.addView(text("EZ BROWSER",11f,homeForeground,true),LinearLayout.LayoutParams(0,-2,1f))
         head.addView(text("PERSONALIZE  ⚙",10f).apply { setPadding(dp(12),dp(10),dp(12),dp(10)); background=glass(); setOnClickListener { homePersonalizeDialog() } })
@@ -1692,13 +1691,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 .setSingleChoiceItems(arrayOf("Dark", "Light"), if (isDark) 0 else 1) { d, n ->
                     isDark = n == 0; prefs.edit().putBoolean("dark", isDark).apply(); d.dismiss(); dialog.dismiss(); recreate()
                 }.setNegativeButton("Cancel", null).show()
-        }
-        row(appearance, "Accent colour", "Personalise highlights and controls", "Custom") {
-            val colors = intArrayOf(Color.parseColor("#2F7BFF"), Color.parseColor("#7DB2FF"), Color.parseColor("#35D0BA"), Color.parseColor("#0B4BD6"))
-            val names = arrayOf("EZ Blue", "Sky", "Work Teal", "Deep Blue")
-            AlertDialog.Builder(this).setTitle("Accent colour").setItems(names) { d, n ->
-                accent = colors[n]; prefs.edit().putInt("accent", accent).apply(); d.dismiss(); dialog.dismiss(); recreate()
-            }.show()
         }
         row(appearance, "AMOLED black", "Use a deeper black browser surface", if (prefs.getBoolean("amoled", false)) "On" else "Off") {
             prefs.edit().putBoolean("amoled", !prefs.getBoolean("amoled", false)).apply()
