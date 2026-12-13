@@ -61,6 +61,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val securityExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val securityHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var current = 0
+    private var lastRenderedTabIndex = -1
     private var pageProgress = 0
     private var homePage = "https://www.google.com"
     private var searchEngine = "Google"
@@ -155,7 +156,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
                 val ime = insets.getInsets(WindowInsets.Type.ime())
-                view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+                val navigationInset = if (insets.isVisible(WindowInsets.Type.navigationBars())) bars.bottom else 0
+                view.setPadding(bars.left, bars.top, bars.right, maxOf(navigationInset, ime.bottom))
             } else {
                 view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
                     insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
@@ -612,6 +614,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
+    private fun animateNavigationShift(view: View) {
+        val direction = if (lastRenderedTabIndex < 0 || current >= lastRenderedTabIndex) 1f else -1f
+        view.translationX = dp(22) * direction
+        view.alpha = 0.82f
+        view.animate().translationX(0f).alpha(1f).setDuration(190)
+            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        lastRenderedTabIndex = current
+    }
+
     private fun showActive() {
         setChromeVisible(true)
         host.removeAllViews()
@@ -637,6 +648,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             pane(splitFirst, 1f)
             pane(splitSecond, 1f)
             host.addView(split, FrameLayout.LayoutParams(-1, -1))
+            animateNavigationShift(split)
             attachChromeReveal()
             address.setText(active()?.url ?: "")
             titleText.text = "Split view · 2 pages"
@@ -644,16 +656,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         if (tabHome.getOrNull(current) == true) {
             brandRow.visibility = View.VISIBLE
-            host.addView(buildNativeHome(), FrameLayout.LayoutParams(-1, -1))
+            val home = buildNativeHome()
+            host.addView(home, FrameLayout.LayoutParams(-1, -1))
+            animateNavigationShift(home)
             attachChromeReveal()
             address.setText("")
             titleText.text = "EZ Browser"
         } else active()?.let {
             brandRow.visibility = View.GONE
             host.addView(it, FrameLayout.LayoutParams(-1, -1))
+            animateNavigationShift(it)
             attachChromeReveal()
-            it.alpha = 0.94f
-            it.animate().alpha(1f).setDuration(140).start()
             address.setText(it.url ?: "")
             titleText.text = if (tabPrivate.getOrNull(current) == true) "Private browsing" else (it.title ?: "EZ Browser")
         }
