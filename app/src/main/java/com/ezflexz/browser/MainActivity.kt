@@ -149,7 +149,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
 
     private fun showBrandSplash() {
-        val decor = window.decorView as? ViewGroup ?: run { showEntryChooser(); return }
+        val decor = window.decorView as? ViewGroup ?: run { continueAfterSplash(); return }
         val overlay = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             isClickable = true
@@ -189,7 +189,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         overlay.postDelayed({
                             overlay.animate().alpha(0f).setDuration(240).withEndAction {
                                 (overlay.parent as? ViewGroup)?.removeView(overlay)
-                                showEntryChooser()
+                                continueAfterSplash()
                             }.start()
                         }, 520L)
                     }.start()
@@ -197,6 +197,23 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
 
+
+    private fun continueAfterSplash() {
+        val lastSelection = prefs.getLong("branch_last_selected_at", 0L)
+        val selectionExpired = System.currentTimeMillis() - lastSelection >= 8L * 60L * 60L * 1000L
+        if (selectionExpired) showEntryChooser() else restoreProfileTabs()
+    }
+
+    private fun openSelectedBranchHome() {
+        tabs.toList().forEach { web ->
+            try { web.stopLoading() } catch (_: Exception) { }
+            try { web.destroy() } catch (_: Exception) { }
+        }
+        tabs.clear(); tabPrivate.clear(); tabHome.clear(); tabGuardIds.clear()
+        current = 0; splitMode = false
+        prefs.edit().putLong("branch_last_selected_at", System.currentTimeMillis()).apply()
+        addTab("ezflexz://home")
+    }
 
     private fun branchMetaStore(profileId: String) =
         if (profileId == "personal") getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
@@ -337,8 +354,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             prefs = store; activeWorkspace = chosenBranch
             prefs.edit().putString("workspace_active", chosenBranch).apply()
             val scope = scopedBranch(chosenBranch)
-            if (branchGuard.isProtected(scope)) unlockProtectedScope(scope, "Unlock branch · " + chosenBranch) { restoreProfileTabs() }
-            else restoreProfileTabs()
+            if (branchGuard.isProtected(scope)) unlockProtectedScope(scope, "Unlock branch · " + chosenBranch) { openSelectedBranchHome() }
+            else openSelectedBranchHome()
         }
         renderProfiles(); renderBranches()
         dialog.setContentView(page); dialog.show()
@@ -415,24 +432,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brandHeader.addView(info,LinearLayout.LayoutParams(0,-2,1f))
-        brandHeader.addView(TextView(this).apply {
-            val profile = profileStore.get(activeProfileId)
-            text = "${profile.avatar} ${profile.name}"
-            textSize=11f; setTextColor(fg); maxWidth=dp(110); maxLines=1
-            ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER
-            setPadding(dp(8),dp(8),dp(8),dp(8)); background=rounded(surfaceColor(),14f)
-            minHeight=dp(40); contentDescription="Switch browser profile"
-            setOnClickListener { profileDialog() }
-        })
-        val hideChrome = ImageView(this).apply {
-            setImageResource(R.drawable.ic_visibility_off)
-            imageTintList = android.content.res.ColorStateList.valueOf(muted)
-            contentDescription = "Hide browser bars"
-            isClickable = true; isFocusable = true
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            setOnClickListener { setChromeVisible(false, userInitiated = true) }
-        }
-        brandHeader.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(fg); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(surfaceColor(),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
         top.addView(brandHeader)
         val bar=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
