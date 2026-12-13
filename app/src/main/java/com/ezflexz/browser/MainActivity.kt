@@ -907,8 +907,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
                 val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)); background = rippleSurface(panel(), 22f) }
                 val title = TextView(this).apply { text = tabs[index].title?.take(24) ?: tabs[index].url ?: "Tab ${index + 1}"; textSize = 11f; setTextColor(fg); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
-                tooladdressBarContainer.addView(title, LinearLayout.LayoutParams(0, dp(38), 1f))
-                fun action(label: String, run: () -> Unit) { tooladdressBarContainer.addView(TextView(this).apply { text=label; textSize=17f; gravity=Gravity.CENTER; setTextColor(fg); minWidth=dp(38); minHeight=dp(40); isClickable=true; setOnClickListener { run() } }) }
+                toolbar.addView(title, LinearLayout.LayoutParams(0, dp(38), 1f))
+                fun action(label: String, run: () -> Unit) { toolbar.addView(TextView(this).apply { text=label; textSize=17f; gravity=Gravity.CENTER; setTextColor(fg); minWidth=dp(38); minHeight=dp(40); isClickable=true; setOnClickListener { run() } }) }
                 action("‹") { if (tabs[index].canGoBack()) tabs[index].goBack() }
                 action("↻") { tabs[index].reload() }
                 action("⤢") { splitMode=false; current=index; showActive() }
