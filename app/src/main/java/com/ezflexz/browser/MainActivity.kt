@@ -797,6 +797,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 .showSoftInput(homeQuery,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
         }
         val promoChip = if (isAppDiscoveryPromoEligible()) LinearLayout(this).apply {
+            recordAppDiscoveryPromoAction()
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(7), dp(5), dp(8), dp(5))
