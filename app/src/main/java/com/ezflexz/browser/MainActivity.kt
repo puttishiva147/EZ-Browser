@@ -71,7 +71,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var searchEngine = "Google"
     private var isDesktop = false
     private var isDark = true
-    private var accent = Color.WHITE
+    private var accent = Color.rgb(43, 59, 255)
     private var activeWorkspace = "Default"
     private var chromeVisible = true
     private var splitMode = false
@@ -239,7 +239,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         createNotificationChannels()
         branchGuard = BranchGuardStore(this)
         isDark = prefs.getBoolean("dark", true)
-        accent = if (isDark) Color.WHITE else Color.BLACK
+        accent = Color.rgb(43, 59, 255)
         isDesktop = prefs.getBoolean("desktop", false)
         searchEngine = prefs.getString("engine", "Google") ?: "Google"
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
@@ -1233,7 +1233,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         *{box-sizing:border-box}body{margin:0;padding:25px 18px;background:$bg;color:$fg;font-family:Arial}
         .eyebrow{font-size:11px;color:$mutedHtml;letter-spacing:2px;font-weight:bold;margin-top:10px}
         h1{font-size:32px;line-height:1.1;margin:10px 0 8px;letter-spacing:-1px}.sub{font-size:13px;color:$mutedHtml;margin-bottom:24px}
-        form{display:flex;align-items:center;gap:8px;padding:7px;background:$card;border:1px solid ${ac}66;border-radius:17px;min-height:64px;width:100%}input{flex:1;width:0;min-width:0;background:transparent;color:$fg;border:0;outline:0;padding:12px 10px;font-size:16px}button{border:0;background:$ac;color:${if(isDark) "#111111" else "#FFFFFF"};border-radius:13px;padding:0 18px;font-weight:bold;min-height:50px;min-width:92px;font-size:14px;touch-action:manipulation}
+        form{display:flex;align-items:center;gap:8px;padding:7px;background:$card;border:1px solid ${ac}66;border-radius:17px;min-height:64px;width:100%}input{flex:1;width:0;min-width:0;background:transparent;color:$fg;border:0;outline:0;padding:12px 10px;font-size:16px}button{border:0;background:$ac;color:#FFFFFF;border-radius:13px;padding:0 18px;font-weight:bold;min-height:50px;min-width:92px;font-size:14px;touch-action:manipulation}
         .heading{display:flex;justify-content:space-between;margin:27px 2px 13px;font-size:14px;font-weight:bold}.heading small{color:$mutedHtml;font-size:10px}
         .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.tile{background:$card;border:1px solid ${ac}22;border-radius:18px;text-decoration:none;color:$fg;text-align:center;padding:18px 10px;min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;touch-action:manipulation}.ico{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:15px;background:${card};}.ico svg{width:30px;height:30px;display:block}.name{font-size:14px;font-weight:bold}.tile:active{transform:scale(.98);border-color:$ac}@media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
         .workspace{margin-top:23px;padding:16px;border-radius:17px;background:linear-gradient(130deg,${ac}30,${ac}08);border:1px solid ${ac}55}
