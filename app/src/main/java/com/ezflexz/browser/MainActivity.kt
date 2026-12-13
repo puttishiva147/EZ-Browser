@@ -1423,11 +1423,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
         }
-        if (prefs.getBoolean("biometric_scope_" + scope, false) && biometricAvailable()) {
+        if (biometricAvailable()) {
             AlertDialog.Builder(this).setTitle(title)
                 .setMessage("Unlock with your fingerprint or enter your EZ Browser PIN.")
                 .setPositiveButton("Fingerprint") { _, _ -> authenticateBiometric("Unlock EZ Browser") { success ->
-                    if (success) onUnlocked() else pinUnlock()
+                    if (success) { prefs.edit().putBoolean("biometric_scope_" + scope, true).apply(); onUnlocked() } else pinUnlock()
                 } }
                 .setNegativeButton("Use PIN") { _, _ -> pinUnlock() }
                 .show()
