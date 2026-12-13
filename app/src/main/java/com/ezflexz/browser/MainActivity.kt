@@ -248,8 +248,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         titleText=TextView(this).apply { text="EZ Browser"; textSize=14f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
-        brand.addView(info,LinearLayout.LayoutParams(0,-2,1f))
-        brand.addView(TextView(this).apply {
+        brandHeader.addView(info,LinearLayout.LayoutParams(0,-2,1f))
+        brandHeader.addView(TextView(this).apply {
             val profile = profileStore.get(activeProfileId)
             text = "${profile.avatar} ${profile.name}"
             textSize=11f; setTextColor(fg); maxWidth=dp(110); maxLines=1
@@ -266,8 +266,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setPadding(dp(8), dp(8), dp(8), dp(8))
             setOnClickListener { setChromeVisible(false, userInitiated = true) }
         }
-        brand.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
-        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(fg); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(surfaceColor(),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
+        brandHeader.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
+        brandHeader.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(fg); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(9),dp(8),dp(9),dp(8)); background=rounded(surfaceColor(),14f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
         top.addView(brandHeader)
         val bar=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
