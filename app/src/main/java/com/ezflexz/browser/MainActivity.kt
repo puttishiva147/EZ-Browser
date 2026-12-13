@@ -94,6 +94,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         prefs.edit().putString("workspace_active", activeWorkspace).apply()
         window.statusBarColor = background()
         window.navigationBarColor = panel()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (isDark) 0 else
+                (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -587,7 +592,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setOnScrollChangeListener { _, _, y, _, oldY -> if (y > oldY + dp(8)) setChromeVisible(false) else if (y < oldY - dp(8)) setChromeVisible(true) }
         }
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(28)) }
-        fun text(value: String, size: Float, color: Int = Color.WHITE, bold: Boolean = false) = TextView(this).apply {
+        val homeForeground = if (isDark || photo != null || prefs.getInt("home_wallpaper", 0) != 0) Color.WHITE else fg
+        fun text(value: String, size: Float, color: Int = homeForeground, bold: Boolean = false) = TextView(this).apply {
             text = value; textSize = size; setTextColor(color); if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
         fun glass() = rounded(if (isDark) Color.argb(40,255,255,255) else Color.argb(235,255,255,255),22f).apply { setStroke(dp(1), if (isDark) Color.argb(38,255,255,255) else Color.rgb(220,227,238)) }
@@ -597,11 +603,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         body.addView(head)
         val hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         body.addView(text(when(hour){in 5..11->"Good morning";in 12..16->"Good afternoon";in 17..21->"Good evening";else->"Welcome back"},15f).apply { gravity=Gravity.CENTER; setPadding(0,dp(35),0,dp(4)) })
-        body.addView(TextClock(this).apply { format12Hour="h:mm";format24Hour="HH:mm";textSize=58f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);typeface=Typeface.create("sans-serif-light",0);includeFontPadding=false },LinearLayout.LayoutParams(-1,-2))
-        body.addView(TextClock(this).apply { format12Hour="EEEE, d MMMM";format24Hour="EEEE, d MMMM";textSize=13f;gravity=Gravity.CENTER;setTextColor(Color.argb(210,255,255,255));setPadding(0,dp(4),0,dp(24)) })
+        body.addView(TextClock(this).apply { format12Hour="h:mm";format24Hour="HH:mm";textSize=58f;gravity=Gravity.CENTER;setTextColor(homeForeground);typeface=Typeface.create("sans-serif-light",0);includeFontPadding=false },LinearLayout.LayoutParams(-1,-2))
+        body.addView(TextClock(this).apply { format12Hour="EEEE, d MMMM";format24Hour="EEEE, d MMMM";textSize=13f;gravity=Gravity.CENTER;setTextColor(if (homeForeground == Color.WHITE) Color.argb(210,255,255,255) else Color.parseColor("#68758A"));setPadding(0,dp(4),0,dp(24)) })
         val search=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;background=glass();setPadding(dp(15),dp(4),dp(12),dp(4));isClickable=true;setOnClickListener { address.requestFocus();(getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(address,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) } }
         search.addView(text("⌕",25f),LinearLayout.LayoutParams(dp(34),dp(48)))
-        search.addView(text("Search the web or enter a website",14f,Color.argb(230,255,255,255)),LinearLayout.LayoutParams(0,-2,1f))
+        search.addView(text("Search the web or enter a website",14f,(if (homeForeground == Color.WHITE) Color.argb(230,255,255,255) else Color.parseColor("#68758A"))),LinearLayout.LayoutParams(0,-2,1f))
         search.addView(text("↗",19f))
         body.addView(search,LinearLayout.LayoutParams(-1,dp(58)).apply { bottomMargin=dp(22) })
         body.addView(text("YOUR DOCK",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(9) })
