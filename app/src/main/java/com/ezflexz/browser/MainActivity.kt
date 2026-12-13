@@ -41,6 +41,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun surfaceSubtle(): Int = if (isDark) Color.parseColor("#292929") else Color.parseColor("#F0F0F0")
     private fun surfaceActive(): Int = if (isDark) Color.parseColor("#383838") else Color.parseColor("#E5E5E5")
     private lateinit var address: EditText
+    private lateinit var addressBarContainer: LinearLayout
     private lateinit var host: FrameLayout
     private lateinit var prefs: android.content.SharedPreferences
     private lateinit var root: LinearLayout
@@ -89,44 +90,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun panel(): Int = if (isDark) Color.parseColor("#111111") else Color.WHITE
     private fun textColor(): Int = fg
 
-    private val ezflexzWebsiteUrl = "https://ezflexz.netlify.app"
-
-    /** Reusable native attribution. The supplied wordmark includes the EZflexz name. */
-    private fun FromEZflexz(compact: Boolean = false, clickable: Boolean = false, onClick: (() -> Unit)? = null): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(if (compact) 3 else 6), dp(8), dp(if (compact) 3 else 6))
-            if (clickable) {
-                isClickable = true; isFocusable = true
-                background = rippleSurface(Color.TRANSPARENT, 14f)
-                setOnClickListener { onClick?.invoke() }
-            }
-            addView(TextView(this@MainActivity).apply {
-                text = "from"; textSize = 12f; setTextColor(muted)
-                typeface = Typeface.create("sans-serif", Typeface.NORMAL); includeFontPadding = false
-            })
-            val markAndName = LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-                addView(ImageView(this@MainActivity).apply {
-                    setImageResource(R.drawable.ic_ezflexz_brand)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = "EZflexz logo"
-                }, LinearLayout.LayoutParams(dp(20), dp(20)))
-                addView(TextView(this@MainActivity).apply {
-                    text = "EZflexz"; textSize = 15f
-                    setTextColor(fg)
-                    typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
-                    letterSpacing = .015f
-                    setPadding(dp(7), 0, 0, 0)
-                    includeFontPadding = false
-                })
-            }
-            addView(markAndName)
-        }
-    }
-
     private fun showBrandSplash() {
         val overlay = FrameLayout(this).apply { setBackgroundColor(background()); isClickable = true }
         val splashBrand = LinearLayout(this).apply {
@@ -147,9 +110,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             })
         }
         overlay.addView(splashBrand, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        overlay.addView(FromEZflexz(), FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = dp(32) + systemGestureBottomInset
-        })
         host.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         overlay.alpha = 0f
         overlay.animate().alpha(1f).setDuration(300).withEndAction {
@@ -176,9 +136,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setTextColor(fg); setPadding(0, dp(10), 0, dp(4))
         })
         page.addView(TextView(this).apply { text = "Fast · Private · Your Web"; textSize = 12f; setTextColor(muted) })
-        page.addView(FromEZflexz(clickable = true) {
-            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ezflexzWebsiteUrl))) }
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22) })
         page.addView(TextView(this).apply {
             text = "Version 1.2.0"; textSize = 11f; setTextColor(muted)
             setPadding(0, dp(8), 0, dp(18))
@@ -313,12 +270,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         // The hide/show control belongs to the address toolbar, which remains available on web pages.
         brandRow.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(muted); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(11),dp(8),dp(11),dp(8)); background=rounded(surfaceToolbar(),999f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
-        val bar=LinearLayout(this).apply {
+        addressBarContainer=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
             setPadding(dp(10),0,dp(6),0); background=rounded(surfaceToolbar(),15f)
             contentDescription = "Search or enter a website address"
         }
-        bar.addView(FrameLayout(this).apply {
+        addressBarContainer.addView(FrameLayout(this).apply {
             background = rounded(surfaceSubtle(), 999f)
             addView(ImageView(this@MainActivity).apply {
                 setImageResource(R.drawable.ic_search)
@@ -341,7 +298,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
         }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(4) })
         bar.addView(hideChrome, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(2) })
-        val bp=LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(2);top.addView(bar,bp)
+        val bp=LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(2);top.addView(addressBarContainer,bp)
         top.addView(brandRow)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
         top.addView(progressBar,LinearLayout.LayoutParams(-1,dp(2)));root.addView(top)
@@ -865,6 +822,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             return
         }
         if (tabHome.getOrNull(current) == true) {
+            addressBarContainer.visibility = View.GONE
+            progressBar.visibility = View.GONE
             brandRow.visibility = View.VISIBLE
             val home = buildNativeHome()
             host.addView(home, FrameLayout.LayoutParams(-1, -1))
@@ -873,6 +832,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             address.setText("")
             titleText.text = "EZ Browser"
         } else active()?.let {
+            addressBarContainer.visibility = View.VISIBLE
+            progressBar.visibility = View.VISIBLE
             brandRow.visibility = View.GONE
             host.addView(it, FrameLayout.LayoutParams(-1, -1))
             animateNavigationShift(it)
@@ -920,7 +881,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(22), dp(20), dp(30))
+            setPadding(dp(20), dp(14), dp(20), dp(30))
         }
         fun label(value: String, size: Float, color: Int = foreground, bold: Boolean = false) =
             TextView(this).apply {
@@ -1093,7 +1054,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             }
         }
-        body.addView(FromEZflexz(compact = true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(30); bottomMargin = dp(8) })
         scroll.addView(body)
         return scroll
     }
@@ -1167,7 +1127,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         *{box-sizing:border-box}body{margin:0;padding:25px 18px;background:$bg;color:$fg;font-family:Arial}
         .eyebrow{font-size:11px;color:$mutedHtml;letter-spacing:2px;font-weight:bold;margin-top:10px}
         h1{font-size:32px;line-height:1.1;margin:10px 0 8px;letter-spacing:-1px}.sub{font-size:13px;color:$mutedHtml;margin-bottom:24px}
-        form{display:flex;align-items:center;gap:8px;padding:7px;background:$card;border:1px solid ${ac}66;border-radius:17px;min-height:64px;width:100%}input{flex:1;width:0;min-width:0;background:transparent;color:$fg;border:0;outline:0;padding:12px 10px;font-size:16px}button{border:0;background:$ac;color:white;border-radius:13px;padding:0 18px;font-weight:bold;min-height:50px;min-width:92px;font-size:14px;touch-action:manipulation}
+        form{display:flex;align-items:center;gap:8px;padding:7px;background:$card;border:1px solid ${ac}66;border-radius:17px;min-height:64px;width:100%}input{flex:1;width:0;min-width:0;background:transparent;color:$fg;border:0;outline:0;padding:12px 10px;font-size:16px}button{border:0;background:$ac;color:${if(isDark) "#111111" else "#FFFFFF"};border-radius:13px;padding:0 18px;font-weight:bold;min-height:50px;min-width:92px;font-size:14px;touch-action:manipulation}
         .heading{display:flex;justify-content:space-between;margin:27px 2px 13px;font-size:14px;font-weight:bold}.heading small{color:$mutedHtml;font-size:10px}
         .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.tile{background:$card;border:1px solid ${ac}22;border-radius:18px;text-decoration:none;color:$fg;text-align:center;padding:18px 10px;min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;touch-action:manipulation}.ico{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:15px;background:${card};}.ico svg{width:30px;height:30px;display:block}.name{font-size:14px;font-weight:bold}.tile:active{transform:scale(.98);border-color:$ac}@media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
         .workspace{margin-top:23px;padding:16px;border-radius:17px;background:linear-gradient(130deg,${ac}30,${ac}08);border:1px solid ${ac}55}
@@ -1184,7 +1144,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         <a class="tile" href="https://app.netlify.com/"><span class="ico"><svg viewBox="0 0 24 24" aria-label="Netlify"><path fill="#32A6A8" d="m9.793 12.405 10.299 3.13c.347.106.561.053.775-.161l2.943-2.916a.616.616 0 0 0 0-.91l-2.943-2.915c-.214-.214-.428-.268-.776-.161l-10.298 3.13c-.428.133-.428.668 0 .802m-1.846 1.391L7.92 19.36c0 .562.107.855.374 1.123l3.29 3.316c.268.268.589.268.83 0l2.835-2.835c.268-.267.268-.562 0-.83l-6.607-6.606c-.294-.295-.695-.134-.695.267m0-3.585c-.027.402.401.562.696.268l6.607-6.607c.267-.268.267-.589 0-.83L12.415.18c-.24-.24-.562-.24-.83 0l-3.29 3.317c-.267.267-.374.481-.374.83zm-4.092 5.03c-.268.268-.562.268-.83 0L.19 12.405c-.267-.24-.267-.562 0-.83L3.025 8.74c.268-.267.562-.267.83 0l2.835 2.835c.267.268.267.589 0 .83z"/></svg></span><span class="name">Netlify dashboard</span></a>
         <a class="tile" href="https://vercel.com/dashboard"><span class="ico"><svg viewBox="0 0 24 24" aria-label="Vercel"><path fill="#FFFFFF" d="m12 1.608 12 20.784H0z"/></svg></span><span class="name">Vercel</span></a></div>
         <div class="workspace"><b>▣  $activeWorkspace workspace</b><p>Tap the workspace chip above to switch between separate account sessions.</p></div>
-        <div class="foot">EZ BROWSER  ·  MADE FOR YOUR FLOW</div></body></html>
+        <div class="foot">YOUR WEB. YOUR WAY.</div></body></html>
         """.trimIndent()
     }
 
@@ -2523,10 +2483,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     .setPositiveButton("OK", null).show()
             }
         }
-        content.addView(FromEZflexz(clickable = true) {
-            dialog.dismiss()
-            aboutDialog()
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20); bottomMargin = dp(8) })
         content.addView(TextView(this).apply {
             text = "ABOUT EZ BROWSER"; textSize = 9f; setTextColor(muted)
             gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(8))
