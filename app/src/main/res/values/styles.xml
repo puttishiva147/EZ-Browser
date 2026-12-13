@@ -1,8 +1,20 @@
 <resources>
+    <style name="EZBrowserStartingTheme" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#FFFFFF</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_ez_browser_splash</item>
+        <item name="windowSplashScreenAnimationDuration">1200</item>
+        <item name="postSplashScreenTheme">@style/EZflexzTheme</item>
+    </style>
+    <style name="EZBrowserStartingThemeDark" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#12163A</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_ez_browser_splash_dark</item>
+        <item name="windowSplashScreenAnimationDuration">1200</item>
+        <item name="postSplashScreenTheme">@style/EZflexzLightTheme</item>
+    </style>
     <style name="EZflexzTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#FFFFFF</item>
-        <item name="android:colorControlActivated">#FFFFFF</item>
+        <item name="android:colorAccent">#2B3BFF</item>
+        <item name="android:colorControlActivated">#2B3BFF</item>
         <item name="android:colorControlHighlight">#33FFFFFF</item>
         <item name="android:windowBackground">#000000</item>
         <item name="android:statusBarColor">#000000</item>
@@ -15,8 +27,8 @@
     </style>
     <style name="EZflexzLightTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#000000</item>
-        <item name="android:colorControlActivated">#000000</item>
+        <item name="android:colorAccent">#2B3BFF</item>
+        <item name="android:colorControlActivated">#2B3BFF</item>
         <item name="android:colorControlHighlight">#33000000</item>
         <item name="android:windowBackground">#F7F7F7</item>
         <item name="android:statusBarColor">#F7F7F7</item>

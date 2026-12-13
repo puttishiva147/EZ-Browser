@@ -19,6 +19,8 @@ import android.view.inputmethod.EditorInfo
 import android.webkit.*
 import android.widget.*
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Animatable
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import android.view.ViewGroup
 import android.os.Build
 import android.view.WindowInsets
@@ -69,7 +71,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var searchEngine = "Google"
     private var isDesktop = false
     private var isDark = true
-    private var accent = Color.WHITE
+    private var accent = Color.rgb(43, 59, 255)
     private var activeWorkspace = "Default"
     private var chromeVisible = true
     private var splitMode = false
@@ -90,35 +92,107 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun panel(): Int = if (isDark) Color.parseColor("#111111") else Color.WHITE
     private fun textColor(): Int = fg
 
-    private fun showBrandSplash() {
-        val overlay = FrameLayout(this).apply { setBackgroundColor(background()); isClickable = true }
+    private fun showBrandSplash(requestNotificationPermission: Boolean = true) {
+        val splashBg = if (isDark) Color.rgb(18, 22, 58) else Color.WHITE
+        val splashFg = if (isDark) Color.WHITE else Color.rgb(18, 22, 58)
+        val overlay = FrameLayout(this).apply { setBackgroundColor(splashBg); isClickable = true }
         val splashBrand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            addView(ImageView(this@MainActivity).apply {
-                setImageResource(R.drawable.ic_browser_mark)
+            val mark = ImageView(this@MainActivity).apply {
+                setImageResource(if (isDark) R.drawable.avd_ez_browser_splash_dark else R.drawable.avd_ez_browser_splash)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = "EZ Browser logo"
-            }, LinearLayout.LayoutParams(dp(92), dp(92)))
+            }
+            addView(mark, LinearLayout.LayoutParams(dp(116), dp(116)))
+            (mark.drawable as? Animatable)?.start()
             addView(TextView(this@MainActivity).apply {
-                text = "EZ Browser"; textSize = 24f; typeface = Typeface.create("sans-serif-semibold", Typeface.NORMAL)
-                setTextColor(fg); gravity = Gravity.CENTER; setPadding(0, dp(16), 0, dp(4))
+                text = "EZ Browser"; textSize = 27f; typeface = Typeface.create("sans-serif-bold", Typeface.NORMAL)
+                setTextColor(splashFg); gravity = Gravity.CENTER; setPadding(0, dp(15), 0, dp(5))
+                letterSpacing = -.025f
             })
             addView(TextView(this@MainActivity).apply {
-                text = "A better way to explore"; textSize = 11f; letterSpacing = .08f
-                setTextColor(muted); gravity = Gravity.CENTER
+                text = "Browse beyond."; textSize = 12f; letterSpacing = .08f
+                setTextColor(if (isDark) Color.rgb(190, 195, 220) else Color.rgb(100, 105, 130)); gravity = Gravity.CENTER
             })
         }
         overlay.addView(splashBrand, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        val credit = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(TextView(this@MainActivity).apply {
+                text = "From "; textSize = 12f; setTextColor(if (isDark) Color.rgb(170, 175, 200) else Color.rgb(130, 130, 140))
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "EZflexz"; textSize = 12f; setTextColor(if (isDark) Color.rgb(210, 213, 230) else Color.rgb(90, 90, 105))
+                typeface = Typeface.create("sans-serif-bold", Typeface.NORMAL)
+            })
+        }
+        overlay.addView(credit, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(34) + systemGestureBottomInset
+        })
         host.addView(overlay, FrameLayout.LayoutParams(-1, -1))
-        overlay.alpha = 0f
-        overlay.animate().alpha(1f).setDuration(300).withEndAction {
-            securityHandler.postDelayed({
-                overlay.animate().alpha(0f).setDuration(180).withEndAction {
-                    (overlay.parent as? ViewGroup)?.removeView(overlay)
-                }.start()
-            }, 520)
-        }.start()
+        val animationDuration = 1200L
+        securityHandler.postDelayed({
+            overlay.animate().alpha(0f).setDuration(100).withEndAction {
+                (overlay.parent as? ViewGroup)?.removeView(overlay)
+                if (requestNotificationPermission) requestPostNotificationsAfterSplash()
+            }.start()
+        }, animationDuration)
+    }
+
+    private fun showPermissionSettingsDialog(title: String, message: String) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("Open settings") { _, _ ->
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + packageName)))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun createNotificationChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        manager.createNotificationChannel(android.app.NotificationChannel(
+            "downloads", "Downloads", android.app.NotificationManager.IMPORTANCE_DEFAULT
+        ).apply { description = "Download completion updates from EZ Browser" })
+        manager.createNotificationChannel(android.app.NotificationChannel(
+            "general", "General", android.app.NotificationManager.IMPORTANCE_DEFAULT
+        ).apply { description = "Important updates from EZ Browser" })
+    }
+
+    private fun requestPostNotificationsAfterSplash() {
+        if (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        if (prefs.getBoolean("notification_permission_dismissed", false)) return
+        val systemAsked = prefs.getBoolean("notification_permission_system_asked", false)
+        if (systemAsked && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            AlertDialog.Builder(this)
+                .setTitle("Notifications are off")
+                .setMessage("You can enable EZ Browser notifications in Android settings to receive download updates.")
+                .setPositiveButton("Open settings") { _, _ ->
+                    startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+                }
+                .setNegativeButton("Not now", null)
+                .show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Allow download notifications?")
+            .setMessage("EZ Browser can notify you when a download finishes. You can change this anytime in Android settings.")
+            .setPositiveButton("Continue") { _, _ ->
+                prefs.edit().putBoolean("notification_permission_system_asked", true).apply()
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 701)
+            }
+            .setNegativeButton("Not now") { _, _ ->
+                prefs.edit().putBoolean("notification_permission_dismissed", true).apply()
+            }
+            .show()
     }
 
     private fun aboutDialog() {
@@ -157,12 +231,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val savedDarkMode = applicationContext
             .getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
             .getBoolean("dark", true)
+        setTheme(if (savedDarkMode) R.style.EZBrowserStartingThemeDark else R.style.EZBrowserStartingTheme)
+        installSplashScreen()
         setTheme(if (savedDarkMode) R.style.EZflexzTheme else R.style.EZflexzLightTheme)
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
+        createNotificationChannels()
         branchGuard = BranchGuardStore(this)
         isDark = prefs.getBoolean("dark", true)
-        accent = if (isDark) Color.WHITE else Color.BLACK
+        accent = Color.rgb(43, 59, 255)
         isDesktop = prefs.getBoolean("desktop", false)
         searchEngine = prefs.getString("engine", "Google") ?: "Google"
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
@@ -197,12 +274,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0, backCallback!!)
         }
         addTab("ezflexz://home")
-        showBrandSplash()
+        showBrandSplash(requestNotificationPermission = !needsBranchUnlock)
         if (needsBranchUnlock) {
             unlockProtectedScope("branch:" + restoredWorkspace, "Unlock branch · " + restoredWorkspace) {
                 activeWorkspace = restoredWorkspace
                 prefs.edit().putString("workspace_active", restoredWorkspace).apply()
                 addTab(homePage)
+                requestPostNotificationsAfterSplash()
             }
         }
     }
@@ -286,8 +364,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         address=EditText(this).apply { hint="Search or enter website";setHintTextColor(muted);setTextColor(textColor());textSize=14f;isSingleLine=true;imeOptions=EditorInfo.IME_ACTION_GO;setPadding(dp(6),0,dp(4),0);background=null }
         address.setOnEditorActionListener{_,act,_->if(act==EditorInfo.IME_ACTION_GO||act==EditorInfo.IME_ACTION_DONE){navigate(address.text.toString());true}else false}
         address.minHeight=dp(48)
-        bar.addView(address,LinearLayout.LayoutParams(0,dp(46),1f))
-        bar.addView(FrameLayout(this).apply {
+        addressBarContainer.addView(address,LinearLayout.LayoutParams(0,dp(46),1f))
+        addressBarContainer.addView(FrameLayout(this).apply {
             background = rounded(surfaceSubtle(), 999f)
             isClickable = true; isFocusable = true
             contentDescription = "Reload page"
@@ -297,7 +375,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 imageTintList = android.content.res.ColorStateList.valueOf(accent)
             }, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
         }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(4) })
-        bar.addView(hideChrome, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(2) })
+        addressBarContainer.addView(hideChrome, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(2) })
         val bp=LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(2);top.addView(addressBarContainer,bp)
         top.addView(brandRow)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
@@ -674,8 +752,22 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             .setTitle("Website permission request")
                             .setMessage(origin + " wants access to your " + labels.joinToString(" and ") + ". Allow only if you trust this website.")
                             .setPositiveButton("Continue") { _, _ ->
-                                if (androidPermissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) request.grant(requested)
-                                else requestPermissions(androidPermissions.toTypedArray(), webPermissionRequestCode)
+                                if (androidPermissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
+                                    request.grant(requested)
+                                } else {
+                                    val permanentlyDenied = androidPermissions.any { permission ->
+                                        prefs.getBoolean("asked_$permission", false) &&
+                                            !shouldShowRequestPermissionRationale(permission)
+                                    }
+                                    if (permanentlyDenied) {
+                                        pendingWebPermission = null
+                                        request.deny()
+                                        showPermissionSettingsDialog(origin + " needs permission", "Enable camera or microphone access for EZ Browser in Android app settings, then retry the website action.")
+                                    } else {
+                                        androidPermissions.forEach { prefs.edit().putBoolean("asked_$it", true).apply() }
+                                        requestPermissions(androidPermissions.toTypedArray(), webPermissionRequestCode)
+                                    }
+                                }
                             }
                             .setNegativeButton("Deny") { _, _ -> pendingWebPermission = null; request.deny() }
                             .setOnCancelListener { pendingWebPermission = null; request.deny() }
@@ -702,7 +794,19 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                                 pendingGeoCallback?.invoke(origin, true, false)
                                 pendingGeoCallback = null; pendingGeoOrigin = null
                             } else {
-                                requestPermissions(arrayOf(fine, coarse), geoPermissionRequestCode)
+                                val locationPermissions = arrayOf(fine, coarse)
+                                val permanentlyDenied = locationPermissions.any { permission ->
+                                    prefs.getBoolean("asked_$permission", false) &&
+                                        !shouldShowRequestPermissionRationale(permission)
+                                }
+                                if (permanentlyDenied) {
+                                    pendingGeoCallback?.invoke(origin, false, false)
+                                    pendingGeoCallback = null; pendingGeoOrigin = null
+                                    showPermissionSettingsDialog("Location permission is off", "Enable location access for EZ Browser in Android app settings, then retry the website request.")
+                                } else {
+                                    locationPermissions.forEach { prefs.edit().putBoolean("asked_$it", true).apply() }
+                                    requestPermissions(locationPermissions, geoPermissionRequestCode)
+                                }
                             }
                         }
                         .setNegativeButton("Deny") { _, _ ->
@@ -763,7 +867,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == webPermissionRequestCode) {
+        if (requestCode == 701) {
+            prefs.edit().putBoolean("notification_permission_system_asked", true).apply()
+        } else if (requestCode == webPermissionRequestCode) {
             val request = pendingWebPermission ?: return
             pendingWebPermission = null
             val allGranted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
@@ -1127,7 +1233,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         *{box-sizing:border-box}body{margin:0;padding:25px 18px;background:$bg;color:$fg;font-family:Arial}
         .eyebrow{font-size:11px;color:$mutedHtml;letter-spacing:2px;font-weight:bold;margin-top:10px}
         h1{font-size:32px;line-height:1.1;margin:10px 0 8px;letter-spacing:-1px}.sub{font-size:13px;color:$mutedHtml;margin-bottom:24px}
-        form{display:flex;align-items:center;gap:8px;padding:7px;background:$card;border:1px solid ${ac}66;border-radius:17px;min-height:64px;width:100%}input{flex:1;width:0;min-width:0;background:transparent;color:$fg;border:0;outline:0;padding:12px 10px;font-size:16px}button{border:0;background:$ac;color:${if(isDark) "#111111" else "#FFFFFF"};border-radius:13px;padding:0 18px;font-weight:bold;min-height:50px;min-width:92px;font-size:14px;touch-action:manipulation}
+        form{display:flex;align-items:center;gap:8px;padding:7px;background:$card;border:1px solid ${ac}66;border-radius:17px;min-height:64px;width:100%}input{flex:1;width:0;min-width:0;background:transparent;color:$fg;border:0;outline:0;padding:12px 10px;font-size:16px}button{border:0;background:$ac;color:#FFFFFF;border-radius:13px;padding:0 18px;font-weight:bold;min-height:50px;min-width:92px;font-size:14px;touch-action:manipulation}
         .heading{display:flex;justify-content:space-between;margin:27px 2px 13px;font-size:14px;font-weight:bold}.heading small{color:$mutedHtml;font-size:10px}
         .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.tile{background:$card;border:1px solid ${ac}22;border-radius:18px;text-decoration:none;color:$fg;text-align:center;padding:18px 10px;min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;touch-action:manipulation}.ico{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:15px;background:${card};}.ico svg{width:30px;height:30px;display:block}.name{font-size:14px;font-weight:bold}.tile:active{transform:scale(.98);border-color:$ac}@media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
         .workspace{margin-top:23px;padding:16px;border-radius:17px;background:linear-gradient(130deg,${ac}30,${ac}08);border:1px solid ${ac}55}
