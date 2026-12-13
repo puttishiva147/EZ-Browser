@@ -1983,7 +1983,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if(::bottom.isInitialized && bottom.visibility==View.VISIBLE) {
             bottom.animate().alpha(0f).translationY(dp(20).toFloat()).setDuration(260).withEndAction {
                 bottom.visibility=View.GONE
-                if(::navRevealZone.isInitialized) navRevealZone.isClickable = true
+                if(::navRevealZone.isInitialized) { navRevealZone.isClickable = true; navRevealZone.visibility = View.VISIBLE }
             }.start()
         }
     }
@@ -1991,7 +1991,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if(!::bottom.isInitialized)return
         navigationAutoHideHandler.removeCallbacks(navigationAutoHideTask);bottom.animate().cancel()
         bottom.visibility=View.VISIBLE;bottom.alpha=0f;bottom.translationY=dp(18).toFloat()
-        if(::navRevealZone.isInitialized) navRevealZone.isClickable = false
+        if(::navRevealZone.isInitialized) { navRevealZone.isClickable = false; navRevealZone.visibility = View.GONE }
         bottom.animate().alpha(1f).translationY(0f).setDuration(200).start()
         scheduleNavigationAutoHide()
     }
