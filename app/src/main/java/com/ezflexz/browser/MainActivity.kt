@@ -79,6 +79,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun textColor(): Int = fg
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val savedDarkMode = applicationContext
+            .getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
+            .getBoolean("dark", true)
+        setTheme(if (savedDarkMode) R.style.EZflexzTheme else R.style.EZflexzLightTheme)
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
         branchGuard = BranchGuardStore(this)
