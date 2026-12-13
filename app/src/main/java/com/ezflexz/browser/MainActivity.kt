@@ -588,7 +588,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(dp(7),dp(5),dp(7),dp(5)); background=rounded(Color.parseColor("#F01A1A1A"),999f); elevation=dp(22).toFloat(); clipToOutline=true
+            setPadding(dp(5),dp(4),dp(5),dp(4)); background=rounded(Color.parseColor("#F01A1A1A"),999f); elevation=dp(22).toFloat(); clipToOutline=true
         }
         fun nav(g:String,t:String,fn:()->Unit) {
             val iconRes = when (t) {
@@ -602,7 +602,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
             val v=LinearLayout(this).apply {
                 orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-                minimumHeight=dp(48); minimumWidth=dp(36); setPadding(0,dp(2),0,dp(2))
+                minimumHeight=dp(44); minimumWidth=dp(32); setPadding(0,dp(1),0,dp(1))
                 isClickable=true; isFocusable=true
                 contentDescription=t
                 background=rounded(Color.TRANSPARENT,14f)
@@ -618,17 +618,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val iconHolder=FrameLayout(this).apply {
                 background=rounded(if(t=="Home") Color.parseColor("#3A3A3A") else Color.parseColor("#252525"),999f)
                 elevation=dp(3).toFloat()
-                addView(BrowserNavGlyph(this@MainActivity, t), FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
+                addView(BrowserNavGlyph(this@MainActivity, t), FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER))
             }
-            v.addView(iconHolder,LinearLayout.LayoutParams(dp(32),dp(30)))
+            v.addView(iconHolder,LinearLayout.LayoutParams(dp(27),dp(27)))
             v.addView(TextView(this).apply {
                 text=if(t=="Tabs") "Tabs " + tabs.size else t
-                textSize=7f; gravity=Gravity.CENTER
+                textSize=8f; gravity=Gravity.CENTER
                 setTextColor(if(t=="Home") fg else muted)
                 maxLines=1; includeFontPadding=false
                 importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(-1,dp(17)))
-            bottom.addView(v,LinearLayout.LayoutParams(0,dp(58),1f))
+            }, LinearLayout.LayoutParams(-1,dp(15)))
+            bottom.addView(v,LinearLayout.LayoutParams(0,dp(50),1f))
         }
         nav("‹","Back"){active()?.let{if(it.canGoBack())it.goBack()}}
         nav("›","Forward"){active()?.let{if(it.canGoForward())it.goForward()}}
@@ -640,7 +640,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         setContentView(root)
         val navRevealZone=View(this).apply { setBackgroundColor(Color.TRANSPARENT); isClickable=true; contentDescription="Show navigation bar"; setOnClickListener { revealNavigationBar() } }
         host.addView(navRevealZone,FrameLayout.LayoutParams(-1,dp(12),Gravity.BOTTOM))
-        host.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { leftMargin=dp(18); rightMargin=dp(18); bottomMargin=dp(18) })
+        host.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { leftMargin=dp(14); rightMargin=dp(14); bottomMargin=dp(12) })
         scheduleNavigationAutoHide()
         top.setOnClickListener { setChromeVisible(true, userInitiated = true) }
     }
@@ -678,7 +678,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         host.addView(navRevealZone, FrameLayout.LayoutParams(-1, dp(20), Gravity.BOTTOM))
         host.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            leftMargin = dp(18); rightMargin = dp(18); bottomMargin = dp(18)
+            leftMargin = dp(14); rightMargin = dp(14); bottomMargin = dp(12)
         })
         bottom.bringToFront()
         if (bottom.visibility != View.VISIBLE) {
@@ -1592,21 +1592,93 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val policy = branchGuard.policy(scope)
         if (policy == null || !policy.enabled) { onUnlocked(); return }
         fun askCredential() {
+            val dialog = android.app.Dialog(this)
+            val panel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(22), dp(22), dp(22), dp(18))
+                background = rounded(Color.parseColor("#151515"), 22f)
+            }
+            panel.addView(TextView(this).apply {
+                text = title; textSize = 20f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(Color.WHITE)
+            })
+            panel.addView(TextView(this).apply {
+                text = if (policy.passwordMode) "Enter your password to continue." else "Enter your " + policy.pinDigits + "-digit PIN to continue."
+                textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0, dp(7), 0, dp(14))
+            })
             val credential = EditText(this).apply {
-                hint = if (policy.passwordMode) "Enter password" else "Enter " + policy.pinDigits + "-digit PIN"
+                hint = if (policy.passwordMode) "Password" else "PIN"
                 inputType = if (policy.passwordMode) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
                     else android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+                setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+                background = rounded(Color.parseColor("#252525"), 14f)
+                setPadding(dp(16), dp(13), dp(16), dp(13)); isSingleLine = true
             }
-            AlertDialog.Builder(this).setTitle(title)
-                .setMessage(if (policy.passwordMode) "Enter your password to continue." else "Enter your PIN to continue.")
-                .setView(credential).setPositiveButton("Unlock") { _, _ ->
-                    when (branchGuard.verifyCredential(scope, credential.text.toString())) {
-                        is BranchGuardStore.VerifyResult.Success -> onUnlocked()
-                        is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
-                        else -> Toast.makeText(this, "Incorrect password or PIN", Toast.LENGTH_SHORT).show()
+            panel.addView(credential, LinearLayout.LayoutParams(-1, dp(52)))
+            val status = TextView(this).apply {
+                textSize = 11f; setTextColor(Color.parseColor("#FF8A80"))
+                setPadding(dp(2), dp(8), dp(2), 0); visibility = View.GONE
+            }
+            panel.addView(status)
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val cancel = TextView(this).apply {
+                text = "CANCEL"; textSize = 11f; gravity = Gravity.CENTER
+                setTextColor(Color.LTGRAY); setPadding(dp(12), dp(14), dp(12), dp(14))
+                setOnClickListener { dialog.dismiss() }
+            }
+            val unlock = TextView(this).apply {
+                text = "UNLOCK"; textSize = 11f; gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.BLACK)
+                background = rounded(Color.WHITE, 12f); setPadding(dp(24), dp(14), dp(24), dp(14))
+            }
+            actions.addView(cancel, LinearLayout.LayoutParams(0, dp(48), 1f))
+            actions.addView(unlock, LinearLayout.LayoutParams(0, dp(48), 1f))
+            panel.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            dialog.setContentView(panel)
+            dialog.show()
+            dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+            dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88f).toInt(), -2)
+            unlock.setOnClickListener {
+                val value = credential.text.toString()
+                if (value.isBlank() || (!policy.passwordMode && value.length != policy.pinDigits)) {
+                    status.text = if (policy.passwordMode) "Enter your password." else "Enter all " + policy.pinDigits + " digits."
+                    status.visibility = View.VISIBLE
+                    return@setOnClickListener
+                }
+                unlock.isEnabled = false
+                unlock.text = "CHECKING…"
+                status.visibility = View.GONE
+                Thread {
+                    val result = runCatching { branchGuard.verifyCredential(scope, value) }
+                        .getOrElse { BranchGuardStore.VerifyResult.NotConfigured }
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        when (result) {
+                            is BranchGuardStore.VerifyResult.Success -> { dialog.dismiss(); onUnlocked() }
+                            is BranchGuardStore.VerifyResult.LockedOut -> {
+                                status.text = "Too many attempts. Try again later."
+                                status.visibility = View.VISIBLE
+                                unlock.isEnabled = false; unlock.text = "LOCKED"
+                            }
+                            is BranchGuardStore.VerifyResult.Failed -> {
+                                status.text = "Incorrect password or PIN. Try again."
+                                status.visibility = View.VISIBLE
+                                unlock.isEnabled = true; unlock.text = "UNLOCK"
+                                credential.requestFocus()
+                            }
+                            else -> {
+                                status.text = "Lock details unavailable. Please try again."
+                                status.visibility = View.VISIBLE
+                                unlock.isEnabled = true; unlock.text = "UNLOCK"
+                            }
+                        }
                     }
-                }.setNegativeButton("Cancel", null).show()
+                }.start()
+            }
+            credential.setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_DONE) { unlock.performClick(); true } else false
+            }
+            credential.requestFocus()
         }
         if (!policy.biometric) { askCredential(); return }
         val manager = BiometricManager.from(this)
