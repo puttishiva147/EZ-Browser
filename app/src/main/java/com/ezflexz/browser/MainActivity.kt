@@ -168,10 +168,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setPadding(2, 2, 2, 5)
         }
         val logo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_launcher_foreground)
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setImageResource(R.drawable.ic_browser_mark)
+            scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "EZ Browser official logo"
-            setPadding(dp(7), dp(7), dp(7), dp(7))
             background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
             elevation = 0f
         }
