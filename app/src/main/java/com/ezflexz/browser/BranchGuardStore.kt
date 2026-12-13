@@ -161,6 +161,11 @@ class BranchGuardStore(private val context: Context) {
     }
 
     fun verifyPin(scopeId: String, pin: String): VerifyResult = verify(scopeId, pin, false)
+
+    /** Number of consecutive failed PIN/recovery attempts for a protected scope. */
+    fun failedAttempts(scopeId: String): Int = synchronized(lock) {
+        readVault().optJSONObject(scopeId)?.optInt("attempts", 0) ?: 0
+    }
     fun verifyRecovery(scopeId: String, recoveryCode: String): VerifyResult = verify(scopeId, recoveryCode, true)
 
     private fun verify(scopeId: String, value: String, recovery: Boolean): VerifyResult = synchronized(lock) {
