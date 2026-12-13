@@ -153,7 +153,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setImageResource(R.drawable.ic_launcher_foreground)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             contentDescription = "EZ Browser official logo"
-            background = rounded(Color.parseColor("#0B0D12"), 999f)
+            background = rounded(surfaceSubtle(), 999f)
             elevation = dp(5).toFloat()
         }
         brand.addView(logo,LinearLayout.LayoutParams(dp(36),dp(36)))
@@ -168,7 +168,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             contentDescription = "Hide browser bars"
             isClickable = true; isFocusable = true
             setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = rounded(Color.parseColor("#18243A"), 999f)
+            background = rounded(surfaceSubtle(), 999f)
             setOnClickListener { setChromeVisible(false) }
         }
         brand.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
@@ -180,7 +180,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             contentDescription = "Search or enter a website address"
         }
         bar.addView(FrameLayout(this).apply {
-            background = rounded(Color.parseColor("#1B2940"), 999f)
+            background = rounded(surfaceSubtle(), 999f)
             addView(ImageView(this@MainActivity).apply {
                 setImageResource(R.drawable.ic_search)
                 imageTintList = android.content.res.ColorStateList.valueOf(muted)
@@ -210,7 +210,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             textSize = 10f; typeface = Typeface.DEFAULT_BOLD
             setTextColor(fg); gravity = Gravity.CENTER
             setPadding(dp(14), dp(9), dp(14), dp(9))
-            background = rounded(Color.parseColor("#E6101729"), 999f)
+            background = rounded(if (isDark) Color.parseColor("#E6101729") else Color.argb(238,255,255,255), 999f)
             elevation = dp(14).toFloat()
             contentDescription = "Show browser bars"
             visibility = View.GONE
@@ -221,7 +221,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(dp(8),dp(6),dp(8),dp(6)); background=rounded(Color.parseColor("#E6101729"),32f); elevation=dp(12).toFloat()
+            setPadding(dp(8),dp(6),dp(8),dp(6)); background=rounded(if (isDark) Color.parseColor("#E6101729") else Color.argb(238,255,255,255),32f); elevation=dp(12).toFloat()
         }
         fun nav(g:String,t:String,fn:()->Unit) {
             val iconRes = when (t) {
@@ -248,7 +248,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             val iconHolder=FrameLayout(this).apply {
-                background=rounded(if(t=="Home") surfaceIcon() else Color.parseColor("#18243A"),999f)
+                background=rounded(if(t=="Home") surfaceIcon() else surfaceSubtle(),999f)
                 elevation=dp(2).toFloat()
             }
             iconHolder.addView(ImageView(this).apply {
@@ -598,7 +598,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         fun glass() = rounded(if (isDark) Color.argb(40,255,255,255) else Color.argb(235,255,255,255),22f).apply { setStroke(dp(1), if (isDark) Color.argb(38,255,255,255) else Color.rgb(220,227,238)) }
         val head = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
-        head.addView(text("EZ BROWSER",11f,Color.WHITE,true),LinearLayout.LayoutParams(0,-2,1f))
+        head.addView(text("EZ BROWSER",11f,homeForeground,true),LinearLayout.LayoutParams(0,-2,1f))
         head.addView(text("PERSONALIZE  ⚙",10f).apply { setPadding(dp(12),dp(10),dp(12),dp(10)); background=glass(); setOnClickListener { homePersonalizeDialog() } })
         body.addView(head)
         val hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
@@ -610,7 +610,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         search.addView(text("Search the web or enter a website",14f,(if (homeForeground == Color.WHITE) Color.argb(230,255,255,255) else Color.parseColor("#68758A"))),LinearLayout.LayoutParams(0,-2,1f))
         search.addView(text("↗",19f))
         body.addView(search,LinearLayout.LayoutParams(-1,dp(58)).apply { bottomMargin=dp(22) })
-        body.addView(text("YOUR DOCK",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(9) })
+        body.addView(text("YOUR DOCK",10f,homeForeground,true),LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(9) })
         val dock=android.widget.GridLayout(this).apply { columnCount=4;background=glass();setPadding(dp(7),dp(9),dp(7),dp(9)) }
         data class Dock(val name:String,val url:String,val icon:Int)
         val links= mutableListOf(
@@ -657,7 +657,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             dock.addView(tile,android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(i/4),android.widget.GridLayout.spec(i%4,1f)).apply { width=0;height=dp(65) })
         }
         body.addView(dock)
-        body.addView(text("AT A GLANCE",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(22);bottomMargin=dp(9) })
+        body.addView(text("AT A GLANCE",10f,homeForeground,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(22);bottomMargin=dp(9) })
         val row=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
         val battery=registerReceiver(null,android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level=battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL,-1)?:-1
@@ -666,14 +666,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         row.addView(text("▰  BATTERY\n$pct",13f).apply { background=glass();setPadding(dp(14),dp(16),dp(14),dp(16)) },LinearLayout.LayoutParams(0,dp(78),1f).apply { marginEnd=dp(6) })
         row.addView(text("▦  CALENDAR\nOpen calendar",13f).apply { background=glass();setPadding(dp(14),dp(16),dp(14),dp(16));isClickable=true;setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)) } } },LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(6) })
         body.addView(row)
-        body.addView(text("QUICK NOTES",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(20);bottomMargin=dp(8) })
+        body.addView(text("QUICK NOTES",10f,homeForeground,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(20);bottomMargin=dp(8) })
         body.addView(EditText(this).apply {
-            hint="Write a thought or reminder…";setText(prefs.getString("home_note","")?: "");setTextColor(Color.WHITE);setHintTextColor(Color.argb(170,255,255,255));textSize=13f;minLines=2;maxLines=4;background=glass();setPadding(dp(14),dp(12),dp(14),dp(12))
+            hint="Write a thought or reminder…";setText(prefs.getString("home_note","")?: "");setTextColor(homeForeground);setHintTextColor(if (homeForeground == Color.WHITE) Color.argb(170,255,255,255) else Color.parseColor("#8B96A8"));textSize=13f;minLines=2;maxLines=4;background=glass();setPadding(dp(14),dp(12),dp(14),dp(12))
             addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){prefs.edit().putString("home_note",s.toString()).apply()};override fun afterTextChanged(e:android.text.Editable?) {}})
         },LinearLayout.LayoutParams(-1,-2))
-        body.addView(text("RECENTLY OPENED",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(20);bottomMargin=dp(8) })
+        body.addView(text("RECENTLY OPENED",10f,homeForeground,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(20);bottomMargin=dp(8) })
         val recent=tabs.indices.filter { it!=current&&tabHome.getOrNull(it)!=true }.takeLast(3).reversed()
-        if(recent.isEmpty()) body.addView(text("Your recent websites will appear here.",12f,Color.argb(200,255,255,255)))
+        if(recent.isEmpty()) body.addView(text("Your recent websites will appear here.",12f,if (homeForeground == Color.WHITE) Color.argb(200,255,255,255) else Color.parseColor("#68758A")))
         recent.forEach { index -> body.addView(text(tabs[index].title?:tabs[index].url?: "Website",13f).apply { background=glass();setPadding(dp(14),dp(13),dp(14),dp(13));isClickable=true;setOnClickListener { current=index;showActive() } },LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(7) }) }
         scroll.addView(body);return scroll
     }
@@ -1597,7 +1597,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             })
             line.addView(TextView(this).apply { text = "›"; textSize = 23f; setTextColor(muted); setPadding(dp(8), 0, 0, 0) })
             container.addView(line)
-            container.addView(View(this).apply { setBackgroundColor(Color.parseColor("#26344A")) }, LinearLayout.LayoutParams(-1, dp(1)))
+            container.addView(View(this).apply { setBackgroundColor(if (isDark) Color.parseColor("#26344A") else Color.parseColor("#E2E7EF")) }, LinearLayout.LayoutParams(-1, dp(1)))
         }
 
         var appearance = group("Appearance", "Control the browser's look and reading comfort.")
