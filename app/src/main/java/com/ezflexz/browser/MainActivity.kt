@@ -627,7 +627,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
             override fun onPageFinished(view: WebView?, url: String?) {
                 if (view == active()) { address.setText(if(url?.startsWith("data:")==true) "" else url ?: ""); progressBar.progress=100 }
-                if (view != null && isDesktop && url?.startsWith("http") == true) applyDesktopViewport(view)
+                if (view != null && url?.startsWith("http") == true) {
+                    if (isDesktop) applyDesktopViewport(view)
+                    applyFloatingDockClearance(view)
+                }
                 val tabIndex = if (view == null) -1 else tabs.indexOf(view)
                 if (tabIndex >= 0 && url != null && !tabPrivate[tabIndex] && !url.startsWith("data:")) {
                     val h = prefs.getStringSet("history", emptySet())?.toMutableSet() ?: mutableSetOf()
@@ -1736,6 +1739,59 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         saved.add("$title|$url")
         prefs.edit().putStringSet("quick_access", saved).apply()
         Toast.makeText(this, "Pinned to Home", Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Moves only website-owned fixed bottom navigation bars above EZ Browser's
+     * floating dock. Pages without a qualifying fixed navigation element are untouched.
+     * A MutationObserver re-checks late-rendered and dynamically replaced site navs.
+     */
+    private fun applyFloatingDockClearance(web: WebView) {
+        val script = """
+            (function() {
+              if (window.__ezDockClearanceInstalled) return;
+              window.__ezDockClearanceInstalled = true;
+              const OFFSET = '84px';
+              const selector = 'nav,[role="navigation"],ytd-mini-guide-renderer,ytd-app-bar, [data-testid*="bottom-nav"], [class*="bottom-nav"], [class*="bottomNav"]';
+              function inspect() {
+                const vh = window.innerHeight || document.documentElement.clientHeight;
+                const vw = window.innerWidth || document.documentElement.clientWidth;
+                document.querySelectorAll(selector).forEach(function(el) {
+                  if (!el || !el.isConnected) return;
+                  const st = getComputedStyle(el);
+                  const r = el.getBoundingClientRect();
+                  const fixed = st.position === 'fixed' || st.position === 'sticky';
+                  const nearBottom = r.bottom >= vh - 12 && r.top > vh * 0.55;
+                  const wide = r.width >= vw * 0.58;
+                  const sensibleHeight = r.height >= 30 && r.height <= 190;
+                  const hasNavContent = el.matches('nav,[role="navigation"],ytd-mini-guide-renderer') ||
+                    !!el.querySelector('a,button,[role="tab"],[role="link"]');
+                  if (fixed && nearBottom && wide && sensibleHeight && hasNavContent) {
+                    if (!el.hasAttribute('data-ez-original-bottom')) {
+                      el.setAttribute('data-ez-original-bottom', el.style.bottom || '');
+                    }
+                    el.style.setProperty('bottom', 'calc(' + OFFSET + ' + env(safe-area-inset-bottom, 0px))', 'important');
+                    el.style.setProperty('transform', 'translateY(0)', 'important');
+                    el.setAttribute('data-ez-dock-clearance', '1');
+                  }
+                });
+              }
+              let queued = false;
+              function schedule() {
+                if (queued) return;
+                queued = true;
+                requestAnimationFrame(function() { queued = false; inspect(); });
+              }
+              inspect();
+              const observer = new MutationObserver(schedule);
+              observer.observe(document.documentElement, {childList:true,subtree:true,attributes:true,attributeFilter:['class','style','role']});
+              window.addEventListener('resize', schedule, {passive:true});
+              window.addEventListener('scroll', schedule, {passive:true});
+              setTimeout(inspect, 350);
+              setTimeout(inspect, 1200);
+            })();
+        """.trimIndent()
+        web.evaluateJavascript(script, null)
     }
 
     private fun applyDesktopSettings(web: WebView, enabled: Boolean) {
