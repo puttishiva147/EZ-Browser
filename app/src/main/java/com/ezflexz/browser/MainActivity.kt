@@ -1043,7 +1043,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val homeHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(4), 0, dp(10))
+            setPadding(dp(20), dp(4), dp(20), dp(10))
+            setBackgroundColor(Color.parseColor("#0E0E12"))
         }
         val homeLogo = ImageView(this).apply {
             setImageResource(R.drawable.ic_launcher_foreground)
@@ -1101,9 +1102,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setOnClickListener { setChromeVisible(false, userInitiated = true) }
         }
         homeHeader.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
-        body.addView(homeHeader, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(homeHeader, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            leftMargin = -dp(20); rightMargin = -dp(20)
+        })
         body.addView(View(this).apply { setBackgroundColor(Color.parseColor("#1F1F26")) },
-            LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(12) })
+            LinearLayout.LayoutParams(-1, dp(1)).apply {
+                leftMargin = -dp(20); rightMargin = -dp(20); bottomMargin = dp(12)
+            })
 
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val greeting = when (hour) {
