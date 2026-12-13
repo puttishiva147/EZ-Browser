@@ -957,15 +957,26 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             activeWorkspace = "Personal"
             prefs.edit().putString("workspace_active", activeWorkspace).apply()
         }
-        val web = WebView(this)
+        val web = try {
+            WebView(this)
+        } catch (failure: Throwable) {
+            Toast.makeText(this, "EZ Browser could not initialize the browser engine. Update Android System WebView and try again.", Toast.LENGTH_LONG).show()
+            return
+        }
         if (!incognito && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             val webProfile = when {
                 activeWorkspace.equals("Personal", true) && activeProfileId == "personal" -> null
                 activeWorkspace.equals("Personal", true) -> profileId("personal")
                 else -> profileId(activeWorkspace)
             }
-            if (webProfile != null) try { WebViewCompat.setProfile(web, webProfile) }
-            catch (_: Exception) { Toast.makeText(this, "Could not open isolated profile session", Toast.LENGTH_LONG).show() }
+            if (webProfile != null) {
+                val profileResult = runCatching { WebViewCompat.setProfile(web, webProfile) }
+                if (profileResult.isFailure) {
+                    runCatching { web.destroy() }
+                    Toast.makeText(this, "Could not open this branch's isolated session. Your existing browsing data was left unchanged.", Toast.LENGTH_LONG).show()
+                    return
+                }
+            }
         }
         web.setBackgroundColor(background())
         web.setOnScrollChangeListener { _, _, y, _, oldY ->
@@ -2454,8 +2465,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             .setNegativeButton("Close", null).show()
     }
 
-    private fun profileId(name: String): String = "ezflexz_" + (if (activeProfileId == "personal") "" else activeProfileId + "_") +
-        name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(32)
+    private fun profileId(name: String): String {
+        val safeName = name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(32)
+            .ifBlank { "branch_" + name.hashCode().toUInt().toString(16) }
+        val safeOwner = if (activeProfileId == "personal") "" else activeProfileId.replace(Regex("[^a-zA-Z0-9_]+"), "_") + "_"
+        return ("ezflexz_" + safeOwner + safeName).take(64)
+    }
 
     private fun scopedBranch(name: String): String = "profile:" + activeProfileId + ":branch:" + name
 
