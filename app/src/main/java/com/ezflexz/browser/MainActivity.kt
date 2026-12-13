@@ -569,6 +569,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 imageTintList = android.content.res.ColorStateList.valueOf(accent)
             }, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
         }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(4) })
+        // A hide-bars control stays available on every website, not only the Home screen.
+        bar.addView(FrameLayout(this).apply {
+            background = rounded(raisedColor(), 999f)
+            isClickable = true; isFocusable = true
+            contentDescription = "Hide browser bars"
+            setOnClickListener { setChromeVisible(false, userInitiated = true) }
+            addView(TextView(this@MainActivity).apply {
+                text = "⌑"; textSize = 20f; gravity = Gravity.CENTER
+                setTextColor(accent); includeFontPadding = false
+            }, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(3); marginEnd = dp(2) })
         addressBar = bar
         val bp=LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(7);top.addView(bar,bp)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
