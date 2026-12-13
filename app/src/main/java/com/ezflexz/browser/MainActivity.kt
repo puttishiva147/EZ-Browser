@@ -1364,21 +1364,32 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
         }
-        showEzPinKeypad(title,"Enter this item's unique ${policy.pinDigits}-digit EZ Browser PIN. Device credentials cannot unlock it.",policy.pinDigits,"Unlock",{askRecovery()}) { value ->
-            runSecurityTask({branchGuard.verifyPin(scope,value)}) { result ->
-                when(result.getOrNull()){
-                    is BranchGuardStore.VerifyResult.Success -> onUnlocked()
-                    is BranchGuardStore.VerifyResult.LockedOut -> {
-                        if (scope == "history") handleFailedHistoryUnlock()
-                        Toast.makeText(this,"Too many attempts. Try again later.",Toast.LENGTH_LONG).show()
-                    }
-                    else -> {
-                        if (scope == "history") handleFailedHistoryUnlock()
-                        Toast.makeText(this,"Incorrect item PIN",Toast.LENGTH_SHORT).show()
+        val pinUnlock = {
+            showEzPinKeypad(title,"Enter this item's unique ${policy.pinDigits}-digit EZ Browser PIN.",policy.pinDigits,"Unlock",{askRecovery()}) { value ->
+                runSecurityTask({branchGuard.verifyPin(scope,value)}) { result ->
+                    when(result.getOrNull()){
+                        is BranchGuardStore.VerifyResult.Success -> onUnlocked()
+                        is BranchGuardStore.VerifyResult.LockedOut -> {
+                            if (scope == "history") handleFailedHistoryUnlock()
+                            Toast.makeText(this,"Too many attempts. Try again later.",Toast.LENGTH_LONG).show()
+                        }
+                        else -> {
+                            if (scope == "history") handleFailedHistoryUnlock()
+                            Toast.makeText(this,"Incorrect item PIN",Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
             }
         }
+        if (prefs.getBoolean("biometric_scope_" + scope, false) && biometricAvailable()) {
+            AlertDialog.Builder(this).setTitle(title)
+                .setMessage("Unlock with your fingerprint or enter your EZ Browser PIN.")
+                .setPositiveButton("Fingerprint") { _, _ -> authenticateBiometric("Unlock EZ Browser") { success ->
+                    if (success) onUnlocked() else pinUnlock()
+                } }
+                .setNegativeButton("Use PIN") { _, _ -> pinUnlock() }
+                .show()
+        } else pinUnlock()
     }
 
     private fun biometricAvailable(): Boolean =
