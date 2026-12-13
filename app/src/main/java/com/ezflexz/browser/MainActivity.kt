@@ -1025,8 +1025,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val locked = branchGuard.isProtected(scope)
             val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(12)); background = rippleSurface(if (index == current) surfaceActive() else surfaceCard(), 22f); isClickable = true; isFocusable = true }
             val topLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            topLine.addView(TextView(this).apply { text = if (tabPrivate[index]) "PRIVATE · LIMITED" else "TAB ${index + 1}"; textSize = 9f; letterSpacing = 1f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (tabPrivate[index]) Color.parseColor("#C5A7FF") else accent) }, LinearLayout.LayoutParams(0, -2, 1f))
-            topLine.addView(TextView(this).apply { text = if (locked) "● LOCKED" else if (index == current) "● ACTIVE" else "○ OPEN"; textSize = 9f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (locked) Color.parseColor("#F3B65D") else if (index == current) Color.parseColor("#72D6B4") else muted) })
+            topLine.addView(TextView(this).apply { text = if (tabPrivate[index]) "PRIVATE · LIMITED" else "TAB ${index + 1}"; textSize = 9f; letterSpacing = 1f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (tabPrivate[index]) muted else fg) }, LinearLayout.LayoutParams(0, -2, 1f))
+            topLine.addView(TextView(this).apply { text = if (locked) "● LOCKED" else if (index == current) "● ACTIVE" else "○ OPEN"; textSize = 9f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (locked || index == current) fg else muted) })
             card.addView(topLine)
             card.addView(TextView(this).apply { text = web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); maxLines = 2; setPadding(0, dp(9), 0, dp(4)) })
             card.addView(TextView(this).apply { text = web.url ?: "Start page"; textSize = 10f; setTextColor(muted); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
@@ -1222,7 +1222,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 val state = when(status) { DownloadManager.STATUS_SUCCESSFUL -> "Completed"; DownloadManager.STATUS_FAILED -> "Failed"; DownloadManager.STATUS_PAUSED -> "Paused"; DownloadManager.STATUS_PENDING -> "Waiting"; DownloadManager.STATUS_RUNNING -> "Downloading"; else -> "Status unavailable" }
                 val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(14)); background = rounded(surfaceCard(), 22f) }
                 val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                line.addView(FrameLayout(this).apply { background = rounded(surfaceIcon(), 999f); addView(TextView(this@MainActivity).apply { text = "↓"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(accent) }, FrameLayout.LayoutParams(-1, -1)) }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
+                line.addView(FrameLayout(this).apply { background = rounded(surfaceIcon(), 999f); addView(TextView(this@MainActivity).apply { text = "↓"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(fg) }, FrameLayout.LayoutParams(-1, -1)) }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
                 val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 names.addView(TextView(this).apply { text = name; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); maxLines = 2 })
                 names.addView(TextView(this).apply { text = state + if (status == DownloadManager.STATUS_RUNNING) " · ${percent}%" else ""; textSize = 10f; setTextColor(if (status == DownloadManager.STATUS_SUCCESSFUL) Color.parseColor("#72D6B4") else muted); setPadding(0, dp(3), 0, 0) })
@@ -1241,7 +1241,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         if (count == 0) {
             val empty = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(24), dp(55), dp(24), dp(55)); background = rounded(surfaceCard(), 26f) }
-            empty.addView(TextView(this).apply { text = "↓"; textSize = 42f; setTextColor(accent); gravity = Gravity.CENTER })
+            empty.addView(TextView(this).apply { text = "↓"; textSize = 42f; setTextColor(fg); gravity = Gravity.CENTER })
             empty.addView(TextView(this).apply { text = "Nothing downloaded yet"; textSize = 17f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(6)) })
             empty.addView(TextView(this).apply { text = "Files you download from websites will appear here."; textSize = 11f; setTextColor(muted); gravity = Gravity.CENTER })
             list.addView(empty, LinearLayout.LayoutParams(-1, -2))
@@ -1557,7 +1557,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val card = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(13), dp(13), dp(10), dp(13)); background = rippleSurface(surfaceCard(), 20f) }
             card.addView(FrameLayout(this).apply {
                 background = rounded(surfaceIcon(), 999f)
-                addView(TextView(this@MainActivity).apply { text = if (key == "bookmarks") "◇" else "◷"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(accent) }, FrameLayout.LayoutParams(-1, -1))
+                addView(TextView(this@MainActivity).apply { text = if (key == "bookmarks") "◇" else "◷"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(fg) }, FrameLayout.LayoutParams(-1, -1))
             }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(11) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(TextView(this).apply { text = uri?.host ?: url; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
@@ -1610,14 +1610,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(15), dp(16), dp(13)); background = rounded(if (active) surfaceActive() else surfaceCard(), 23f) }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             row.addView(FrameLayout(this).apply {
-                background = rounded(if (name.equals("Work", true)) Color.parseColor("#23443F") else surfaceIcon(), 999f)
+                background = rounded(surfaceIcon(), 999f)
                 addView(TextView(this@MainActivity).apply { text = if (name.equals("Work", true)) "▣" else "◉"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(fg) }, FrameLayout.LayoutParams(-1, -1))
             }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(TextView(this).apply { text = name; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
-            labels.addView(TextView(this).apply { text = when { active -> "Currently active"; locked -> "Protected · authentication required"; else -> "Separate website sessions" }; textSize = 10f; setTextColor(if (active) Color.parseColor("#72D6B4") else muted); setPadding(0, dp(3), 0, 0) })
+            labels.addView(TextView(this).apply { text = when { active -> "Currently active"; locked -> "Protected · authentication required"; else -> "Separate website sessions" }; textSize = 10f; setTextColor(muted); setPadding(0, dp(3), 0, 0) })
             row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(TextView(this).apply { text = if (locked) "🔒" else "›"; textSize = 20f; setTextColor(if (locked) Color.parseColor("#F3B65D") else muted) })
+            row.addView(TextView(this).apply { text = if (locked) "🔒" else "›"; textSize = 20f; setTextColor(if (locked) fg else muted) })
             card.addView(row)
             val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(13), 0, 0) }
             fun action(label: String, run: () -> Unit) { controls.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(12), dp(9), dp(12), dp(9)); background = rippleSurface(surfaceChip(), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
@@ -1754,7 +1754,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(TextView(this).apply {
             text = "DONE"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(accent); gravity = Gravity.CENTER
+            setTextColor(fg); gravity = Gravity.CENTER
             setPadding(dp(12), dp(10), dp(12), dp(10))
             setOnClickListener { dialog.dismiss() }
         })
@@ -1798,20 +1798,20 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
             line.addView(FrameLayout(this).apply {
                 background = rounded(surfaceIcon(), 999f)
-                addView(TextView(this@MainActivity).apply { text = glyph; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(accent) }, FrameLayout.LayoutParams(-1, -1))
+                addView(TextView(this@MainActivity).apply { text = glyph; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(fg) }, FrameLayout.LayoutParams(-1, -1))
             }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(11) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(TextView(this).apply { text = title; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
             labels.addView(TextView(this).apply { text = detail; textSize = 10f; setTextColor(muted); setPadding(0, dp(3), 0, 0) })
             line.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
             if (value.isNotBlank()) line.addView(TextView(this).apply {
-                text = value; textSize = 11f; setTextColor(accent); gravity = Gravity.CENTER
+                text = value; textSize = 11f; setTextColor(fg); gravity = Gravity.CENTER
                 maxWidth = dp(116); setPadding(dp(8), dp(6), dp(8), dp(6))
                 background = rounded(surfaceSubtle(), 999f)
             })
             line.addView(TextView(this).apply { text = "›"; textSize = 23f; setTextColor(muted); setPadding(dp(8), 0, 0, 0) })
             container.addView(line)
-            container.addView(View(this).apply { setBackgroundColor(if (isDark) Color.parseColor("#26344A") else Color.parseColor("#E2E7EF")) }, LinearLayout.LayoutParams(-1, dp(1)))
+            container.addView(View(this).apply { setBackgroundColor(if (isDark) Color.parseColor("#333333") else Color.parseColor("#DDDDDD")) }, LinearLayout.LayoutParams(-1, dp(1)))
         }
 
         var appearance = group("Appearance", "Control the browser's look and reading comfort.")
