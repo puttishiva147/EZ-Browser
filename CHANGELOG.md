@@ -3,6 +3,9 @@
 Notable changes to EZ Browser.
 
 ## Unreleased
+- Restored the compact 20-minute AppKart discovery chip beside the Home search bar while keeping AppKart as a normal floating shortcut bubble.
+- Added persistent cooldown handling and a bottom-of-Settings Stop Promotional Display control.
+- Bumped Android version to 1.2.6 (version code 9).
 - Added AppKart as a regular floating Home shortcut beside GitHub, YouTube and the other pinned app bubbles.
 - Removed the timed promotional chip and its Settings opt-out; AppKart now behaves like an ordinary website shortcut.
 - Bumped Android version to 1.2.5 (version code 8).
