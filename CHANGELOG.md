@@ -3,6 +3,9 @@
 Notable changes to EZ Browser.
 
 ## Unreleased
+- Added a compact EZflexz-branded Explore All Apps chip beside the native home search bar, opening AppKart in a browser tab.
+- Added persistent 20-minute timestamp cooldown after opening or dismissing the chip, plus a Settings opt-out at the bottom of the page.
+- Bumped Android version to 1.2.4 (version code 7).
 - Replaced the fixed shortcut grid with medium-sized floating glass shortcut bubbles that drift independently, bounce off boundaries and softly collide; pinned shortcuts join the field automatically.
 - Bumped Android version to 1.2.3 (version code 6).
 - Rebuilt the native home search row with a vertically centered single-line editable query field and a centered Go action.
