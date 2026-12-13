@@ -58,6 +58,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     // Preserve the owning branch for every tab; branch locks must cover existing tabs too.
     private val tabWorkspaces = mutableListOf<String>()
     private lateinit var branchGuard: BranchGuardStore
+    private val securityExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val securityHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var current = 0
     private var pageProgress = 0
     private var homePage = "https://www.google.com"
@@ -1056,40 +1058,112 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     // Every protected tab/branch is authenticated only by its own EZ Browser PIN.
     // Android device credentials and system biometrics are deliberately never invoked here.
+    private fun showEzPinKeypad(title:String, subtitle:String, digits:Int, actionLabel:String,
+                                onSubmit:(String)->Unit, onRecovery:(()->Unit)?=null) {
+        val dialog=android.app.Dialog(this)
+        val page=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL; setPadding(dp(22),dp(22),dp(22),dp(18))
+            background=rounded(surfaceHeader(),28f)
+        }
+        page.addView(TextView(this).apply { text=title; textSize=22f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg) })
+        page.addView(TextView(this).apply { text=subtitle; textSize=11f; setTextColor(muted); setPadding(0,dp(6),0,dp(16)) })
+        val entered=StringBuilder()
+        val display=TextView(this).apply {
+            textSize=25f; letterSpacing=.3f; gravity=Gravity.CENTER; setTextColor(fg)
+            background=rounded(surfaceRaised(),16f); setPadding(dp(10),dp(14),dp(10),dp(14))
+        }
+        fun refresh(){ display.text=(0 until digits).joinToString("   "){i->if(i<entered.length) "●" else "○"} }
+        refresh()
+        page.addView(display,LinearLayout.LayoutParams(-1,dp(56)).apply { bottomMargin=dp(12) })
+        val grid=android.widget.GridLayout(this).apply { columnCount=3; useDefaultMargins=false }
+        fun addKey(label:String,run:()->Unit){
+            val key=TextView(this).apply {
+                text=label; textSize=if(label.length>1) 13f else 22f; gravity=Gravity.CENTER
+                setTextColor(fg); background=rippleSurface(surfaceRaised(),15f)
+                isClickable=true; isFocusable=true; setOnClickListener { run() }
+            }
+            grid.addView(key,android.widget.GridLayout.LayoutParams(
+                android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED,1f),
+                android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED,1f)
+            ).apply { width=0; height=dp(52); setMargins(dp(4),dp(4),dp(4),dp(4)) })
+        }
+        for(n in 1..9) addKey(n.toString()){if(entered.length<digits){entered.append(n);refresh()}}
+        addKey("Clear"){entered.clear();refresh()}
+        addKey("0"){if(entered.length<digits){entered.append('0');refresh()}}
+        addKey("⌫"){if(entered.isNotEmpty()){entered.deleteCharAt(entered.lastIndex);refresh()}}
+        page.addView(grid)
+        val buttons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,dp(10),0,0) }
+        buttons.addView(TextView(this).apply {
+            text="Cancel"; textSize=12f; gravity=Gravity.CENTER; setTextColor(muted)
+            setPadding(dp(16),dp(12),dp(16),dp(12)); setOnClickListener { dialog.dismiss() }
+        },LinearLayout.LayoutParams(0,-2,1f))
+        buttons.addView(TextView(this).apply {
+            text=actionLabel; textSize=12f; typeface=Typeface.DEFAULT_BOLD; gravity=Gravity.CENTER
+            setTextColor(if(isDark) Color.BLACK else Color.WHITE)
+            background=rounded(if(isDark) Color.WHITE else Color.BLACK,999f)
+            setPadding(dp(22),dp(12),dp(22),dp(12))
+            setOnClickListener {
+                if(entered.length!=digits) Toast.makeText(this@MainActivity,"Enter all $digits digits",Toast.LENGTH_SHORT).show()
+                else { val value=entered.toString(); entered.clear(); dialog.dismiss(); onSubmit(value) }
+            }
+        })
+        page.addView(buttons)
+        if(onRecovery!=null) page.addView(TextView(this).apply {
+            text="USE RECOVERY CODE"; textSize=10f; gravity=Gravity.CENTER; setTextColor(muted)
+            setPadding(0,dp(12),0,0); setOnClickListener { dialog.dismiss(); onRecovery() }
+        })
+        dialog.setContentView(page); dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout((resources.displayMetrics.widthPixels*.88f).toInt(),-2)
+            setGravity(Gravity.CENTER); setDimAmount(.62f)
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        }
+    }
+
+    private fun <T> runSecurityTask(work:()->T,done:(Result<T>)->Unit){
+        securityExecutor.execute {
+            val result=runCatching(work)
+            securityHandler.post { if(!isFinishing && !isDestroyed) done(result) }
+        }
+    }
+
+    private fun showRecoveryCodeDialog(onRecovered:(String)->Unit){
+        val code=EditText(this).apply {
+            hint="Paste one-time recovery code"
+            inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            setTextColor(fg); setPadding(dp(16),dp(12),dp(16),dp(12)); background=rounded(surfaceRaised(),14f)
+        }
+        AlertDialog.Builder(this).setTitle("Recovery code")
+            .setMessage("Paste the one-time recovery code for this protected item.")
+            .setView(code).setPositiveButton("Continue"){_,_->onRecovered(code.text.toString().trim())}
+            .setNegativeButton("Cancel",null).show()
+    }
+
     private fun unlockProtectedScope(scope: String, title: String, onUnlocked: () -> Unit) {
         val policy = branchGuard.policy(scope)
         if (policy == null || !policy.enabled) { onUnlocked(); return }
-        fun askRecovery() {
-            val recovery = EditText(this).apply {
-                hint = "Enter one-time recovery code"
-                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-                setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
-            }
-            AlertDialog.Builder(this).setTitle("Recover protected item")
-                .setMessage("This recovery code belongs only to this tab or branch. It can be used once.")
-                .setView(recovery).setPositiveButton("Recover") { _, _ ->
-                    when (branchGuard.verifyRecovery(scope, recovery.text.toString().trim())) {
-                        is BranchGuardStore.VerifyResult.Success -> configureProtection(scope, "Create a new PIN", "Protection reset") { onUnlocked() }
-                        is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
-                        else -> Toast.makeText(this, "Invalid recovery code", Toast.LENGTH_SHORT).show()
+        fun askRecovery(){
+            showRecoveryCodeDialog { code ->
+                runSecurityTask({branchGuard.verifyRecovery(scope,code)}) { result ->
+                    when(result.getOrNull()){
+                        is BranchGuardStore.VerifyResult.Success -> configureProtection(scope,"Create a new PIN","Protection reset"){onUnlocked()}
+                        is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this,"Too many attempts. Try again later.",Toast.LENGTH_LONG).show()
+                        else -> Toast.makeText(this,"Invalid recovery code",Toast.LENGTH_SHORT).show()
                     }
-                }.setNegativeButton("Cancel", null).show()
-        }
-        val pin = EditText(this).apply {
-            hint = "Enter this item's " + policy.pinDigits + "-digit EZ Browser PIN"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
-        }
-        AlertDialog.Builder(this).setTitle(title)
-            .setMessage("Use the unique PIN created for this protected item. Your phone screen lock, phone password and device fingerprint cannot unlock it.")
-            .setView(pin).setPositiveButton("Unlock") { _, _ ->
-                when (branchGuard.verifyPin(scope, pin.text.toString())) {
-                    is BranchGuardStore.VerifyResult.Success -> onUnlocked()
-                    is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
-                    else -> Toast.makeText(this, "Incorrect item PIN", Toast.LENGTH_SHORT).show()
                 }
-            }.setNeutralButton("Recovery code") { _, _ -> askRecovery() }
-            .setNegativeButton("Cancel", null).show()
+            }
+        }
+        showEzPinKeypad(title,"Enter this item's unique ${policy.pinDigits}-digit EZ Browser PIN. Device credentials cannot unlock it.",policy.pinDigits,"Unlock",
+            { value ->
+                runSecurityTask({branchGuard.verifyPin(scope,value)}) { result ->
+                    when(result.getOrNull()){
+                        is BranchGuardStore.VerifyResult.Success -> onUnlocked()
+                        is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this,"Too many attempts. Try again later.",Toast.LENGTH_LONG).show()
+                        else -> Toast.makeText(this,"Incorrect item PIN",Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },{askRecovery()})
     }
 
     private fun configureTabProtection(index: Int) {
@@ -1100,79 +1174,41 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
-    private fun configureProtection(scope: String, title: String, successMessage: String, afterSave: () -> Unit) {
-        // Use explicit actions: the previous message-only protection prompt exposed no visible
-        // continuation on some Android builds, making tab/branch locking appear non-functional.
-        val choices = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(8), dp(22), dp(4))
-        }
-        val four = RadioButton(this).apply { text = "4-digit unique EZ Browser PIN"; setTextColor(fg); isChecked = true }
-        val six = RadioButton(this).apply { text = "6-digit unique EZ Browser PIN"; setTextColor(fg) }
-        val group = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL; addView(four); addView(six) }
-        choices.addView(group)
-        val intro = AlertDialog.Builder(this).setTitle(title)
-            .setMessage("This PIN belongs only to this tab or branch. It is separate from your phone screen lock, phone password and fingerprint.")
-            .setView(choices)
-            .setPositiveButton("Continue", null)
-            .setNegativeButton("Cancel", null)
-            .create()
-        intro.setOnShowListener {
-            intro.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val digits = if (six.isChecked) 6 else 4
-                intro.dismiss()
-                val pin = EditText(this).apply {
-                    hint = "Create " + digits + "-digit PIN"
-                    inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                    setTextColor(fg); setPadding(dp(16), dp(12), dp(16), dp(12))
-                    background = rounded(surfaceSubtle(), 14f)
-                }
-                val confirm = EditText(this).apply {
-                    hint = "Confirm " + digits + "-digit PIN"
-                    inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                    setTextColor(fg); setPadding(dp(16), dp(12), dp(16), dp(12))
-                    background = rounded(surfaceSubtle(), 14f)
-                }
-                val form = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(22), dp(8), dp(22), dp(4))
-                    addView(pin, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(10) })
-                    addView(confirm, LinearLayout.LayoutParams(-1, dp(52)))
-                }
-                val setup = AlertDialog.Builder(this).setTitle("Create item-specific PIN")
-                    .setMessage("Create a PIN used only by this protected tab or branch. Do not reuse your phone unlock PIN.")
-                    .setView(form).setPositiveButton("Save", null).setNegativeButton("Cancel", null).create()
-                setup.setOnShowListener {
-                    setup.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                        val value = pin.text.toString()
-                        if (value.length != digits || value.any { !it.isDigit() }) {
-                            pin.error = "Enter exactly " + digits + " digits"
-                            return@setOnClickListener
-                        }
-                        if (confirm.text.toString() != value) {
-                            confirm.error = "PINs do not match"
-                            return@setOnClickListener
-                        }
-                        // Device biometrics are not used as a substitute for this item's PIN.
-                        runCatching { branchGuard.configure(scope, value, digits, false, false) }
-                            .onSuccess { recoveryCode ->
-                                setup.dismiss()
-                                Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show()
-                                AlertDialog.Builder(this)
-                                    .setTitle("Save this item's recovery code")
-                                    .setMessage("This one-time code belongs only to this tab or branch. Keep it somewhere safe.\\n\\n" + recoveryCode)
-                                    .setPositiveButton("I've saved it") { _, _ -> afterSave() }
-                                    .setCancelable(false).show()
+    private fun configureProtection(scope:String,title:String,successMessage:String,afterSave:()->Unit){
+        val choices=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(22),dp(8),dp(22),dp(4)) }
+        val four=RadioButton(this).apply { text="4-digit unique EZ Browser PIN"; setTextColor(fg); isChecked=true }
+        val six=RadioButton(this).apply { text="6-digit unique EZ Browser PIN"; setTextColor(fg) }
+        choices.addView(RadioGroup(this).apply { orientation=RadioGroup.VERTICAL; addView(four); addView(six) })
+        AlertDialog.Builder(this).setTitle(title)
+            .setMessage("Create a private PIN for this tab or branch. It is separate from your phone lock.")
+            .setView(choices).setPositiveButton("Continue",null).setNegativeButton("Cancel",null)
+            .create().also { intro ->
+                intro.setOnShowListener {
+                    intro.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val digits=if(six.isChecked) 6 else 4
+                        intro.dismiss()
+                        showEzPinKeypad("Create EZ Browser PIN","Choose a unique $digits-digit PIN.",digits,"Continue"){ first ->
+                            showEzPinKeypad("Confirm EZ Browser PIN","Re-enter the same $digits digits.",digits,"Save"){ second ->
+                                if(first!=second){
+                                    Toast.makeText(this,"PINs do not match. Try again.",Toast.LENGTH_SHORT).show()
+                                    configureProtection(scope,title,successMessage,afterSave)
+                                }else runSecurityTask({branchGuard.configure(scope,first,digits,false,false)}){ result ->
+                                    result.onSuccess { recoveryCode ->
+                                        Toast.makeText(this,successMessage,Toast.LENGTH_SHORT).show()
+                                        AlertDialog.Builder(this).setTitle("Save recovery code")
+                                            .setMessage("Keep this one-time recovery code somewhere safe. It will not be shown again.\\n\\n$recoveryCode")
+                                            .setPositiveButton("I've saved it"){_,_->afterSave()}
+                                            .setCancelable(false).show()
+                                    }.onFailure { error ->
+                                        Toast.makeText(this,error.message ?: "Could not save protection",Toast.LENGTH_LONG).show()
+                                    }
+                                }
                             }
-                            .onFailure { error ->
-                                Toast.makeText(this, error.message ?: "Could not save protection", Toast.LENGTH_LONG).show()
-                            }
+                        }
                     }
                 }
-                setup.show()
+                intro.show()
             }
-        }
-        intro.show()
     }
 
     private fun removeTabProtection(index: Int) {
@@ -1181,16 +1217,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (!branchGuard.isProtected(scope)) {
             Toast.makeText(this, "This tab is not protected", Toast.LENGTH_SHORT).show(); return
         }
-        val pin = EditText(this).apply {
-            hint = "Enter current PIN"; inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+        val digits=branchGuard.policy(scope)?.pinDigits ?: 4
+        showEzPinKeypad("Remove tab protection","Enter this tab's EZ Browser PIN.",digits,"Remove"){ value ->
+            runSecurityTask({branchGuard.disable(scope,value)}){ result ->
+                if(result.getOrDefault(false)){Toast.makeText(this,"Tab protection removed",Toast.LENGTH_SHORT).show();showTabs()}
+                else Toast.makeText(this,"Incorrect PIN",Toast.LENGTH_SHORT).show()
+            }
         }
-        AlertDialog.Builder(this).setTitle("Remove tab protection").setView(pin)
-            .setPositiveButton("Remove") { _, _ ->
-                if (branchGuard.disable(scope, pin.text.toString())) {
-                    Toast.makeText(this, "Tab protection removed", Toast.LENGTH_SHORT).show(); showTabs()
-                } else Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun closeTabAt(index: Int) {
@@ -1793,17 +1826,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (!branchGuard.isProtected(scope)) {
             Toast.makeText(this, "This branch is not protected", Toast.LENGTH_SHORT).show(); return
         }
-        val pin = EditText(this).apply {
-            hint = "Enter current PIN"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+        val digits=branchGuard.policy(scope)?.pinDigits ?: 4
+        showEzPinKeypad("Remove branch protection","Enter this branch's EZ Browser PIN.",digits,"Remove"){ value ->
+            runSecurityTask({branchGuard.disable(scope,value)}){ result ->
+                if(result.getOrDefault(false)) Toast.makeText(this,"Branch protection removed",Toast.LENGTH_SHORT).show()
+                else Toast.makeText(this,"Incorrect PIN",Toast.LENGTH_SHORT).show()
+            }
         }
-        AlertDialog.Builder(this).setTitle("Remove branch protection").setView(pin)
-            .setPositiveButton("Remove") { _, _ ->
-                if (branchGuard.disable(scope, pin.text.toString())) {
-                    Toast.makeText(this, "Branch protection removed", Toast.LENGTH_SHORT).show()
-                } else Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun createWorkspaceDialog() {
@@ -2109,6 +2138,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         pendingFileCallback = null
         pendingWebPermission?.deny()
         pendingWebPermission = null
+        securityExecutor.shutdown()
         tabs.clear()
         tabPrivate.clear()
         tabHome.clear()
