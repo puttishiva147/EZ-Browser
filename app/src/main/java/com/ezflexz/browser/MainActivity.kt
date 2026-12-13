@@ -86,6 +86,98 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun panel(): Int = if (isDark) Color.parseColor("#111111") else Color.WHITE
     private fun textColor(): Int = fg
 
+    private val ezflexzWebsiteUrl = "https://ezflexz.netlify.app"
+
+    /** Reusable native attribution. The supplied wordmark includes the EZflexz name. */
+    private fun FromEZflexz(compact: Boolean = false, clickable: Boolean = false, onClick: (() -> Unit)? = null): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(if (compact) 3 else 6), dp(8), dp(if (compact) 3 else 6))
+            if (clickable) {
+                isClickable = true; isFocusable = true
+                background = rippleSurface(Color.TRANSPARENT, 14f)
+                setOnClickListener { onClick?.invoke() }
+            }
+            addView(TextView(this@MainActivity).apply {
+                text = "from"; textSize = 12f; setTextColor(muted)
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL); includeFontPadding = false
+            })
+            val markAndName = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(R.drawable.ic_browser_mark)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = "EZflexz logo"
+                }, LinearLayout.LayoutParams(dp(20), dp(20)))
+                addView(TextView(this@MainActivity).apply {
+                    text = "EZflexz"; textSize = 14f
+                    setTextColor(fg)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setPadding(dp(5), 0, 0, 0)
+                    includeFontPadding = false
+                })
+            }
+            addView(markAndName)
+        }
+    }
+
+    private fun showBrandSplash() {
+        val overlay = FrameLayout(this).apply { setBackgroundColor(background()); isClickable = true }
+        overlay.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_browser_mark); scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "EZ Browser"
+        }, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.CENTER))
+        overlay.addView(FromEZflexz(), FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(32) + systemGestureBottomInset
+        })
+        host.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        overlay.alpha = 0f
+        overlay.animate().alpha(1f).setDuration(300).withEndAction {
+            securityHandler.postDelayed({
+                overlay.animate().alpha(0f).setDuration(180).withEndAction {
+                    (overlay.parent as? ViewGroup)?.removeView(overlay)
+                }.start()
+            }, 520)
+        }.start()
+    }
+
+    private fun aboutDialog() {
+        val dialog = android.app.Dialog(this)
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(24), dp(22), dp(18)); setBackgroundColor(background())
+        }
+        page.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_browser_mark); scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "EZ Browser"
+        }, LinearLayout.LayoutParams(dp(64), dp(64)))
+        page.addView(TextView(this).apply {
+            text = "EZ Browser"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(fg); setPadding(0, dp(10), 0, dp(4))
+        })
+        page.addView(TextView(this).apply { text = "Fast · Private · Your Web"; textSize = 12f; setTextColor(muted) })
+        page.addView(FromEZflexz(clickable = true) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ezflexzWebsiteUrl))) }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22) })
+        page.addView(TextView(this).apply {
+            text = "Version " + BuildConfig.VERSION_NAME; textSize = 11f; setTextColor(muted)
+            setPadding(0, dp(8), 0, dp(18))
+        })
+        page.addView(TextView(this).apply {
+            text = "DONE"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+            background = rippleSurface(surfaceRaised(), 999f); setOnClickListener { dialog.dismiss() }
+        }, LinearLayout.LayoutParams(-1, -2))
+        dialog.setContentView(page); dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout((resources.displayMetrics.widthPixels * .82f).toInt(), -2)
+            setGravity(Gravity.CENTER)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val savedDarkMode = applicationContext
             .getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
@@ -130,6 +222,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0, backCallback!!)
         }
         addTab("ezflexz://home")
+        showBrandSplash()
         if (needsBranchUnlock) {
             unlockProtectedScope("branch:" + restoredWorkspace, "Unlock branch · " + restoredWorkspace) {
                 activeWorkspace = restoredWorkspace
@@ -940,6 +1033,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             }
         }
+        body.addView(FromEZflexz(compact = true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(30); bottomMargin = dp(8) })
         scroll.addView(body)
         return scroll
     }
@@ -2247,9 +2341,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     .setPositiveButton("OK", null).show()
             }
         }
+        content.addView(FromEZflexz(clickable = true) {
+            dialog.dismiss()
+            aboutDialog()
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20); bottomMargin = dp(8) })
         content.addView(TextView(this).apply {
-            text = "EZ Browser · Settings"; textSize = 10f; setTextColor(muted)
-            gravity = Gravity.CENTER; setPadding(0, dp(22), 0, dp(8))
+            text = "ABOUT EZ BROWSER"; textSize = 9f; setTextColor(muted)
+            gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(8))
+            setOnClickListener { dialog.dismiss(); aboutDialog() }
         })
         scroll.addView(content)
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
