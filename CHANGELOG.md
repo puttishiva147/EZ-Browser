@@ -3,6 +3,8 @@
 Notable changes to EZ Browser.
 
 ## Unreleased
+- Replaced the fixed shortcut grid with medium-sized floating glass shortcut bubbles that drift independently, bounce off boundaries and softly collide; pinned shortcuts join the field automatically.
+- Bumped Android version to 1.2.3 (version code 6).
 - Rebuilt the native home search row with a vertically centered single-line editable query field and a centered Go action.
 - Added a lightweight 34-particle floating background layer with varied sizes and muted charcoal/indigo tones.
 - Aligned the main address field text, hint and cursor vertically within the toolbar.
