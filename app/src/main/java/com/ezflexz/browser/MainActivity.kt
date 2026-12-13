@@ -962,6 +962,37 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         body.addView(dock)
 
+        val homeControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(20), 0, dp(4))
+        }
+        fun homeControl(icon: Int, title: String, detail: String, action: () -> Unit) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(10), dp(14), dp(10), dp(13))
+                background = glass(18f)
+                isClickable = true; isFocusable = true
+                setOnClickListener { action() }
+            }
+            val glyph = ImageView(this).apply {
+                setImageResource(icon)
+                imageTintList = android.content.res.ColorStateList.valueOf(foreground)
+                contentDescription = title
+            }
+            card.addView(glyph, LinearLayout.LayoutParams(dp(24), dp(24)).apply { bottomMargin = dp(8) })
+            card.addView(label(title, 12f, foreground, true))
+            card.addView(label(detail, 9f, secondary).apply { setPadding(0, dp(4), 0, 0) })
+            homeControls.addView(card, LinearLayout.LayoutParams(0, dp(88), 1f).apply {
+                if (homeControls.childCount == 0) marginEnd = dp(8) else marginStart = dp(8)
+            })
+        }
+        val activeProfile = profileStore.get(activeProfileId)
+        homeControl(android.R.drawable.ic_menu_myplaces, activeProfile.name, "Profile & branch", { profileDialog() })
+        homeControl(android.R.drawable.ic_menu_view, "Hide browser bars", "Focus on the page", { setChromeVisible(false, userInitiated = true) })
+        body.addView(homeControls, LinearLayout.LayoutParams(-1, -2))
+
         val recent = tabs.indices.filter { it != current && tabHome.getOrNull(it) != true }.takeLast(3).reversed()
         if (recent.isNotEmpty()) {
             body.addView(label("RECENTLY OPENED", 10f, secondary, true).apply {
