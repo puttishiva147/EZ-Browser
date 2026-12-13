@@ -132,6 +132,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     // Small controls become soft capsules/circles; cards keep generous rounded corners.
     private fun rounded(color: Int, radius: Float = 24f): GradientDrawable =
         GradientDrawable().apply { setColor(color); cornerRadius = dp(maxOf(22, radius.toInt())).toFloat() }
+    private fun rippleSurface(color: Int, radius: Float = 20f): android.graphics.drawable.Drawable =
+        android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(if (isDark) Color.argb(36, 255, 255, 255) else Color.argb(28, 36, 95, 196)),
+            rounded(color, radius),
+            null
+        )
 
     private fun buildUi() {
         root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(background()) }
@@ -613,7 +619,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val split = LinearLayout(this).apply { orientation = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; setBackgroundColor(background()) }
             fun pane(index: Int, weight: Float) {
                 val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
-                val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)); background = rounded(panel(), 22f) }
+                val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)); background = rippleSurface(panel(), 22f) }
                 val title = TextView(this).apply { text = tabs[index].title?.take(24) ?: tabs[index].url ?: "Tab ${index + 1}"; textSize = 11f; setTextColor(fg); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
                 toolbar.addView(title, LinearLayout.LayoutParams(0, dp(38), 1f))
                 fun action(label: String, run: () -> Unit) { toolbar.addView(TextView(this).apply { text=label; textSize=17f; gravity=Gravity.CENTER; setTextColor(fg); minWidth=dp(38); minHeight=dp(40); isClickable=true; setOnClickListener { run() } }) }
@@ -880,10 +886,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         titleBox.addView(TextView(this).apply { text = "Your tabs"; textSize = 23f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
         titleBox.addView(TextView(this).apply { text = "${tabs.size} open pages · Tap a card to switch"; textSize = 11f; setTextColor(muted) })
         header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(TextView(this).apply { text = "＋"; textSize = 25f; gravity = Gravity.CENTER; setTextColor(accent); background = rounded(surfaceSubtle(), 999f); setOnClickListener { dialog.dismiss(); addTab("ezflexz://home") } }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        header.addView(TextView(this).apply { text = "＋"; textSize = 25f; gravity = Gravity.CENTER; setTextColor(accent); background = rippleSurface(surfaceSubtle(), 999f); setOnClickListener { dialog.dismiss(); addTab("ezflexz://home") } }, LinearLayout.LayoutParams(dp(44), dp(44)))
         page.addView(header)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(16), dp(4), dp(16), dp(12)) }
-        fun chip(label: String, run: () -> Unit) { actions.addView(TextView(this).apply { text = label; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(14), dp(10), dp(14), dp(10)); background = rounded(surfaceSubtle(), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) }) }
+        fun chip(label: String, run: () -> Unit) { actions.addView(TextView(this).apply { text = label; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(14), dp(10), dp(14), dp(10)); background = rippleSurface(surfaceSubtle(), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) }) }
         chip("New tab") { dialog.dismiss(); addTab("ezflexz://home") }
         chip("Restore closed") { if (recentlyClosedTabs.isEmpty()) Toast.makeText(this, "No recently closed tabs", Toast.LENGTH_SHORT).show() else { val url = recentlyClosedTabs.removeAt(recentlyClosedTabs.lastIndex); dialog.dismiss(); addTab(url) } }
         page.addView(actions)
@@ -901,7 +907,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             card.addView(TextView(this).apply { text = web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); maxLines = 2; setPadding(0, dp(9), 0, dp(4)) })
             card.addView(TextView(this).apply { text = web.url ?: "Start page"; textSize = 10f; setTextColor(muted); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
             val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, 0) }
-            fun action(label: String, run: () -> Unit) { buttons.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(11), dp(9), dp(11), dp(9)); background = rounded(surfaceChip(), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
+            fun action(label: String, run: () -> Unit) { buttons.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(11), dp(9), dp(11), dp(9)); background = rippleSurface(surfaceChip(), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
             action(if (locked) "Unlock" else "Open") { dialog.dismiss(); switchToTab(index) }
             action(if (locked) "Lock settings" else "Protect") { dialog.dismiss(); configureTabProtection(index) }
             action("⋯") {
@@ -1071,7 +1077,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         heading.addView(TextView(this).apply { text = "Downloads"; textSize = 23f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
         heading.addView(TextView(this).apply { text = "Files downloaded through EZ Browser"; textSize = 11f; setTextColor(muted) })
         header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(TextView(this).apply { text = "↻"; textSize = 23f; gravity = Gravity.CENTER; setTextColor(accent); background = rounded(surfaceSubtle(), 999f); setOnClickListener { dialog.dismiss(); downloadsDialog() } }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        header.addView(TextView(this).apply { text = "↻"; textSize = 23f; gravity = Gravity.CENTER; setTextColor(accent); background = rippleSurface(surfaceSubtle(), 999f); setOnClickListener { dialog.dismiss(); downloadsDialog() } }, LinearLayout.LayoutParams(dp(44), dp(44)))
         page.addView(header)
         val scroll = ScrollView(this)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(24)) }
@@ -1102,7 +1108,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     card.addView(progress, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(12) })
                 }
                 val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(0, dp(10), 0, 0) }
-                fun action(label: String, run: () -> Unit) { controls.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); setPadding(dp(12), dp(8), dp(12), dp(8)); background = rounded(surfaceChip(), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(7) }) }
+                fun action(label: String, run: () -> Unit) { controls.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); setPadding(dp(12), dp(8), dp(12), dp(8)); background = rippleSurface(surfaceChip(), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(7) }) }
                 action("Open") { try { val uri = manager.getUriForDownloadedFile(id); if (uri != null) startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, contentResolver.getType(uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) else Toast.makeText(this, "File is not ready yet", Toast.LENGTH_SHORT).show() } catch (_: Exception) { Toast.makeText(this, "No app can open this file", Toast.LENGTH_SHORT).show() } }
                 action("Remove") { manager.remove(id); dialog.dismiss(); downloadsDialog() }
                 card.addView(controls)
@@ -1239,7 +1245,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(9), dp(8), dp(9))
-                background = rounded(surfaceRaised(), 22f)
+                background = rippleSurface(surfaceRaised(), 22f)
                 isClickable = true; isFocusable = true
                 setOnClickListener { dialog.dismiss(); action() }
             }
@@ -1318,7 +1324,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         fun addItem(icon: String, title: String, detail: String, action: () -> Unit) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(12), dp(10), dp(12)); background = rounded(panel(), 22f)
+                setPadding(dp(12), dp(12), dp(10), dp(12)); background = rippleSurface(panel(), 22f)
             }
             row.addView(FrameLayout(this).apply {
                 background = rounded(surfaceIcon(), 999f)
@@ -1420,7 +1426,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         values.forEach { url ->
             val uri = runCatching { Uri.parse(url) }.getOrNull()
-            val card = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(13), dp(13), dp(10), dp(13)); background = rounded(surfaceCard(), 20f) }
+            val card = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(13), dp(13), dp(10), dp(13)); background = rippleSurface(surfaceCard(), 20f) }
             card.addView(FrameLayout(this).apply {
                 background = rounded(surfaceIcon(), 999f)
                 addView(TextView(this@MainActivity).apply { text = if (key == "bookmarks") "◇" else "◷"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(accent) }, FrameLayout.LayoutParams(-1, -1))
@@ -1464,7 +1470,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         titleBox.addView(TextView(this).apply { text = "Branches"; textSize = 23f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
         titleBox.addView(TextView(this).apply { text = "Separate spaces for different accounts"; textSize = 11f; setTextColor(muted) })
         header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(TextView(this).apply { text = "＋"; textSize = 25f; gravity = Gravity.CENTER; setTextColor(accent); background = rounded(surfaceSubtle(), 999f); setOnClickListener { dialog.dismiss(); createWorkspaceDialog() } }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        header.addView(TextView(this).apply { text = "＋"; textSize = 25f; gravity = Gravity.CENTER; setTextColor(accent); background = rippleSurface(surfaceSubtle(), 999f); setOnClickListener { dialog.dismiss(); createWorkspaceDialog() } }, LinearLayout.LayoutParams(dp(44), dp(44)))
         page.addView(header)
         val scroll = ScrollView(this)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(24)) }
@@ -1486,7 +1492,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             row.addView(TextView(this).apply { text = if (locked) "🔒" else "›"; textSize = 20f; setTextColor(if (locked) Color.parseColor("#F3B65D") else muted) })
             card.addView(row)
             val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(13), 0, 0) }
-            fun action(label: String, run: () -> Unit) { controls.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(12), dp(9), dp(12), dp(9)); background = rounded(surfaceChip(), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
+            fun action(label: String, run: () -> Unit) { controls.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(12), dp(9), dp(12), dp(9)); background = rippleSurface(surfaceChip(), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
             action(if (active) "Active" else "Open") { dialog.dismiss(); switchWorkspace(name) }
             action(if (locked) "Protection" else "Lock branch") { dialog.dismiss(); configureBranchProtection(name) }
             if (locked) action("Remove lock") { dialog.dismiss(); removeBranchProtection(name) }
@@ -1573,7 +1579,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         val create = TextView(this).apply {
             text = "CREATE BRANCH"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
-            setTextColor(Color.WHITE); background = rounded(accent, 999f); setPadding(dp(18), dp(15), dp(18), dp(15))
+            setTextColor(Color.WHITE); background = rippleSurface(accent, 999f); setPadding(dp(18), dp(15), dp(18), dp(15))
             isClickable = true; isFocusable = true
             setOnClickListener {
                 val name = field.text.toString().trim()
