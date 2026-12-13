@@ -972,6 +972,45 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
+    /** Subtle animated ambient particles for the native Home surface. */
+    private inner class HomeParticleView(context: Context) : View(context) {
+        private data class Particle(val x: Float, val y: Float, val radius: Float, val speed: Float, val alpha: Int)
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val particles = (0 until 34).map { i ->
+            val random = java.util.Random(4100L + i * 97L)
+            Particle(random.nextFloat(), random.nextFloat(), 1.1f + random.nextFloat() * 1.8f,
+                .012f + random.nextFloat() * .025f, 20 + random.nextInt(35))
+        }
+        private var phase = 0f
+        private var animator: android.animation.ValueAnimator? = null
+        init { setLayerType(View.LAYER_TYPE_SOFTWARE, null) }
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            if (animator == null) {
+                animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 18000L
+                    repeatCount = android.animation.ValueAnimator.INFINITE
+                    addUpdateListener { phase = it.animatedValue as Float; invalidate() }
+                    start()
+                }
+            }
+        }
+        override fun onDetachedFromWindow() {
+            animator?.cancel(); animator = null
+            super.onDetachedFromWindow()
+        }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            val tint = if (isDark) android.graphics.Color.rgb(150, 165, 255) else android.graphics.Color.rgb(65, 82, 155)
+            particles.forEach { p ->
+                val y = ((p.y - phase * p.speed * 18f + 1f) % 1f) * height
+                paint.color = tint
+                paint.alpha = p.alpha
+                canvas.drawCircle(p.x * width, y, p.radius * resources.displayMetrics.density, paint)
+            }
+        }
+    }
+
     private fun buildNativeHome(): View {
         val foreground = if (isDark) Color.WHITE else Color.BLACK
         val secondary = if (isDark) Color.parseColor("#B8B8B8") else Color.parseColor("#666666")
@@ -1163,8 +1202,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             }
         }
+        scroll.setBackgroundColor(Color.TRANSPARENT)
         scroll.addView(body)
-        return scroll
+        val homeRoot = FrameLayout(this).apply {
+            setBackgroundColor(page)
+            addView(HomeParticleView(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
+            addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        }
+        return homeRoot
     }
 
     private fun homePersonalizeDialog() {
