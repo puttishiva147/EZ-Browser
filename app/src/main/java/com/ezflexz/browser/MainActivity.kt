@@ -168,11 +168,75 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
 
     private fun showBrandSplash() {
-        // Keep startup deterministic: skip the custom chained ViewPropertyAnimator
-        // sequence, which can leave startup dependent on animation callbacks.
-        // The Android system splash screen remains enabled via installSplashScreen().
-        continueAfterSplash()
+        val decor = window.decorView as? ViewGroup ?: run { continueAfterSplash(); return }
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            isClickable = true
+            isFocusable = true
+        }
+        val stack = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        val mark = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher_foreground)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "EZ Browser official logo"
+            alpha = 0f
+            scaleX = 0.72f
+            scaleY = 0.72f
+        }
+        stack.addView(mark, LinearLayout.LayoutParams(dp(124), dp(124)))
+        val from = TextView(this).apply {
+            text = "FROM"
+            textSize = 9f
+            letterSpacing = 0.34f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.parseColor("#A0A0A0"))
+            gravity = Gravity.CENTER
+            alpha = 0f
+            translationY = dp(10).toFloat()
+            includeFontPadding = false
+            setPadding(0, dp(10), 0, dp(5))
+        }
+        stack.addView(from, LinearLayout.LayoutParams(-1, dp(34)))
+        val brand = TextView(this).apply {
+            text = "EZFLEXZ"
+            textSize = 21f
+            letterSpacing = 0.16f
+            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            alpha = 0f
+            scaleX = 0.88f
+            scaleY = 0.88f
+            translationY = dp(8).toFloat()
+            includeFontPadding = false
+        }
+        stack.addView(brand, LinearLayout.LayoutParams(-1, dp(38)))
+        overlay.addView(stack, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        decor.addView(overlay, ViewGroup.LayoutParams(-1, -1))
+        mark.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(620)
+            .setInterpolator(android.view.animation.OvershootInterpolator(0.8f)).withEndAction {
+                from.animate().alpha(1f).translationY(0f).setStartDelay(90).setDuration(360)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator()).withEndAction {
+                        brand.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                            .setDuration(520).setInterpolator(android.view.animation.OvershootInterpolator(0.65f))
+                            .withEndAction {
+                                brand.animate().scaleX(1.025f).scaleY(1.025f).setDuration(700)
+                                    .withEndAction { brand.animate().scaleX(1f).scaleY(1f).setDuration(500).start() }.start()
+                                overlay.postDelayed({
+                                    overlay.animate().alpha(0f).setDuration(260).withEndAction {
+                                        (overlay.parent as? ViewGroup)?.removeView(overlay)
+                                        continueAfterSplash()
+                                    }.start()
+                                }, 850L)
+                            }.start()
+                    }.start()
+            }.start()
     }
+
+
 
     private fun continueAfterSplash() {
         // Every new user must choose a browsing space before entering the browser.
