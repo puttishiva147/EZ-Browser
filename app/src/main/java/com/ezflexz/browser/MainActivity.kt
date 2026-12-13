@@ -1280,7 +1280,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 setPadding(dp(14),dp(9),dp(14),dp(9))
                 background=rippleSurface(if(filter=="All") surfaceActive() else surfaceRaised(),999f)
                 setTextColor(fg)
-                setOnClickListener { selected=filter; filters.childrenTagAt(0f); filters.getChildAt(filters.indexOfChild(this)).isSelected=true; filters.childrenTagAt(0f); render() }
+                setOnClickListener { selected=filter; render() }
             }
             chip.tag=filter
             filters.addView(chip,LinearLayout.LayoutParams(-2,-2).apply { marginEnd=dp(7) })
