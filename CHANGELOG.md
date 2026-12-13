@@ -3,6 +3,10 @@
 Notable changes to EZ Browser.
 
 ## Unreleased
+- Added a 1.8-second branded gradient splash with a centered EZ mark, fade/scale animation and “From EZflexz” signature.
+- Added a Desktop site On/Off shortcut directly in the main browser menu.
+- Corrected adaptive launcher foreground alignment and safe-zone sizing.
+- Bumped Android version to 1.2.1 (version code 4).
 - Added a native personalised homepage with wallpaper and shortcut controls.
 - Added two-page split browsing with orientation-aware layout.
 - Added tab switcher actions and in-memory recently closed restoration.
