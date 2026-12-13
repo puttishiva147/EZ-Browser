@@ -478,7 +478,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(dp(10),dp(7),dp(10),dp(7)); background=rounded(Color.parseColor("#F01A1A1A"),999f); elevation=dp(22).toFloat(); clipToOutline=true
+            setPadding(dp(7),dp(5),dp(7),dp(5)); background=rounded(Color.parseColor("#F01A1A1A"),999f); elevation=dp(22).toFloat(); clipToOutline=true
         }
         fun nav(g:String,t:String,fn:()->Unit) {
             val iconRes = when (t) {
@@ -492,7 +492,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
             val v=LinearLayout(this).apply {
                 orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-                minimumHeight=dp(58); minimumWidth=dp(42); setPadding(dp(1),dp(4),dp(1),dp(4))
+                minimumHeight=dp(48); minimumWidth=dp(36); setPadding(0,dp(2),0,dp(2))
                 isClickable=true; isFocusable=true
                 contentDescription=t
                 background=rounded(Color.TRANSPARENT,14f)
@@ -508,12 +508,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val iconHolder=FrameLayout(this).apply {
                 background=rounded(if(t=="Home") Color.parseColor("#3A3A3A") else Color.parseColor("#252525"),999f)
                 elevation=dp(3).toFloat()
-                addView(BrowserNavGlyph(this@MainActivity, t), FrameLayout.LayoutParams(dp(23), dp(23), Gravity.CENTER))
+                addView(BrowserNavGlyph(this@MainActivity, t), FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
             }
-            v.addView(iconHolder,LinearLayout.LayoutParams(dp(40),dp(36)))
+            v.addView(iconHolder,LinearLayout.LayoutParams(dp(32),dp(30)))
             v.addView(TextView(this).apply {
                 text=if(t=="Tabs") "Tabs " + tabs.size else t
-                textSize=8f; gravity=Gravity.CENTER
+                textSize=7f; gravity=Gravity.CENTER
                 setTextColor(if(t=="Home") fg else muted)
                 maxLines=1; includeFontPadding=false
                 importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -538,7 +538,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private inner class BrowserNavGlyph(context: Context, private val action: String) : View(context) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE; style = Paint.Style.STROKE
-            strokeWidth = resources.displayMetrics.density * 1.25f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+            strokeWidth = resources.displayMetrics.density * 1.45f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         }
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
@@ -861,7 +861,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val page = Color.BLACK
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(page)
+            setBackgroundColor(Color.TRANSPARENT)
             clipToPadding = false
             setOnScrollChangeListener { _, _, y, _, oldY ->
                 if (y > oldY + dp(8)) setChromeVisible(false)
@@ -884,6 +884,50 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             rounded(Color.parseColor("#111111"), radius).apply {
                 setStroke(dp(1), Color.parseColor("#363636"))
             }
+
+        // Compact home identity row: official app mark, product name, active branch and chrome control.
+        val homeHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(10))
+        }
+        val homeLogo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher_foreground)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            contentDescription = "EZ Browser official logo"
+            background = rounded(Color.parseColor("#171717"), 999f)
+        }
+        homeHeader.addView(homeLogo, LinearLayout.LayoutParams(dp(38), dp(38)))
+        homeHeader.addView(label("EZ Browser", 15f, foreground, true), LinearLayout.LayoutParams(0, -2, 1f).apply {
+            marginStart = dp(9)
+        })
+        val branchMetaTop = branchMeta(activeProfileId, activeWorkspace)
+        val branchTop = TextView(this).apply {
+            text = branchMetaTop.optString("name", activeWorkspace)
+            textSize = 10f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(foreground)
+            gravity = Gravity.CENTER
+            maxLines = 1
+            setPadding(dp(11), dp(9), dp(11), dp(9))
+            background = rounded(Color.parseColor("#202020"), 999f).apply {
+                setStroke(dp(1), Color.parseColor("#383838"))
+            }
+            contentDescription = "Current branch: " + branchMetaTop.optString("name", activeWorkspace)
+            setOnClickListener { workspaceDialog() }
+        }
+        homeHeader.addView(branchTop, LinearLayout.LayoutParams(-2, dp(36)).apply { marginEnd = dp(7) })
+        val hideChrome = TextView(this).apply {
+            text = "⌑"
+            textSize = 20f
+            setTextColor(secondary)
+            gravity = Gravity.CENTER
+            background = rounded(Color.parseColor("#1B1B1B"), 999f)
+            contentDescription = "Hide top and navigation bars"
+            setOnClickListener { setChromeVisible(false, userInitiated = true) }
+        }
+        homeHeader.addView(hideChrome, LinearLayout.LayoutParams(dp(36), dp(36)))
+        body.addView(homeHeader, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(12) })
 
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val greeting = when (hour) {
@@ -990,44 +1034,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             })
         }
         body.addView(dock)
-
-        val homeControls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(20), 0, dp(4))
-        }
-        fun homeControl(icon: Int, title: String, detail: String, action: () -> Unit, photoUri: String? = null) {
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(10), dp(14), dp(10), dp(13))
-                background = glass(18f)
-                isClickable = true; isFocusable = true
-                setOnClickListener { action() }
-            }
-            val glyph = ImageView(this).apply {
-                if (!photoUri.isNullOrBlank()) {
-                    val loaded = runCatching { setImageURI(Uri.parse(photoUri)); drawable != null }.getOrDefault(false)
-                    if (!loaded) setImageResource(icon)
-                } else setImageResource(icon)
-                if (photoUri.isNullOrBlank()) imageTintList = android.content.res.ColorStateList.valueOf(foreground)
-                contentDescription = title
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                background = rounded(Color.parseColor("#292929"), 999f)
-                clipToOutline = true
-            }
-            card.addView(glyph, LinearLayout.LayoutParams(dp(24), dp(24)).apply { bottomMargin = dp(8) })
-            card.addView(label(title, 12f, foreground, true))
-            card.addView(label(detail, 9f, secondary).apply { setPadding(0, dp(4), 0, 0) })
-            homeControls.addView(card, LinearLayout.LayoutParams(0, dp(88), 1f).apply {
-                if (homeControls.childCount == 0) marginEnd = dp(8) else marginStart = dp(8)
-            })
-        }
-        val branchIdentity = branchMeta(activeProfileId, activeWorkspace)
-        val branchPhoto = branchIdentity.optString("photo").takeIf { it.isNotBlank() }
-        homeControl(android.R.drawable.ic_menu_myplaces, branchIdentity.optString("name", activeWorkspace), "Current branch", { workspaceDialog() }, branchPhoto)
-        homeControl(android.R.drawable.ic_menu_view, "Hide browser bars", "Focus on the page", { setChromeVisible(false, userInitiated = true) })
-        body.addView(homeControls, LinearLayout.LayoutParams(-1, -2))
 
         val recent = tabs.indices.filter { it != current && tabHome.getOrNull(it) != true }.takeLast(3).reversed()
         if (recent.isNotEmpty()) {
