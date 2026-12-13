@@ -1563,7 +1563,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val glyph = when (title) {
                 "Theme" -> "◐"; "Accent colour" -> "✦"; "AMOLED black" -> "◑"; "Text size" -> "Aa"
                 "Search engine" -> "⌕"; "Homepage" -> "⌂"; "Desktop site" -> "▣"; "JavaScript" -> "JS"
-                "Haptic feedback" -> "⌁"; "Workspace & branches" -> "◉"; "Navigation bars" -> "↕"
+                "Haptic feedback" -> "⌁"; "Workspace & branches" -> "◉"; "Navigation bars" -> "↕"; "Customize layout" -> "⠿"
                 "Privacy centre" -> "◇"; "Downloads" -> "↓"; "Permissions" -> "✓"
                 else -> "•"
             }
@@ -1635,6 +1635,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
 
         val controls = group("Controls", "Fine-tune how EZ Browser responds.")
+        row(controls, "Customize layout", "Rearrange navigation and homepage shortcuts", "Edit") {
+            AlertDialog.Builder(this).setTitle("Customize your layout")
+                .setMessage("On the browser's bottom navigation bar or homepage shortcut dock, long-press an item, then drag it onto another item to change its position. Your order is saved automatically. Reset restores the original order.")
+                .setNeutralButton("Reset layout") { _, _ ->
+                    prefs.edit().remove("navigation_order").remove("home_dock_order").apply()
+                    dialog.dismiss(); recreate()
+                }
+                .setPositiveButton("Got it", null).show()
+        }
         row(controls, "Haptic feedback", "Touch feedback preference", if (prefs.getBoolean("haptics", true)) "On" else "Off") {
             val enabled = !prefs.getBoolean("haptics", true)
             prefs.edit().putBoolean("haptics", enabled).apply()
