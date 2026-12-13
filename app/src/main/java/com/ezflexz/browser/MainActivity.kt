@@ -32,10 +32,6 @@ import androidx.webkit.WebViewFeature
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import java.util.UUID
 import kotlin.math.sin
 
@@ -136,16 +132,25 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
         activeWorkspace = (prefs.getString("workspace_active", "Personal") ?: "Personal").let { if (it == "Default") "Personal" else it }
         prefs.edit().putString("workspace_active", activeWorkspace).apply()
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.setSystemBarsAppearance(
+                0,
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility =
+                (View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+        }
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isStatusBarContrastEnforced = false
             window.isNavigationBarContrastEnforced = false
-        }
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
         }
         buildUi()
         if (chromeManuallyHidden) setChromeVisible(false)
@@ -542,16 +547,34 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         // Keep the content edge-to-edge. Only the non-Home browser toolbar receives
         // the status-bar inset; Home applies it to its own header.
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
-            val bars = windowInsets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            statusBarInsetPx = bars.top
-            view.setPadding(bars.left, 0, bars.right, bars.bottom)
-            if (::top.isInitialized) {
-                top.setPadding(dp(14), bars.top + dp(6), dp(14), dp(5))
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            val left: Int
+            val topInset: Int
+            val right: Int
+            val bottomInset: Int
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val bars = insets.getInsets(
+                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+                )
+                left = bars.left
+                topInset = bars.top
+                right = bars.right
+                bottomInset = bars.bottom
+            } else {
+                @Suppress("DEPRECATION")
+                run {
+                    left = insets.systemWindowInsetLeft
+                    topInset = insets.systemWindowInsetTop
+                    right = insets.systemWindowInsetRight
+                    bottomInset = insets.systemWindowInsetBottom
+                }
             }
-            windowInsets
+            statusBarInsetPx = topInset
+            view.setPadding(left, 0, right, bottomInset)
+            if (::top.isInitialized) {
+                top.setPadding(dp(14), topInset + dp(6), dp(14), dp(5))
+            }
+            insets
         }
         top = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(14),dp(6),dp(14),dp(5)); setBackgroundColor(Color.TRANSPARENT) }
         brandHeader = LinearLayout(this).apply {
