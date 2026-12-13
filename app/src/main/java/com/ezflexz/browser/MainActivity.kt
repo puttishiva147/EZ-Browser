@@ -649,7 +649,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         nav("⌂","Home"){openHome()}
         nav("+","New tab"){addTab("ezflexz://home")}
         nav("▢","Tabs"){showTabs()}
-        nav("▤","Side panel"){sidePanelDialog()}
         nav("⋯","Menu"){menu()}
         setContentView(root)
         navRevealZone=View(this).apply {
@@ -2073,6 +2072,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         item("Privacy & data","Manage browsing data",R.drawable.ic_shield){privacyDialog()}
         item("Settings","Appearance and browser controls",R.drawable.ic_settings){settingsDialog()}
         item("Hide browser bars","Clear the browser view",R.drawable.ic_visibility_off){setChromeVisible(false,userInitiated=true)}
+        section("YOUR LIBRARY")
+        item("Bookmarks","Your saved websites",R.drawable.ic_tabs){showSaved("bookmarks","Bookmarks")}
+        item("History","Recently visited pages",R.drawable.ic_tabs){showSaved("history","History")}
+        item("Downloads","Downloaded files and activity",R.drawable.ic_tabs){downloadsDialog()}
+        item("Quick notes","Notes stored on this device",R.drawable.ic_settings){
+            val note=EditText(this).apply{setText(prefs.getString("quick_note","") ?: "");hint="Write a note";setTextColor(textColor());minLines=4;gravity=Gravity.TOP}
+            AlertDialog.Builder(this).setTitle("Quick notes").setView(note).setPositiveButton("Save"){_,_->prefs.edit().putString("quick_note",note.text.toString()).apply()}.setNegativeButton("Cancel",null).show()
+        }
         val scroll=ScrollView(this).apply{isFillViewport=true;clipToPadding=false;addView(panel)}
         dialog.setContentView(scroll);dialog.show()
         dialog.window?.apply{setBackgroundDrawableResource(android.R.color.transparent);setLayout((resources.displayMetrics.widthPixels*.90f).toInt(),(resources.displayMetrics.heightPixels*.88f).toInt());setGravity(Gravity.CENTER);setDimAmount(.48f);addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)}
