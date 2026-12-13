@@ -1381,6 +1381,43 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
+    private fun biometricAvailable(): Boolean =
+        androidx.biometric.BiometricManager.from(this).canAuthenticate(
+            androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+        ) == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS
+
+    private fun authenticateBiometric(title: String, callback: (Boolean) -> Unit) {
+        if (!biometricAvailable()) {
+            Toast.makeText(this, "Set up a fingerprint in Android Settings first.", Toast.LENGTH_LONG).show()
+            callback(false)
+            return
+        }
+        val prompt = androidx.biometric.BiometricPrompt(
+            this, ContextCompat.getMainExecutor(this),
+            object : androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: androidx.biometric.BiometricPrompt.AuthenticationResult) {
+                    callback(true)
+                }
+                override fun onAuthenticationError(code: Int, message: CharSequence) {
+                    if (code != androidx.biometric.BiometricPrompt.ERROR_USER_CANCELED &&
+                        code != androidx.biometric.BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
+                        Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+                    }
+                    callback(false)
+                }
+                override fun onAuthenticationFailed() {
+                    Toast.makeText(this@MainActivity, "Fingerprint not recognised. Try again.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
+        val info = androidx.biometric.BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title).setSubtitle("Verify your identity to continue")
+            .setNegativeButtonText("Use PIN")
+            .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK)
+            .build()
+        prompt.authenticate(info)
+    }
+
     private fun handleFailedHistoryUnlock() {
         runSecurityTask({ branchGuard.failedAttempts("history") }) { result ->
             val attempts = result.getOrDefault(0)
