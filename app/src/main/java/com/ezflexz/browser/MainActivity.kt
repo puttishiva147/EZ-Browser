@@ -1270,7 +1270,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         page.addView(header)
         val search=EditText(this).apply {
             hint="Search downloaded files"; setHintTextColor(muted); setTextColor(fg); textSize=13f
-            singleLine=true; background=rounded(surfaceRaised(),999f)
+            isSingleLine = true; background=rounded(surfaceRaised(),999f)
             setPadding(dp(16),dp(11),dp(16),dp(11))
         }
         page.addView(search,LinearLayout.LayoutParams(-1,dp(48)).apply { leftMargin=dp(16); rightMargin=dp(16); bottomMargin=dp(10) })
@@ -1653,7 +1653,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         page.addView(header)
         val search=EditText(this).apply {
             hint=if(key=="bookmarks") "Search saved websites" else "Search browsing history"
-            setHintTextColor(muted); setTextColor(fg); textSize=13f; singleLine=true
+            setHintTextColor(muted); setTextColor(fg); textSize=13f; isSingleLine = true
             background=rounded(surfaceRaised(),999f); setPadding(dp(16),dp(10),dp(16),dp(10))
         }
         page.addView(search,LinearLayout.LayoutParams(-1,dp(46)).apply { leftMargin=dp(16); rightMargin=dp(16); bottomMargin=dp(10) })
