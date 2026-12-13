@@ -1194,62 +1194,122 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun downloadsDialog() {
         val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
-        val dialog = android.app.Dialog(this)
-        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(16), dp(16), dp(14)) }
-        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        heading.addView(TextView(this).apply { text = "Downloads"; textSize = 23f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
-        heading.addView(TextView(this).apply { text = "Files downloaded through EZ Browser"; textSize = 11f; setTextColor(muted) })
-        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(TextView(this).apply { text = "↻"; textSize = 23f; gravity = Gravity.CENTER; setTextColor(accent); background = rippleSurface(surfaceSubtle(), 999f); setOnClickListener { dialog.dismiss(); downloadsDialog() } }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        data class DownloadItem(val id:Long,val name:String,val status:Int,val total:Long,val done:Long)
+        val items=mutableListOf<DownloadItem>()
+        manager.query(DownloadManager.Query())?.use { cur ->
+            val idCol=cur.getColumnIndex(DownloadManager.COLUMN_ID)
+            val titleCol=cur.getColumnIndex(DownloadManager.COLUMN_TITLE)
+            val statusCol=cur.getColumnIndex(DownloadManager.COLUMN_STATUS)
+            val totalCol=cur.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+            val doneCol=cur.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+            while(cur.moveToNext()) items.add(DownloadItem(
+                cur.getLong(idCol),
+                if(titleCol>=0) cur.getString(titleCol)?:"Download" else "Download",
+                if(statusCol>=0) cur.getInt(statusCol) else -1,
+                if(totalCol>=0) cur.getLong(totalCol) else -1L,
+                if(doneCol>=0) cur.getLong(doneCol) else 0L
+            ))
+        }
+        val dialog=android.app.Dialog(this)
+        val page=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(background()) }
+        val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(20),dp(16),dp(16),dp(12)) }
+        val heading=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+        heading.addView(TextView(this).apply { text="Downloads"; textSize=23f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg) })
+        heading.addView(TextView(this).apply { text="${items.size} files · Managed by Android Download Manager"; textSize=10f; setTextColor(muted) })
+        header.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
+        header.addView(TextView(this).apply { text="↻"; textSize=22f; gravity=Gravity.CENTER; setTextColor(fg); background=rippleSurface(surfaceRaised(),999f); setOnClickListener { dialog.dismiss(); downloadsDialog() } },LinearLayout.LayoutParams(dp(44),dp(44)))
         page.addView(header)
-        val scroll = ScrollView(this)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(24)) }
-        var count = 0
-        val cursor = manager.query(DownloadManager.Query())
-        cursor?.use { cur ->
-            val idCol = cur.getColumnIndex(DownloadManager.COLUMN_ID); val titleCol = cur.getColumnIndex(DownloadManager.COLUMN_TITLE)
-            val statusCol = cur.getColumnIndex(DownloadManager.COLUMN_STATUS); val totalCol = cur.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
-            val doneCol = cur.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
-            while (cur.moveToNext()) {
-                count++
-                val id = cur.getLong(idCol)
-                val name = if (titleCol >= 0) cur.getString(titleCol) ?: "Download" else "Download"
-                val status = if (statusCol >= 0) cur.getInt(statusCol) else -1
-                val total = if (totalCol >= 0) cur.getLong(totalCol) else -1L
-                val done = if (doneCol >= 0) cur.getLong(doneCol) else 0L
-                val percent = if (total > 0) ((done * 100) / total).coerceIn(0, 100).toInt() else 0
-                val state = when(status) { DownloadManager.STATUS_SUCCESSFUL -> "Completed"; DownloadManager.STATUS_FAILED -> "Failed"; DownloadManager.STATUS_PAUSED -> "Paused"; DownloadManager.STATUS_PENDING -> "Waiting"; DownloadManager.STATUS_RUNNING -> "Downloading"; else -> "Status unavailable" }
-                val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(14)); background = rounded(surfaceCard(), 22f) }
-                val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                line.addView(FrameLayout(this).apply { background = rounded(surfaceIcon(), 999f); addView(TextView(this@MainActivity).apply { text = "↓"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(fg) }, FrameLayout.LayoutParams(-1, -1)) }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
-                val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                names.addView(TextView(this).apply { text = name; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); maxLines = 2 })
-                names.addView(TextView(this).apply { text = state + if (status == DownloadManager.STATUS_RUNNING) " · ${percent}%" else ""; textSize = 10f; setTextColor(if (status == DownloadManager.STATUS_SUCCESSFUL) Color.parseColor("#72D6B4") else muted); setPadding(0, dp(3), 0, 0) })
-                line.addView(names, LinearLayout.LayoutParams(0, -2, 1f)); card.addView(line)
-                if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PAUSED) {
-                    val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; this.progress = percent; progressTintList = android.content.res.ColorStateList.valueOf(accent) }
-                    card.addView(progress, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(12) })
+        val search=EditText(this).apply {
+            hint="Search downloaded files"; setHintTextColor(muted); setTextColor(fg); textSize=13f
+            singleLine=true; background=rounded(surfaceRaised(),999f)
+            setPadding(dp(16),dp(11),dp(16),dp(11))
+        }
+        page.addView(search,LinearLayout.LayoutParams(-1,dp(48)).apply { leftMargin=dp(16); rightMargin=dp(16); bottomMargin=dp(10) })
+        val filters=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; setPadding(dp(16),dp(2),dp(16),dp(10)) }
+        val list=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(4),dp(16),dp(24)) }
+        val scroll=ScrollView(this).apply { addView(list) }
+        var selected="All"
+        fun state(item:DownloadItem)=when(item.status){
+            DownloadManager.STATUS_SUCCESSFUL->"Completed"
+            DownloadManager.STATUS_FAILED->"Failed"
+            DownloadManager.STATUS_PAUSED->"Paused"
+            DownloadManager.STATUS_PENDING->"Waiting"
+            DownloadManager.STATUS_RUNNING->"Downloading"
+            else->"Unknown"
+        }
+        fun render() {
+            list.removeAllViews()
+            val query=search.text.toString().trim()
+            val filtered=items.filter { item ->
+                (selected=="All" || (selected=="Video" && item.name.substringAfterLast('.', "").lowercase() in listOf("mp4","mkv","webm","mov")) || (selected=="APK" && item.name.endsWith(".apk",true)) || (selected=="Documents" && item.name.substringAfterLast('.', "").lowercase() in listOf("pdf","doc","docx","txt","xls","xlsx"))) &&
+                (query.isBlank() || item.name.contains(query,true))
+            }
+            if(filtered.isEmpty()) {
+                list.addView(TextView(this).apply {
+                    text=if(items.isEmpty()) "Nothing downloaded yet\nFiles downloaded through EZ Browser will appear here." else "No matching downloads"
+                    textSize=13f; gravity=Gravity.CENTER; setTextColor(muted)
+                    background=rounded(surfaceCard(),24f); setPadding(dp(22),dp(48),dp(22),dp(48))
+                },LinearLayout.LayoutParams(-1,-2))
+            }
+            filtered.forEach { item ->
+                val percent=if(item.total>0)((item.done*100)/item.total).coerceIn(0,100).toInt() else 0
+                val card=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(14),dp(13),dp(14),dp(12)); background=rounded(surfaceCard(),20f) }
+                val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+                line.addView(TextView(this).apply { text="↓"; textSize=22f; gravity=Gravity.CENTER; setTextColor(fg); background=rounded(surfaceIcon(),999f) },LinearLayout.LayoutParams(dp(42),dp(42)).apply { marginEnd=dp(11) })
+                val labels=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+                labels.addView(TextView(this).apply { text=item.name; textSize=13f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg); maxLines=2 })
+                labels.addView(TextView(this).apply { text=state(item)+(if(item.status==DownloadManager.STATUS_RUNNING) " · $percent%" else "")+(if(item.total>0) " · "+android.text.format.Formatter.formatFileSize(this@MainActivity,item.total) else ""); textSize=10f; setTextColor(muted); setPadding(0,dp(3),0,0) })
+                line.addView(labels,LinearLayout.LayoutParams(0,-2,1f)); card.addView(line)
+                if(item.status==DownloadManager.STATUS_RUNNING||item.status==DownloadManager.STATUS_PAUSED) {
+                    card.addView(ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100; progress=percent; progressTintList=android.content.res.ColorStateList.valueOf(fg) },LinearLayout.LayoutParams(-1,dp(4)).apply { topMargin=dp(12) })
                 }
-                val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(0, dp(10), 0, 0) }
-                fun action(label: String, run: () -> Unit) { controls.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); setPadding(dp(12), dp(8), dp(12), dp(8)); background = rippleSurface(surfaceChip(), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(7) }) }
-                action("Open") { try { val uri = manager.getUriForDownloadedFile(id); if (uri != null) startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, contentResolver.getType(uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) else Toast.makeText(this, "File is not ready yet", Toast.LENGTH_SHORT).show() } catch (_: Exception) { Toast.makeText(this, "No app can open this file", Toast.LENGTH_SHORT).show() } }
-                action("Remove") { manager.remove(id); dialog.dismiss(); downloadsDialog() }
-                card.addView(controls)
-                list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+                val actions=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.END; setPadding(0,dp(10),0,0) }
+                fun action(name:String,run:()->Unit) { actions.addView(TextView(this).apply { text=name; textSize=10f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg); background=rippleSurface(surfaceChip(),999f); setPadding(dp(13),dp(8),dp(13),dp(8)); setOnClickListener { run() } },LinearLayout.LayoutParams(-2,-2).apply { marginStart=dp(7) }) }
+                action("Open") {
+                    try { val uri=manager.getUriForDownloadedFile(item.id); if(uri!=null) startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,contentResolver.getType(uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) else Toast.makeText(this,"File is not ready yet",Toast.LENGTH_SHORT).show() }
+                    catch(_:Exception){ Toast.makeText(this,"No app can open this file",Toast.LENGTH_SHORT).show() }
+                }
+                action("Remove") { manager.remove(item.id); dialog.dismiss(); downloadsDialog() }
+                card.addView(actions)
+                list.addView(card,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(9) })
             }
         }
-        if (count == 0) {
-            val empty = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(24), dp(55), dp(24), dp(55)); background = rounded(surfaceCard(), 26f) }
-            empty.addView(TextView(this).apply { text = "↓"; textSize = 42f; setTextColor(fg); gravity = Gravity.CENTER })
-            empty.addView(TextView(this).apply { text = "Nothing downloaded yet"; textSize = 17f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(6)) })
-            empty.addView(TextView(this).apply { text = "Files you download from websites will appear here."; textSize = 11f; setTextColor(muted); gravity = Gravity.CENTER })
-            list.addView(empty, LinearLayout.LayoutParams(-1, -2))
+        listOf("All","Video","APK","Documents").forEach { filter ->
+            val chip=TextView(this).apply {
+                text=filter; textSize=10f; typeface=Typeface.DEFAULT_BOLD; gravity=Gravity.CENTER
+                setPadding(dp(14),dp(9),dp(14),dp(9))
+                background=rippleSurface(if(filter=="All") surfaceActive() else surfaceRaised(),999f)
+                setTextColor(fg)
+                setOnClickListener { selected=filter; filters.childrenTagAt(0f); filters.getChildAt(filters.indexOfChild(this)).isSelected=true; filters.childrenTagAt(0f); render() }
+            }
+            chip.tag=filter
+            filters.addView(chip,LinearLayout.LayoutParams(-2,-2).apply { marginEnd=dp(7) })
         }
-        scroll.addView(list); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val footer = TextView(this).apply { text = "OPEN SYSTEM DOWNLOADS"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(accent); setPadding(dp(18), dp(16), dp(18), dp(18)); setOnClickListener { try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) { Toast.makeText(this@MainActivity, "Downloads unavailable", Toast.LENGTH_SHORT).show() } } }
-        page.addView(footer); dialog.setContentView(page); dialog.show()
-        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(-1, -1); setGravity(Gravity.CENTER) }
+        fun refreshFilters() {
+            for(i in 0 until filters.childCount) {
+                val v=filters.getChildAt(i) as TextView
+                v.background=rippleSurface(if(v.tag==selected) surfaceActive() else surfaceRaised(),999f)
+            }
+        }
+        for(i in 0 until filters.childCount) filters.getChildAt(i).setOnClickListener {
+            selected=filters.getChildAt(i).tag as String; refreshFilters(); render()
+        }
+        page.addView(filters)
+        page.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        search.addTextChangedListener(object:android.text.TextWatcher{
+            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){render()}
+            override fun afterTextChanged(s:android.text.Editable?){}
+        })
+        render()
+        val footer=TextView(this).apply {
+            text="OPEN SYSTEM DOWNLOADS"; textSize=10f; typeface=Typeface.DEFAULT_BOLD; gravity=Gravity.CENTER
+            setTextColor(fg); setPadding(dp(16),dp(15),dp(16),dp(17))
+            setOnClickListener { try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch(_:Exception){ Toast.makeText(this@MainActivity,"Downloads unavailable",Toast.LENGTH_SHORT).show() } }
+        }
+        page.addView(footer)
+        dialog.setContentView(page); dialog.show()
+        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(-1,-1); setGravity(Gravity.CENTER) }
     }
 
     private fun bookmark() {
