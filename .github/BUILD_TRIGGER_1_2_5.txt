@@ -1,0 +1,1 @@
+Build request for EZ Browser 1.2.5 (versionCode 8). This file only triggers the existing GitHub Actions APK workflow.
