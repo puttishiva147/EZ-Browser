@@ -751,6 +751,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         search.addView(label("⌕", 27f, foreground), LinearLayout.LayoutParams(dp(38), dp(48)))
         search.addView(label("Search or enter URL", 14f, secondary), LinearLayout.LayoutParams(0, -2, 1f))
         search.addView(label("↗", 20f, foreground))
+        search.removeAllViews()
+        search.addView(label("Search or enter URL", 14f, secondary), LinearLayout.LayoutParams(0, dp(48), 1f))
+        search.addView(label("↗", 20f, foreground))
         body.addView(search, LinearLayout.LayoutParams(-1, dp(50)).apply {
             bottomMargin = dp(24)
         })
@@ -1009,18 +1012,18 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(12)); background = rippleSurface(if (index == current) surfaceActive() else surfaceCard(), 22f); isClickable = true; isFocusable = true }
             val topLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             topLine.addView(TextView(this).apply { text = if (tabPrivate[index]) "PRIVATE · LIMITED" else "TAB ${index + 1}"; textSize = 9f; letterSpacing = 1f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (tabPrivate[index]) muted else fg) }, LinearLayout.LayoutParams(0, -2, 1f))
-            topLine.addView(TextView(this).apply { text = if (locked) "● LOCKED" else if (index == current) "● ACTIVE" else "○ OPEN"; textSize = 9f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (locked || index == current) fg else muted) })
+            topLine.addView(TextView(this).apply { text = if (index == current) "● ACTIVE" else "○ OPEN"; textSize = 9f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (index == current) fg else muted) })
             card.addView(topLine)
             card.addView(TextView(this).apply { text = web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); maxLines = 2; setPadding(0, dp(9), 0, dp(4)) })
             card.addView(TextView(this).apply { text = web.url ?: "Start page"; textSize = 10f; setTextColor(muted); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
             val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, 0) }
             fun action(label: String, run: () -> Unit) { buttons.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(11), dp(9), dp(11), dp(9)); background = rippleSurface(surfaceChip(), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
-            action(if (locked) "Unlock" else "Open") { dialog.dismiss(); switchToTab(index) }
-            action(if (locked) "Lock settings" else "Protect") { dialog.dismiss(); configureTabProtection(index) }
+            action("Open") { dialog.dismiss(); switchToTab(index) }
+            action(if (locked) "Protection settings" else "Protect") { dialog.dismiss(); configureTabProtection(index) }
             action("⋯") {
-                val options = if (locked) arrayOf("Open tab", "Protection settings", "Remove protection", "Close tab") else arrayOf("Open tab", "Protect tab", "Close tab")
+                val options = if (locked) arrayOf("Open tab", "Protection settings", "Close tab") else arrayOf("Open tab", "Protect tab", "Close tab")
                 AlertDialog.Builder(this).setTitle("Tab options").setItems(options) { _, selected ->
-                    if (locked) when (selected) { 0 -> switchToTab(index); 1 -> configureTabProtection(index); 2 -> removeTabProtection(index); 3 -> closeTabAt(index) }
+                    if (locked) when (selected) { 0 -> switchToTab(index); 1 -> configureTabProtection(index); 2 -> closeTabAt(index) }
                     else when (selected) { 0 -> switchToTab(index); 1 -> configureTabProtection(index); 2 -> closeTabAt(index) }
                 }.show()
             }
@@ -1828,6 +1831,48 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             prefs.edit().putStringSet("workspaces", this).apply()
         }
 
+    private fun branchAvatar(name: String): Pair<Int, String> {
+        val marks = listOf("✦", "◆", "◈", "⬡", "✧", "●", "▲", "✿", "⬢", "◉", "✺", "⌘")
+        val colors = listOf("#6657A6", "#286B78", "#A45B42", "#536D45", "#8A4F78", "#52618F", "#8B713A", "#3F7770")
+        val hash = name.lowercase().hashCode().let { if (it == Int.MIN_VALUE) 0 else kotlin.math.abs(it) }
+        return Color.parseColor(colors[hash % colors.size]) to marks[(hash / colors.size) % marks.size]
+    }
+
+    private fun lockManagementPage() {
+        val dialog = android.app.Dialog(this)
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(14), dp(14), dp(12)) }
+        header.addView(TextView(this).apply { text = "‹"; textSize = 30f; setTextColor(fg); gravity = Gravity.CENTER; setOnClickListener { dialog.dismiss(); settingsDialog() } }, LinearLayout.LayoutParams(dp(42), dp(44)))
+        header.addView(TextView(this).apply { text = "Lock management"; textSize = 21f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) }, LinearLayout.LayoutParams(0, -2, 1f))
+        page.addView(header)
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(24)) }
+        fun section(title: String) { list.addView(TextView(this).apply { text = title.uppercase(); textSize = 10f; letterSpacing = 1f; typeface = Typeface.DEFAULT_BOLD; setTextColor(muted); setPadding(dp(4), dp(16), 0, dp(8)) }) }
+        fun entry(label: String, detail: String, run: () -> Unit) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(14)); background = rippleSurface(surfaceCard(), 18f); isClickable = true; setOnClickListener { run() } }
+            row.addView(TextView(this).apply { text = label; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
+            row.addView(TextView(this).apply { text = detail; textSize = 10f; setTextColor(muted); setPadding(0, dp(4), 0, 0) })
+            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+        section("Branches")
+        workspaceNames().sorted().forEach { name ->
+            if (branchGuard.isProtected("branch:" + name)) entry(name, "Protected branch · select to remove lock") { removeBranchProtection(name); dialog.dismiss() }
+        }
+        section("Tabs")
+        tabs.indices.forEach { index ->
+            if (branchGuard.isProtected("tab:" + tabGuardIds[index])) {
+                val label = tabs[index].title?.takeIf { it.isNotBlank() } ?: "Tab ${index + 1}"
+                entry(label, "Protected tab · select to remove lock") { removeTabProtection(index); dialog.dismiss() }
+            }
+        }
+        if ((0 until list.childCount).count { list.getChildAt(it) is LinearLayout } == 0) {
+            list.addView(TextView(this).apply { text = "No protected branches or tabs."; textSize = 13f; setTextColor(muted); setPadding(dp(12), dp(20), dp(12), dp(20)) })
+        }
+        scroll.addView(list); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        dialog.setContentView(page); dialog.show()
+        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(-1, -1); setGravity(Gravity.CENTER) }
+    }
+
     private fun workspaceDialog() {
         val multiProfileAvailable = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
         val dialog = android.app.Dialog(this)
@@ -1849,12 +1894,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(15), dp(16), dp(13)); background = rounded(if (active) surfaceActive() else surfaceCard(), 23f) }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             row.addView(FrameLayout(this).apply {
-                background = rounded(surfaceIcon(), 999f)
-                addView(TextView(this@MainActivity).apply { text = if (name.equals("Work", true)) "▣" else "◉"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(fg) }, FrameLayout.LayoutParams(-1, -1))
+                val avatar = branchAvatar(name)
+                background = rounded(avatar.first, 999f)
+                addView(TextView(this@MainActivity).apply { text = avatar.second; textSize = 19f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }, FrameLayout.LayoutParams(-1, -1))
             }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(TextView(this).apply { text = name; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
-            labels.addView(TextView(this).apply { text = when { active -> "Currently active"; locked -> "Protected · authentication required"; else -> "Separate website sessions" }; textSize = 10f; setTextColor(muted); setPadding(0, dp(3), 0, 0) })
+            labels.addView(TextView(this).apply { text = when { active -> "Currently active"; else -> "Separate website sessions" }; textSize = 10f; setTextColor(muted); setPadding(0, dp(3), 0, 0) })
             row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(TextView(this).apply { text = if (locked) "🔒" else "›"; textSize = 20f; setTextColor(if (locked) fg else muted) })
             card.addView(row)
@@ -1862,7 +1908,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             fun action(label: String, run: () -> Unit) { controls.addView(TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); gravity = Gravity.CENTER; setPadding(dp(12), dp(9), dp(12), dp(9)); background = rippleSurface(surfaceChip(), 999f); setOnClickListener { run() } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
             action(if (active) "Active" else "Open") { dialog.dismiss(); switchWorkspace(name) }
             action(if (locked) "Protection" else "Lock branch") { dialog.dismiss(); configureBranchProtection(name) }
-            if (locked) action("Remove lock") { dialog.dismiss(); removeBranchProtection(name) }
             card.addView(controls)
             list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(11) })
         }
@@ -2118,6 +2163,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
         val privacy = group("Privacy & data", "Review stored browsing data and privacy options.")
         row(privacy, "History lock", "Protect browsing history with an EZ Browser PIN", if (branchGuard.isProtected("history")) "On" else "Off") { dialog.dismiss(); manageHistoryProtection() }
+        row(privacy, "Lock management", "Choose a branch or tab to remove its PIN lock", "Manage") { dialog.dismiss(); lockManagementPage() }
         row(privacy, "Privacy centre", "Clear history, cookies and cache", "Open") { dialog.dismiss(); privacyDialog() }
         row(privacy, "Downloads", "View downloaded files and status", "Open") { dialog.dismiss(); downloadsDialog() }
         row(privacy, "Permissions", "Manage camera and microphone access for EZ Browser", "Manage") {
