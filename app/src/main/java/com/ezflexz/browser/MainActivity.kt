@@ -281,8 +281,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         page.addView(TextView(this).apply { text = "EZ Browser"; textSize = 25f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) })
         page.addView(TextView(this).apply { text = "CHOOSE YOUR BROWSING SPACE"; textSize = 9f; letterSpacing = 1.3f; setTextColor(Color.GRAY); setPadding(0, dp(3), 0, dp(20)) })
         page.addView(TextView(this).apply { text = "2. SELECT BRANCH"; textSize = 10f; letterSpacing = 1.1f; setTextColor(Color.GRAY); setPadding(0, dp(16), 0, dp(8)) })
-        val branchRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        page.addView(ScrollView(this).apply { addView(branchRows) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        val branchRows = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP or Gravity.START
+        }
+        val branchScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            setPadding(0, dp(10), 0, dp(10))
+            addView(branchRows, HorizontalScrollView.LayoutParams(-2, -2))
+        }
+        page.addView(branchScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, 0) }
         val add = TextView(this).apply { text = "+ NEW BRANCH"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; background = rounded(Color.parseColor("#242424"), 15f); setPadding(dp(12), dp(15), dp(12), dp(15)) }
         val go = TextView(this).apply { text = "CONTINUE"; textSize = 10f; setTextColor(Color.BLACK); gravity = Gravity.CENTER; background = rounded(Color.WHITE, 15f); setPadding(dp(12), dp(15), dp(12), dp(15)) }
@@ -299,12 +308,22 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             names.forEach { branch ->
                 val meta = branchMeta(chosenProfile, branch)
                 val selected = branch == chosenBranch
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(12), dp(10), dp(12), dp(10))
-                    background = rounded(if (selected) Color.parseColor("#343434") else Color.parseColor("#171717"), 16f)
-                    isClickable = true; isFocusable = true
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = meta.optString("name", branch) + if (selected) ", selected" else ""
                     setOnClickListener { chosenBranch = branch; renderBranches() }
+                }
+                val avatarFrame = FrameLayout(this).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.TRANSPARENT)
+                        if (selected) setStroke(dp(3), Color.WHITE)
+                        else setStroke(dp(1), Color.parseColor("#454545"))
+                    }
+                    setPadding(dp(4), dp(4), dp(4), dp(4))
                 }
                 val avatar = ImageView(this).apply {
                     val photo = meta.optString("photo")
@@ -318,21 +337,41 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     background = rounded(Color.parseColor("#292929"), 999f)
                     clipToOutline = true
+                    contentDescription = meta.optString("name", branch) + " profile"
+                    setOnClickListener { chosenBranch = branch; renderBranches() }
                 }
-                row.addView(avatar, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
-                avatar.contentDescription = "Change " + meta.optString("name", branch) + " profile photo"
-                avatar.setOnClickListener { showEditBranchProfile(chosenProfile, branch); renderBranches() }
-                val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                labels.addView(TextView(this).apply { text = meta.optString("name", branch); textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) })
-                labels.addView(TextView(this).apply { text = meta.optString("bio").ifBlank { if (branch == "Personal") "Personal browsing space" else "Branch · separate browsing space" }; textSize = 10f; setTextColor(Color.GRAY); maxLines = 2 })
-                row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-                row.addView(TextView(this).apply {
-                    text = "✎"; textSize = 17f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER
-                    minWidth = dp(38); contentDescription = "Edit branch profile"
+                avatarFrame.addView(avatar, FrameLayout.LayoutParams(dp(68), dp(68), Gravity.CENTER))
+                if (selected) {
+                    val selectedMark = TextView(this).apply {
+                        text = "✓"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.BLACK); gravity = Gravity.CENTER
+                        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }
+                    }
+                    avatarFrame.addView(selectedMark, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.BOTTOM or Gravity.END))
+                }
+                val edit = TextView(this).apply {
+                    text = "✎"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#303030")); setStroke(dp(1), Color.BLACK) }
+                    contentDescription = "Edit " + meta.optString("name", branch) + " profile"
                     setOnClickListener { showEditBranchProfile(chosenProfile, branch); renderBranches() }
+                }
+                avatarFrame.addView(edit, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.TOP or Gravity.END))
+                tile.addView(avatarFrame, LinearLayout.LayoutParams(dp(82), dp(82)))
+                val label = TextView(this).apply {
+                    text = meta.optString("name", branch)
+                    textSize = 11f
+                    setTextColor(if (selected) Color.WHITE else Color.LTGRAY)
+                    typeface = Typeface.create(if (selected) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    includeFontPadding = false
+                    setPadding(0, dp(8), 0, 0)
+                }
+                tile.addView(label, LinearLayout.LayoutParams(dp(82), dp(34)))
+                branchRows.addView(tile, LinearLayout.LayoutParams(dp(94), -2).apply {
+                    marginEnd = dp(8)
                 })
-                row.addView(TextView(this).apply { text = if (selected) "✓" else "›"; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER })
-                branchRows.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             }
         }
 
