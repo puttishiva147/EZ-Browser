@@ -811,7 +811,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     setOnLongClickListener {
                         val clip=android.content.ClipData.newPlainText("tab-index",index.toString())
                         if(Build.VERSION.SDK_INT>=24) startDragAndDrop(clip,View.DragShadowBuilder(this),index,0)
-                        else @Suppress("DEPRECATION") startDrag(clip,View.DragShadowBuilder(this),index,0)
+                        else {
+                            @Suppress("DEPRECATION")
+                            startDrag(clip,View.DragShadowBuilder(this),index,0)
+                        }
                         true
                     }
                 }
@@ -1495,6 +1498,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             return
         }
         host.removeAllViews()
+        tabs.forEach { runCatching { it.onPause() } }
         profileTabStates[activeProfileId] = ProfileTabs(tabs.toList(),tabPrivate.toList(),tabHome.toList(),tabGuardIds.toList(),current)
         tabs.clear(); tabPrivate.clear(); tabHome.clear(); tabGuardIds.clear()
         activeProfileId=id; profileStore.setActive(id)
@@ -1509,6 +1513,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         profileTabStates.remove(id)?.let { state ->
             tabs.addAll(state.tabs); tabPrivate.addAll(state.privateTabs); tabHome.addAll(state.homeTabs); tabGuardIds.addAll(state.guardIds)
             current=state.current.coerceIn(0,(tabs.size-1).coerceAtLeast(0))
+            tabs.forEach { runCatching { it.onResume() } }
         } ?: run { current=0 }
         splitMode=false
         if(tabs.isEmpty()) addTab("ezflexz://home") else showActive()
