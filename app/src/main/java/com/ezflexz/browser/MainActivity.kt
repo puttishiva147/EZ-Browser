@@ -162,7 +162,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ezflexzWebsiteUrl))) }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22) })
         page.addView(TextView(this).apply {
-            text = "Version " + BuildConfig.VERSION_NAME; textSize = 11f; setTextColor(muted)
+            text = "Version 1.2.0"; textSize = 11f; setTextColor(muted)
             setPadding(0, dp(8), 0, dp(18))
         })
         page.addView(TextView(this).apply {
