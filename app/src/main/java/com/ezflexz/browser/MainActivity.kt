@@ -76,6 +76,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var backCallback: OnBackInvokedCallback? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingWebPermission: PermissionRequest? = null
+    private var fullscreenCustomView: View? = null
+    private var fullscreenCustomViewCallback: WebChromeClient.CustomViewCallback? = null
     private val fileChooserRequestCode = 502
     private val webPermissionRequestCode = 501
 
@@ -496,6 +498,43 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
         web.webChromeClient = object : WebChromeClient() {
+            override fun onShowCustomView(view: View?, callback: WebChromeClient.CustomViewCallback?) {
+                if (view == null) { callback?.onCustomViewHidden(); return }
+                if (fullscreenCustomView != null) { callback?.onCustomViewHidden(); return }
+                fullscreenCustomView = view
+                fullscreenCustomViewCallback = callback
+                (view.parent as? ViewGroup)?.removeView(view)
+                setChromeVisible(false)
+                root.visibility = View.GONE
+                window.decorView.systemUiVisibility = (
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                )
+                setContentView(view, ViewGroup.LayoutParams(-1, -1))
+            }
+
+            override fun onHideCustomView() {
+                val custom = fullscreenCustomView ?: return
+                fullscreenCustomView = null
+                setContentView(root)
+                root.visibility = View.VISIBLE
+                (custom.parent as? ViewGroup)?.removeView(custom)
+                fullscreenCustomViewCallback?.onCustomViewHidden()
+                fullscreenCustomViewCallback = null
+                window.decorView.systemUiVisibility = if (isDark) 0 else
+                    (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    window.setDecorFitsSystemWindows(false)
+                    window.insetsController?.show(WindowInsets.Type.systemBars())
+                }
+                setChromeVisible(true)
+                root.requestApplyInsets()
+            }
+
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 pageProgress = newProgress
                 if (view == active()) progressBar.progress = newProgress
@@ -2247,6 +2286,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun handleSystemBack() {
+        if (fullscreenCustomView != null) { (active()?.webChromeClient as? WebChromeClient)?.onHideCustomView(); return }
         val web = active()
         when {
             web?.canGoBack() == true -> web.goBack()
