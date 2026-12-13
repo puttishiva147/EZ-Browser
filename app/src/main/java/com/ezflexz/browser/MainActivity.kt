@@ -183,7 +183,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setOnClickListener { setChromeVisible(false) }
         }
         brand.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
-        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(if(activeWorkspace.equals("Work", true)) Color.parseColor("#35D0BA") else Color.parseColor("#7DB2FF")); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(11),dp(8),dp(11),dp(8)); background=rounded(surfaceToolbar(),999f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
+        brand.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(muted); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(11),dp(8),dp(11),dp(8)); background=rounded(surfaceToolbar(),999f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
         val bar=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
             setPadding(dp(10),0,dp(6),0); background=rounded(surfaceToolbar(),15f)
@@ -1482,7 +1482,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             row.addView(FrameLayout(this).apply {
                 background = rounded(if (name.equals("Work", true)) Color.parseColor("#23443F") else surfaceIcon(), 999f)
-                addView(TextView(this@MainActivity).apply { text = if (name.equals("Work", true)) "▣" else "◉"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(if (name.equals("Work", true)) Color.parseColor("#72D6B4") else accent) }, FrameLayout.LayoutParams(-1, -1))
+                addView(TextView(this@MainActivity).apply { text = if (name.equals("Work", true)) "▣" else "◉"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(fg) }, FrameLayout.LayoutParams(-1, -1))
             }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(TextView(this).apply { text = name; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
