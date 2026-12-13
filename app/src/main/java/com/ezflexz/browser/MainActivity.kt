@@ -232,7 +232,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             insets
         }
         top = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(14),dp(6),dp(14),dp(5)); setBackgroundColor(background()) }
-        val brandHeader = LinearLayout(this).apply {
+        brandHeader = LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
             setPadding(2, 2, 2, 5)
         }
@@ -340,16 +340,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             val iconHolder=FrameLayout(this).apply {
-                background=rounded(if(t=="Home") Color.parseColor("#333333") else Color.parseColor("#242424"),999f)
-                elevation=dp(2).toFloat()
+                background=rounded(if(t=="Home") Color.parseColor("#3A3A3A") else Color.parseColor("#252525"),999f)
+                elevation=dp(3).toFloat()
+                addView(BrowserNavGlyph(this@MainActivity, t), FrameLayout.LayoutParams(dp(23), dp(23), Gravity.CENTER))
             }
-            iconHolder.addView(ImageView(this).apply {
-                setImageResource(iconRes)
-                imageTintList = android.content.res.ColorStateList.valueOf(if (t == "Home") accent else textColor())
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                scaleType=ImageView.ScaleType.CENTER_INSIDE
-            },FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER))
-            v.addView(iconHolder,LinearLayout.LayoutParams(dp(38),dp(34)))
+            v.addView(iconHolder,LinearLayout.LayoutParams(dp(40),dp(36)))
             v.addView(TextView(this).apply {
                 text=if(t=="Tabs") "Tabs " + tabs.size else t
                 textSize=8.5f; gravity=Gravity.CENTER
@@ -368,6 +363,28 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         nav("⋯","Menu"){menu()}
         root.addView(bottom, LinearLayout.LayoutParams(-1, -2).apply { leftMargin=dp(14); rightMargin=dp(14); bottomMargin=dp(12); topMargin=dp(5) });setContentView(root)
         top.setOnClickListener { setChromeVisible(true, userInitiated = true) }
+    }
+
+    private inner class BrowserNavGlyph(context: Context, private val action: String) : View(context) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE; style = Paint.Style.STROKE
+            strokeWidth = dp(1.8).toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        }
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val u = minOf(width, height).toFloat() / 24f
+            canvas.save(); canvas.translate(width/2f-12f*u, height/2f-12f*u); canvas.scale(u,u)
+            when(action) {
+                "Back" -> { canvas.drawLine(14f,5f,7f,12f,p); canvas.drawLine(7f,12f,14f,19f,p); canvas.drawLine(7f,12f,21f,12f,p) }
+                "Forward" -> { canvas.drawLine(10f,5f,17f,12f,p); canvas.drawLine(17f,12f,10f,19f,p); canvas.drawLine(3f,12f,17f,12f,p) }
+                "Home" -> { val q=android.graphics.Path().apply { moveTo(3f,11f); lineTo(12f,3.5f); lineTo(21f,11f); lineTo(19f,11f); lineTo(19f,20f); lineTo(14f,20f); lineTo(14f,14f); lineTo(10f,14f); lineTo(10f,20f); lineTo(5f,20f); lineTo(5f,11f); close() }; canvas.drawPath(q,p) }
+                "New tab" -> { canvas.drawRoundRect(4f,4f,20f,20f,5f,5f,p); canvas.drawLine(12f,8f,12f,16f,p); canvas.drawLine(8f,12f,16f,12f,p) }
+                "Tabs" -> { canvas.drawRoundRect(5f,3f,19f,17f,3f,3f,p); canvas.drawRoundRect(3f,7f,17f,21f,3f,3f,p) }
+                "Side panel" -> { canvas.drawRoundRect(3f,3f,21f,21f,3f,3f,p); canvas.drawLine(9f,4f,9f,20f,p); canvas.drawLine(13f,8f,18f,8f,p); canvas.drawLine(13f,12f,18f,12f,p); canvas.drawLine(13f,16f,17f,16f,p) }
+                else -> { canvas.drawCircle(5f,12f,1.3f,p); canvas.drawCircle(12f,12f,1.3f,p); canvas.drawCircle(19f,12f,1.3f,p) }
+            }
+            canvas.restore()
+        }
     }
 
     private fun attachChromeReveal() {
@@ -795,8 +812,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         private val speed=FloatArray(count) { i -> 0.004f + (i%6)*0.00115f }
         private val phase=FloatArray(count) { i -> i*0.83f }
         private val shades=intArrayOf(
-            Color.rgb(68,75,92), Color.rgb(83,87,111),
-            Color.rgb(55,61,76), Color.rgb(68,65,99)
+            Color.rgb(82,82,82), Color.rgb(104,104,104),
+            Color.rgb(62,62,62), Color.rgb(90,90,90)
         )
         private var attached=false
         private val start=SystemClock.uptimeMillis()
