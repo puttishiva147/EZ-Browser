@@ -77,10 +77,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var backCallback: OnBackInvokedCallback? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingWebPermission: PermissionRequest? = null
+    private var pendingGeoOrigin: String? = null
+    private var pendingGeoCallback: GeolocationPermissions.Callback? = null
     private var fullscreenCustomView: View? = null
     private var fullscreenCustomViewCallback: WebChromeClient.CustomViewCallback? = null
     private val fileChooserRequestCode = 502
     private val webPermissionRequestCode = 501
+    private val geoPermissionRequestCode = 503
 
     private fun background(): Int = if (isDark) Color.BLACK else Color.parseColor("#F7F7F7")
     private fun panel(): Int = if (isDark) Color.parseColor("#111111") else Color.WHITE
@@ -723,6 +726,35 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             override fun onPermissionRequestCanceled(request: PermissionRequest?) {
                 if (pendingWebPermission == request) pendingWebPermission = null
             }
+            override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) {
+                runOnUiThread {
+                    if (origin.isNullOrBlank() || callback == null) return@runOnUiThread
+                    pendingGeoOrigin = origin
+                    pendingGeoCallback = callback
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Location permission")
+                        .setMessage("$origin wants to access your device location. Share it only with websites you trust.")
+                        .setPositiveButton("Continue") { _, _ ->
+                            val fine = Manifest.permission.ACCESS_FINE_LOCATION
+                            val coarse = Manifest.permission.ACCESS_COARSE_LOCATION
+                            if (checkSelfPermission(fine) == PackageManager.PERMISSION_GRANTED ||
+                                checkSelfPermission(coarse) == PackageManager.PERMISSION_GRANTED) {
+                                pendingGeoCallback?.invoke(origin, true, false)
+                                pendingGeoCallback = null; pendingGeoOrigin = null
+                            } else {
+                                requestPermissions(arrayOf(fine, coarse), geoPermissionRequestCode)
+                            }
+                        }
+                        .setNegativeButton("Deny") { _, _ ->
+                            pendingGeoCallback?.invoke(origin, false, false)
+                            pendingGeoCallback = null; pendingGeoOrigin = null
+                        }
+                        .setOnCancelListener {
+                            pendingGeoCallback?.invoke(origin, false, false)
+                            pendingGeoCallback = null; pendingGeoOrigin = null
+                        }.show()
+                }
+            }
         }
         web.setDownloadListener { downloadUrl, userAgent, disposition, mime, _ ->
             try {
@@ -776,6 +808,16 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             pendingWebPermission = null
             val allGranted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
             if (allGranted) request.grant(request.resources) else request.deny()
+        } else if (requestCode == geoPermissionRequestCode) {
+            val origin = pendingGeoOrigin
+            val callback = pendingGeoCallback
+            pendingGeoOrigin = null; pendingGeoCallback = null
+            val granted = permissions.indices.any { index ->
+                (permissions[index] == Manifest.permission.ACCESS_FINE_LOCATION ||
+                    permissions[index] == Manifest.permission.ACCESS_COARSE_LOCATION) &&
+                    grantResults.getOrNull(index) == PackageManager.PERMISSION_GRANTED
+            }
+            if (origin != null && callback != null) callback.invoke(origin, granted, false)
         }
     }
 
