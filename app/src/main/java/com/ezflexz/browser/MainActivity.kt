@@ -32,14 +32,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     // Semantic theme tokens: all native browser surfaces derive from one light/dark palette.
     private val fg: Int get() = if (::prefs.isInitialized && !isDark) Color.parseColor("#172033") else Color.parseColor("#F4F7FF")
     private val muted: Int get() = if (::prefs.isInitialized && !isDark) Color.parseColor("#68758A") else Color.parseColor("#A9B6D3")
-    private fun surfaceCard(): Int = if (isDark) surfaceCard() else Color.WHITE
-    private fun surfaceRaised(): Int = if (isDark) surfaceRaised() else Color.parseColor("#FFFFFF")
-    private fun surfaceChip(): Int = if (isDark) surfaceChip() else Color.parseColor("#E8EDF5")
-    private fun surfaceIcon(): Int = if (isDark) surfaceIcon() else Color.parseColor("#E8EFFA")
-    private fun surfaceHeader(): Int = if (isDark) surfaceHeader() else Color.parseColor("#FFFFFF")
-    private fun surfaceToolbar(): Int = if (isDark) surfaceToolbar() else Color.parseColor("#FFFFFF")
-    private fun surfaceSubtle(): Int = if (isDark) surfaceSubtle() else Color.parseColor("#EEF2F8")
-    private fun surfaceActive(): Int = if (isDark) surfaceActive() else Color.parseColor("#DCE9FC")
+    private fun surfaceCard(): Int = if (isDark) Color.parseColor("#111D30") else Color.WHITE
+    private fun surfaceRaised(): Int = if (isDark) Color.parseColor("#172238") else Color.parseColor("#FFFFFF")
+    private fun surfaceChip(): Int = if (isDark) Color.parseColor("#263B5B") else Color.parseColor("#E8EDF5")
+    private fun surfaceIcon(): Int = if (isDark) Color.parseColor("#263B67") else Color.parseColor("#E8EFFA")
+    private fun surfaceHeader(): Int = if (isDark) Color.parseColor("#0B1222") else Color.parseColor("#FFFFFF")
+    private fun surfaceToolbar(): Int = if (isDark) Color.parseColor("#111827") else Color.parseColor("#FFFFFF")
+    private fun surfaceSubtle(): Int = if (isDark) Color.parseColor("#1B2B46") else Color.parseColor("#EEF2F8")
+    private fun surfaceActive(): Int = if (isDark) Color.parseColor("#1D3558") else Color.parseColor("#DCE9FC")
     private lateinit var address: EditText
     private lateinit var host: FrameLayout
     private lateinit var prefs: android.content.SharedPreferences
