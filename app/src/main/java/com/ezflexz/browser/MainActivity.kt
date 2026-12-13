@@ -58,6 +58,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     // Preserve the owning branch for every tab; branch locks must cover existing tabs too.
     private val tabWorkspaces = mutableListOf<String>()
     private lateinit var branchGuard: BranchGuardStore
+    private val securityExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val securityHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var current = 0
     private var pageProgress = 0
     private var homePage = "https://www.google.com"
@@ -172,9 +174,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             background = rounded(surfaceSubtle(), 999f)
             elevation = dp(5).toFloat()
         }
-        brandRow.addView(logo,LinearLayout.LayoutParams(dp(36),dp(36)))
+        brandRow.addView(logo,LinearLayout.LayoutParams(dp(44),dp(44)))
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(11),0,0,0) }
-        titleText=TextView(this).apply { text="EZ Browser"; textSize=14f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
+        titleText=TextView(this).apply { text="EZ Browser"; textSize=17f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
         info.addView(titleText)
         info.addView(TextView(this).apply { text="FAST  ·  PRIVATE  ·  YOUR WEB"; textSize=9f; setTextColor(muted); letterSpacing=.1f })
         brandRow.addView(info,LinearLayout.LayoutParams(0,-2,1f))
@@ -237,58 +239,45 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(dp(7),dp(3),dp(7),dp(3)); background=rounded(if (isDark) Color.parseColor("#171717") else Color.WHITE,999f); elevation=dp(22).toFloat(); clipToOutline=true
+            setPadding(dp(5),dp(5),dp(5),dp(5)); background=rounded(if (isDark) Color.parseColor("#191B20") else Color.WHITE,999f); elevation=dp(24).toFloat(); clipToOutline=true
         }
         fun nav(g:String,t:String,fn:()->Unit) {
-            val iconRes = when (t) {
-                "Back" -> R.drawable.ic_back
-                "Forward" -> R.drawable.ic_forward
-                "Home" -> R.drawable.ic_home
-                "New tab" -> R.drawable.ic_add
-                "Tabs" -> R.drawable.ic_tabs
-                "Side panel" -> R.drawable.ic_side_panel
-                else -> R.drawable.ic_menu
+            val iconRes=when(t) {
+                "Back"->R.drawable.ic_back; "Forward"->R.drawable.ic_forward
+                "Home"->R.drawable.ic_home; "New tab"->R.drawable.ic_add
+                "Tabs"->R.drawable.ic_tabs; "Side panel"->R.drawable.ic_side_panel
+                else->R.drawable.ic_menu
             }
-            val v=LinearLayout(this).apply {
-                orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER
-                minimumHeight=dp(58); minimumWidth=dp(42); setPadding(dp(1),dp(4),dp(1),dp(4))
-                isClickable=true; isFocusable=true
-                contentDescription=t
+            val selected=t=="Home" && tabHome.getOrNull(current)==true
+            val v=FrameLayout(this).apply {
+                minimumHeight=dp(46); minimumWidth=dp(40); isClickable=true; isFocusable=true
+                contentDescription=if(t=="Tabs") "Tabs, ${tabs.size}" else t
                 background=rounded(Color.TRANSPARENT,999f)
                 setOnClickListener {
-                    if (prefs.getBoolean("haptics", true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
-                    animate().scaleX(.93f).scaleY(.93f).setDuration(65).withEndAction {
-                        animate().scaleX(1f).scaleY(1f).setDuration(105).start()
-                    }.start()
+                    if(prefs.getBoolean("haptics",true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                    animate().scaleX(.92f).scaleY(.92f).setDuration(55).withEndAction { animate().scaleX(1f).scaleY(1f).setDuration(100).start() }.start()
                     fn()
                 }
             }
-            val iconHolder=FrameLayout(this).apply {
-                background=rounded(if(t=="Home") surfaceIcon() else Color.TRANSPARENT,999f)
-                elevation=dp(2).toFloat()
+            val holder=FrameLayout(this).apply {
+                background=rounded(if(selected) surfaceActive() else Color.TRANSPARENT,999f)
+                elevation=if(selected) dp(3).toFloat() else 0f
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(iconRes)
+                    imageTintList=android.content.res.ColorStateList.valueOf(if(selected) fg else muted)
+                    scaleType=ImageView.ScaleType.CENTER_INSIDE
+                    importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },FrameLayout.LayoutParams(dp(22),dp(22),Gravity.CENTER))
             }
-            iconHolder.addView(ImageView(this).apply {
-                setImageResource(iconRes)
-                imageTintList = android.content.res.ColorStateList.valueOf(if (t == "Home") (if (isDark) Color.BLACK else Color.WHITE) else textColor())
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                scaleType=ImageView.ScaleType.CENTER_INSIDE
-            },FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER))
-            v.addView(iconHolder,LinearLayout.LayoutParams(dp(38),dp(34)))
-            v.addView(TextView(this).apply {
-                text=if(t=="Tabs") "Tabs " + tabs.size else t
-                textSize=8.5f; gravity=Gravity.CENTER
-                setTextColor(if(t=="Home") (if (isDark) Color.BLACK else Color.WHITE) else muted)
-                maxLines=1; includeFontPadding=false
-                importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(-1,dp(17)))
-            v.tag = t
+            v.addView(holder,FrameLayout.LayoutParams(dp(42),dp(42),Gravity.CENTER))
+            v.tag=t
             v.setOnLongClickListener { dragged ->
-                val clip = ClipData.newPlainText("EZ Browser navigation item", t)
-                if (Build.VERSION.SDK_INT >= 24) dragged.startDragAndDrop(clip, View.DragShadowBuilder(dragged), t, 0) else @Suppress("DEPRECATION") dragged.startDrag(clip, View.DragShadowBuilder(dragged), t, 0)
-                Toast.makeText(this, "Drag to another button to move it", Toast.LENGTH_SHORT).show()
-                true
+                val clip=ClipData.newPlainText("EZ Browser navigation item",t)
+                if(Build.VERSION.SDK_INT>=24) dragged.startDragAndDrop(clip,View.DragShadowBuilder(dragged),t,0)
+                else @Suppress("DEPRECATION") dragged.startDrag(clip,View.DragShadowBuilder(dragged),t,0)
+                Toast.makeText(this,"Drag to rearrange navigation",Toast.LENGTH_SHORT).show(); true
             }
-            bottom.addView(v,LinearLayout.LayoutParams(0,dp(58),1f))
+            bottom.addView(v,LinearLayout.LayoutParams(0,dp(48),1f))
         }
         nav("‹","Back"){active()?.let{if(it.canGoBack())it.goBack()}}
         nav("›","Forward"){active()?.let{if(it.canGoForward())it.goForward()}}
@@ -321,8 +310,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val navDock = FrameLayout(this).apply {
             setPadding(dp(20), dp(4), dp(20), dp(8)); clipChildren = false; clipToPadding = false
         }
-        navDock.addView(bottom, FrameLayout.LayoutParams(-1, dp(64), Gravity.CENTER))
-        root.addView(navDock, LinearLayout.LayoutParams(-1, dp(76)));setContentView(root)
+        navDock.addView(bottom, FrameLayout.LayoutParams(-1, dp(54), Gravity.CENTER))
+        root.addView(navDock, LinearLayout.LayoutParams(-1, dp(66)));setContentView(root)
         top.setOnClickListener { setChromeVisible(true) }
         host.setOnClickListener { setChromeVisible(true) }
     }
@@ -674,6 +663,22 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         showActive()
     }
 
+    private fun shortcutIcon(name: String, url: String): Int {
+        val key=(name+" "+url).lowercase()
+        return when {
+            "youtube" in key -> R.drawable.brand_youtube
+            "claude" in key -> R.drawable.brand_claude
+            "github" in key -> R.drawable.brand_github
+            "gmail" in key || "mail.google" in key -> R.drawable.brand_gmail
+            "google" in key -> R.drawable.brand_google
+            "chatgpt" in key || "openai" in key -> R.drawable.brand_openai
+            "drive" in key -> R.drawable.brand_drive
+            "vercel" in key -> R.drawable.brand_vercel
+            "netlify" in key -> R.drawable.brand_netlify
+            else -> R.drawable.ic_open_in_new
+        }
+    }
+
     private fun buildNativeHome(): View {
         val foreground = if (isDark) Color.WHITE else Color.BLACK
         val secondary = if (isDark) Color.parseColor("#B8B8B8") else Color.parseColor("#666666")
@@ -703,39 +708,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             rounded(if (isDark) Color.rgb(17,17,17) else Color.WHITE, radius).apply {
                 setStroke(dp(1), if (isDark) Color.rgb(54,54,54) else Color.rgb(220,220,220))
             }
-
-        // Compact identity row; the browser's live address bar remains available above the page.
-        val identity = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val mark = TextView(this).apply {
-            text = "EZ"
-            textSize = 22f
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD_ITALIC)
-            setTextColor(foreground)
-            gravity = Gravity.CENTER
-        }
-        identity.addView(ImageView(this).apply { setImageResource(R.drawable.ic_launcher_foreground); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "EZ Browser" }, LinearLayout.LayoutParams(dp(58), dp(52)))
-        val identityText = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), 0, 0, 0)
-        }
-        identityText.addView(label("EZ Browser", 22f, foreground, true))
-        identityText.addView(label("Fast  ·  Private  ·  Powerful", 11f, secondary))
-        identity.addView(identityText, LinearLayout.LayoutParams(0, -2, 1f))
-        val settings = TextView(this).apply {
-            text = "⚙"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(foreground)
-            background = rippleSurface(if (isDark) Color.rgb(22,22,22) else Color.WHITE, 999f)
-            setPadding(dp(11), dp(8), dp(11), dp(8))
-            contentDescription = "Personalize home screen"
-            setOnClickListener { homePersonalizeDialog() }
-        }
-        identity.addView(settings, LinearLayout.LayoutParams(dp(44), dp(44)))
-        body.addView(identity)
 
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val greeting = when (hour) {
@@ -796,7 +768,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             Dock("Drive", "https://drive.google.com", R.drawable.brand_drive),
             Dock("Add", "", R.drawable.ic_add)
         )
-        links.addAll(readPinnedShortcuts().map { Dock(it.first, it.second, R.drawable.ic_open_in_new) })
+        links.addAll(readPinnedShortcuts().map { Dock(it.first,it.second,shortcutIcon(it.first,it.second)) })
         val dockOrder = (prefs.getString("home_dock_order", "") ?: "").split("|").filter { it.isNotBlank() }
         val orderedLinks = links.sortedBy { item ->
             val at = dockOrder.indexOf(item.name)
@@ -814,7 +786,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
-                setPadding(dp(4), dp(10), dp(4), dp(8))
+                setPadding(dp(3), dp(4), dp(3), dp(4))
                 background = rippleSurface(Color.TRANSPARENT, 999f)
                 contentDescription = item.name
                 setOnClickListener {
@@ -851,27 +823,27 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             val circle = FrameLayout(this).apply {
-                background = glass(999f)
-                elevation = dp(2).toFloat()
+                background = rounded(if(isDark) Color.rgb(24,24,24) else Color.WHITE,999f)
+                elevation = dp(7).toFloat()
                 addView(ImageView(this@MainActivity).apply {
                     setImageResource(item.icon)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     imageTintList = if (item.name == "Add") android.content.res.ColorStateList.valueOf(foreground) else null
                     contentDescription = item.name
-                }, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
+                }, FrameLayout.LayoutParams(dp(27), dp(27), Gravity.CENTER))
             }
-            tile.addView(circle, LinearLayout.LayoutParams(dp(104), dp(104)))
+            tile.addView(circle, LinearLayout.LayoutParams(dp(54), dp(54)))
             tile.addView(label(item.name, 12f, foreground, true).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
-                setPadding(0, dp(8), 0, 0)
+                setPadding(0, dp(5), 0, 0)
             }, LinearLayout.LayoutParams(-1, -2))
             dock.addView(tile, android.widget.GridLayout.LayoutParams(
                 android.widget.GridLayout.spec(index / 3, 1f),
                 android.widget.GridLayout.spec(index % 3, 1f)
             ).apply {
                 width = 0
-                height = dp(142)
+                height = dp(86)
                 setMargins(dp(2), dp(2), dp(2), dp(2))
             })
         }
@@ -1086,40 +1058,112 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     // Every protected tab/branch is authenticated only by its own EZ Browser PIN.
     // Android device credentials and system biometrics are deliberately never invoked here.
+    private fun showEzPinKeypad(title:String, subtitle:String, digits:Int, actionLabel:String,
+                                onSubmit:(String)->Unit, onRecovery:(()->Unit)?=null) {
+        val dialog=android.app.Dialog(this)
+        val page=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL; setPadding(dp(22),dp(22),dp(22),dp(18))
+            background=rounded(surfaceHeader(),28f)
+        }
+        page.addView(TextView(this).apply { text=title; textSize=22f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg) })
+        page.addView(TextView(this).apply { text=subtitle; textSize=11f; setTextColor(muted); setPadding(0,dp(6),0,dp(16)) })
+        val entered=StringBuilder()
+        val display=TextView(this).apply {
+            textSize=25f; letterSpacing=.3f; gravity=Gravity.CENTER; setTextColor(fg)
+            background=rounded(surfaceRaised(),16f); setPadding(dp(10),dp(14),dp(10),dp(14))
+        }
+        fun refresh(){ display.text=(0 until digits).joinToString("   "){i->if(i<entered.length) "●" else "○"} }
+        refresh()
+        page.addView(display,LinearLayout.LayoutParams(-1,dp(56)).apply { bottomMargin=dp(12) })
+        val grid=android.widget.GridLayout(this).apply { columnCount=3; useDefaultMargins=false }
+        fun addKey(label:String,run:()->Unit){
+            val key=TextView(this).apply {
+                text=label; textSize=if(label.length>1) 13f else 22f; gravity=Gravity.CENTER
+                setTextColor(fg); background=rippleSurface(surfaceRaised(),15f)
+                isClickable=true; isFocusable=true; setOnClickListener { run() }
+            }
+            grid.addView(key,android.widget.GridLayout.LayoutParams(
+                android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED,1f),
+                android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED,1f)
+            ).apply { width=0; height=dp(52); setMargins(dp(4),dp(4),dp(4),dp(4)) })
+        }
+        for(n in 1..9) addKey(n.toString()){if(entered.length<digits){entered.append(n);refresh()}}
+        addKey("Clear"){entered.clear();refresh()}
+        addKey("0"){if(entered.length<digits){entered.append('0');refresh()}}
+        addKey("⌫"){if(entered.isNotEmpty()){entered.deleteCharAt(entered.lastIndex);refresh()}}
+        page.addView(grid)
+        val buttons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(0,dp(10),0,0) }
+        buttons.addView(TextView(this).apply {
+            text="Cancel"; textSize=12f; gravity=Gravity.CENTER; setTextColor(muted)
+            setPadding(dp(16),dp(12),dp(16),dp(12)); setOnClickListener { dialog.dismiss() }
+        },LinearLayout.LayoutParams(0,-2,1f))
+        buttons.addView(TextView(this).apply {
+            text=actionLabel; textSize=12f; typeface=Typeface.DEFAULT_BOLD; gravity=Gravity.CENTER
+            setTextColor(if(isDark) Color.BLACK else Color.WHITE)
+            background=rounded(if(isDark) Color.WHITE else Color.BLACK,999f)
+            setPadding(dp(22),dp(12),dp(22),dp(12))
+            setOnClickListener {
+                if(entered.length!=digits) Toast.makeText(this@MainActivity,"Enter all $digits digits",Toast.LENGTH_SHORT).show()
+                else { val value=entered.toString(); entered.clear(); dialog.dismiss(); onSubmit(value) }
+            }
+        })
+        page.addView(buttons)
+        if(onRecovery!=null) page.addView(TextView(this).apply {
+            text="USE RECOVERY CODE"; textSize=10f; gravity=Gravity.CENTER; setTextColor(muted)
+            setPadding(0,dp(12),0,0); setOnClickListener { dialog.dismiss(); onRecovery() }
+        })
+        dialog.setContentView(page); dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout((resources.displayMetrics.widthPixels*.88f).toInt(),-2)
+            setGravity(Gravity.CENTER); setDimAmount(.62f)
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        }
+    }
+
+    private fun <T> runSecurityTask(work:()->T,done:(Result<T>)->Unit){
+        securityExecutor.execute {
+            val result=runCatching(work)
+            securityHandler.post { if(!isFinishing && !isDestroyed) done(result) }
+        }
+    }
+
+    private fun showRecoveryCodeDialog(onRecovered:(String)->Unit){
+        val code=EditText(this).apply {
+            hint="Paste one-time recovery code"
+            inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            setTextColor(fg); setPadding(dp(16),dp(12),dp(16),dp(12)); background=rounded(surfaceRaised(),14f)
+        }
+        AlertDialog.Builder(this).setTitle("Recovery code")
+            .setMessage("Paste the one-time recovery code for this protected item.")
+            .setView(code).setPositiveButton("Continue"){_,_->onRecovered(code.text.toString().trim())}
+            .setNegativeButton("Cancel",null).show()
+    }
+
     private fun unlockProtectedScope(scope: String, title: String, onUnlocked: () -> Unit) {
         val policy = branchGuard.policy(scope)
         if (policy == null || !policy.enabled) { onUnlocked(); return }
-        fun askRecovery() {
-            val recovery = EditText(this).apply {
-                hint = "Enter one-time recovery code"
-                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-                setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
-            }
-            AlertDialog.Builder(this).setTitle("Recover protected item")
-                .setMessage("This recovery code belongs only to this tab or branch. It can be used once.")
-                .setView(recovery).setPositiveButton("Recover") { _, _ ->
-                    when (branchGuard.verifyRecovery(scope, recovery.text.toString().trim())) {
-                        is BranchGuardStore.VerifyResult.Success -> configureProtection(scope, "Create a new PIN", "Protection reset") { onUnlocked() }
-                        is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
-                        else -> Toast.makeText(this, "Invalid recovery code", Toast.LENGTH_SHORT).show()
+        fun askRecovery(){
+            showRecoveryCodeDialog { code ->
+                runSecurityTask({branchGuard.verifyRecovery(scope,code)}) { result ->
+                    when(result.getOrNull()){
+                        is BranchGuardStore.VerifyResult.Success -> configureProtection(scope,"Create a new PIN","Protection reset"){onUnlocked()}
+                        is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this,"Too many attempts. Try again later.",Toast.LENGTH_LONG).show()
+                        else -> Toast.makeText(this,"Invalid recovery code",Toast.LENGTH_SHORT).show()
                     }
-                }.setNegativeButton("Cancel", null).show()
-        }
-        val pin = EditText(this).apply {
-            hint = "Enter this item's " + policy.pinDigits + "-digit EZ Browser PIN"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
-        }
-        AlertDialog.Builder(this).setTitle(title)
-            .setMessage("Use the unique PIN created for this protected item. Your phone screen lock, phone password and device fingerprint cannot unlock it.")
-            .setView(pin).setPositiveButton("Unlock") { _, _ ->
-                when (branchGuard.verifyPin(scope, pin.text.toString())) {
-                    is BranchGuardStore.VerifyResult.Success -> onUnlocked()
-                    is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this, "Too many attempts. Try again later.", Toast.LENGTH_LONG).show()
-                    else -> Toast.makeText(this, "Incorrect item PIN", Toast.LENGTH_SHORT).show()
                 }
-            }.setNeutralButton("Recovery code") { _, _ -> askRecovery() }
-            .setNegativeButton("Cancel", null).show()
+            }
+        }
+        showEzPinKeypad(title,"Enter this item's unique ${policy.pinDigits}-digit EZ Browser PIN. Device credentials cannot unlock it.",policy.pinDigits,"Unlock",
+            { value ->
+                runSecurityTask({branchGuard.verifyPin(scope,value)}) { result ->
+                    when(result.getOrNull()){
+                        is BranchGuardStore.VerifyResult.Success -> onUnlocked()
+                        is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this,"Too many attempts. Try again later.",Toast.LENGTH_LONG).show()
+                        else -> Toast.makeText(this,"Incorrect item PIN",Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },{askRecovery()})
     }
 
     private fun configureTabProtection(index: Int) {
@@ -1130,79 +1174,41 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
-    private fun configureProtection(scope: String, title: String, successMessage: String, afterSave: () -> Unit) {
-        // Use explicit actions: the previous message-only protection prompt exposed no visible
-        // continuation on some Android builds, making tab/branch locking appear non-functional.
-        val choices = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(8), dp(22), dp(4))
-        }
-        val four = RadioButton(this).apply { text = "4-digit unique EZ Browser PIN"; setTextColor(fg); isChecked = true }
-        val six = RadioButton(this).apply { text = "6-digit unique EZ Browser PIN"; setTextColor(fg) }
-        val group = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL; addView(four); addView(six) }
-        choices.addView(group)
-        val intro = AlertDialog.Builder(this).setTitle(title)
-            .setMessage("This PIN belongs only to this tab or branch. It is separate from your phone screen lock, phone password and fingerprint.")
-            .setView(choices)
-            .setPositiveButton("Continue", null)
-            .setNegativeButton("Cancel", null)
-            .create()
-        intro.setOnShowListener {
-            intro.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val digits = if (six.isChecked) 6 else 4
-                intro.dismiss()
-                val pin = EditText(this).apply {
-                    hint = "Create " + digits + "-digit PIN"
-                    inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                    setTextColor(fg); setPadding(dp(16), dp(12), dp(16), dp(12))
-                    background = rounded(surfaceSubtle(), 14f)
-                }
-                val confirm = EditText(this).apply {
-                    hint = "Confirm " + digits + "-digit PIN"
-                    inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                    setTextColor(fg); setPadding(dp(16), dp(12), dp(16), dp(12))
-                    background = rounded(surfaceSubtle(), 14f)
-                }
-                val form = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(22), dp(8), dp(22), dp(4))
-                    addView(pin, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(10) })
-                    addView(confirm, LinearLayout.LayoutParams(-1, dp(52)))
-                }
-                val setup = AlertDialog.Builder(this).setTitle("Create item-specific PIN")
-                    .setMessage("Create a PIN used only by this protected tab or branch. Do not reuse your phone unlock PIN.")
-                    .setView(form).setPositiveButton("Save", null).setNegativeButton("Cancel", null).create()
-                setup.setOnShowListener {
-                    setup.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                        val value = pin.text.toString()
-                        if (value.length != digits || value.any { !it.isDigit() }) {
-                            pin.error = "Enter exactly " + digits + " digits"
-                            return@setOnClickListener
-                        }
-                        if (confirm.text.toString() != value) {
-                            confirm.error = "PINs do not match"
-                            return@setOnClickListener
-                        }
-                        // Device biometrics are not used as a substitute for this item's PIN.
-                        runCatching { branchGuard.configure(scope, value, digits, false, false) }
-                            .onSuccess { recoveryCode ->
-                                setup.dismiss()
-                                Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show()
-                                AlertDialog.Builder(this)
-                                    .setTitle("Save this item's recovery code")
-                                    .setMessage("This one-time code belongs only to this tab or branch. Keep it somewhere safe.\\n\\n" + recoveryCode)
-                                    .setPositiveButton("I've saved it") { _, _ -> afterSave() }
-                                    .setCancelable(false).show()
+    private fun configureProtection(scope:String,title:String,successMessage:String,afterSave:()->Unit){
+        val choices=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(22),dp(8),dp(22),dp(4)) }
+        val four=RadioButton(this).apply { text="4-digit unique EZ Browser PIN"; setTextColor(fg); isChecked=true }
+        val six=RadioButton(this).apply { text="6-digit unique EZ Browser PIN"; setTextColor(fg) }
+        choices.addView(RadioGroup(this).apply { orientation=RadioGroup.VERTICAL; addView(four); addView(six) })
+        AlertDialog.Builder(this).setTitle(title)
+            .setMessage("Create a private PIN for this tab or branch. It is separate from your phone lock.")
+            .setView(choices).setPositiveButton("Continue",null).setNegativeButton("Cancel",null)
+            .create().also { intro ->
+                intro.setOnShowListener {
+                    intro.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val digits=if(six.isChecked) 6 else 4
+                        intro.dismiss()
+                        showEzPinKeypad("Create EZ Browser PIN","Choose a unique $digits-digit PIN.",digits,"Continue"){ first ->
+                            showEzPinKeypad("Confirm EZ Browser PIN","Re-enter the same $digits digits.",digits,"Save"){ second ->
+                                if(first!=second){
+                                    Toast.makeText(this,"PINs do not match. Try again.",Toast.LENGTH_SHORT).show()
+                                    configureProtection(scope,title,successMessage,afterSave)
+                                }else runSecurityTask({branchGuard.configure(scope,first,digits,false,false)}){ result ->
+                                    result.onSuccess { recoveryCode ->
+                                        Toast.makeText(this,successMessage,Toast.LENGTH_SHORT).show()
+                                        AlertDialog.Builder(this).setTitle("Save recovery code")
+                                            .setMessage("Keep this one-time recovery code somewhere safe. It will not be shown again.\\n\\n$recoveryCode")
+                                            .setPositiveButton("I've saved it"){_,_->afterSave()}
+                                            .setCancelable(false).show()
+                                    }.onFailure { error ->
+                                        Toast.makeText(this,error.message ?: "Could not save protection",Toast.LENGTH_LONG).show()
+                                    }
+                                }
                             }
-                            .onFailure { error ->
-                                Toast.makeText(this, error.message ?: "Could not save protection", Toast.LENGTH_LONG).show()
-                            }
+                        }
                     }
                 }
-                setup.show()
+                intro.show()
             }
-        }
-        intro.show()
     }
 
     private fun removeTabProtection(index: Int) {
@@ -1211,16 +1217,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (!branchGuard.isProtected(scope)) {
             Toast.makeText(this, "This tab is not protected", Toast.LENGTH_SHORT).show(); return
         }
-        val pin = EditText(this).apply {
-            hint = "Enter current PIN"; inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+        val digits=branchGuard.policy(scope)?.pinDigits ?: 4
+        showEzPinKeypad("Remove tab protection","Enter this tab's EZ Browser PIN.",digits,"Remove"){ value ->
+            runSecurityTask({branchGuard.disable(scope,value)}){ result ->
+                if(result.getOrDefault(false)){Toast.makeText(this,"Tab protection removed",Toast.LENGTH_SHORT).show();showTabs()}
+                else Toast.makeText(this,"Incorrect PIN",Toast.LENGTH_SHORT).show()
+            }
         }
-        AlertDialog.Builder(this).setTitle("Remove tab protection").setView(pin)
-            .setPositiveButton("Remove") { _, _ ->
-                if (branchGuard.disable(scope, pin.text.toString())) {
-                    Toast.makeText(this, "Tab protection removed", Toast.LENGTH_SHORT).show(); showTabs()
-                } else Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun closeTabAt(index: Int) {
@@ -1463,17 +1466,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setOnClickListener { dialog.dismiss() }
         }, LinearLayout.LayoutParams(dp(42),dp(42)))
         page.addView(header)
-        data class Action(val title:String,val icon:String,val run:()->Unit)
+        data class Action(val title:String,val icon:Int,val run:()->Unit)
         val actions = listOf(
-            Action("New Tab","＋"){ addTab("ezflexz://home") },
-            Action("Private Tab","♧"){ addTab(homePage,true) },
-            Action("Branches","◇"){ workspaceDialog() },
-            Action("Bookmarks","♧"){ showSaved("bookmarks","Bookmarks") },
-            Action("History","◷"){ showSaved("history","History") },
-            Action("Downloads","↓"){ downloadsDialog() },
-            Action("Share","↗"){ active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,it),"Share page")) } },
-            Action("Find in Page","⌕"){ findOnPage() },
-            Action("Split View","▣"){ configureSplitView() }
+            Action("New Tab",R.drawable.ic_add){ addTab("ezflexz://home") },
+            Action("Private Tab",R.drawable.ic_shield){ addTab(homePage,true) },
+            Action("Branches",R.drawable.ic_branch){ workspaceDialog() },
+            Action("Bookmarks",R.drawable.ic_bookmark){ showSaved("bookmarks","Bookmarks") },
+            Action("History",R.drawable.ic_history){ showSaved("history","History") },
+            Action("Downloads",R.drawable.ic_download){ downloadsDialog() },
+            Action("Share",R.drawable.ic_share){ active()?.url?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,it),"Share page")) } },
+            Action("Find in Page",R.drawable.ic_search){ findOnPage() },
+            Action("Split View",R.drawable.ic_split){ configureSplitView() }
         )
         val grid = android.widget.GridLayout(this).apply {
             columnCount = 3
@@ -1488,11 +1491,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 setPadding(dp(4),dp(8),dp(4),dp(8))
                 setOnClickListener { dialog.dismiss(); action.run() }
             }
-            val circle = TextView(this).apply {
-                text = action.icon; textSize = 26f; gravity = Gravity.CENTER
-                setTextColor(fg); background = rippleSurface(surfaceRaised(),999f)
+            val circle=FrameLayout(this).apply {
+                background=rounded(surfaceRaised(),999f); elevation=dp(4).toFloat()
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(action.icon); imageTintList=android.content.res.ColorStateList.valueOf(fg)
+                    scaleType=ImageView.ScaleType.CENTER_INSIDE
+                },FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER))
             }
-            cell.addView(circle, LinearLayout.LayoutParams(dp(72),dp(72)))
+            cell.addView(circle,LinearLayout.LayoutParams(dp(52),dp(52)))
             cell.addView(TextView(this).apply {
                 text = action.title; textSize = 10f; gravity = Gravity.CENTER
                 setTextColor(fg); maxLines = 2
@@ -1501,7 +1507,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             grid.addView(cell, android.widget.GridLayout.LayoutParams(
                 android.widget.GridLayout.spec(index/3,1f),
                 android.widget.GridLayout.spec(index%3,1f)
-            ).apply { width=0; height=dp(112) })
+            ).apply { width=0; height=dp(88) })
         }
         page.addView(grid)
         val settings = LinearLayout(this).apply {
@@ -1593,12 +1599,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         val quick=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
         listOf("Google" to "https://google.com","YouTube" to "https://youtube.com","GitHub" to "https://github.com","ChatGPT" to "https://chatgpt.com").forEach { (name,url) ->
-            val shortcut=TextView(this).apply {
-                text=name.take(1); textSize=17f; typeface=Typeface.DEFAULT_BOLD
-                gravity=Gravity.CENTER; setTextColor(fg); background=rippleSurface(surfaceRaised(),999f)
+            val shortcut=FrameLayout(this).apply {
+                background=rounded(surfaceRaised(),999f); elevation=dp(4).toFloat()
+                isClickable=true; isFocusable=true
                 setOnClickListener { dialog.dismiss(); if(tabs.isNotEmpty()){tabHome[current]=false;navigate(url)} }
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(shortcutIcon(name,url)); scaleType=ImageView.ScaleType.FIT_CENTER
+                },FrameLayout.LayoutParams(dp(24),dp(24),Gravity.CENTER))
             }
-            quick.addView(shortcut,LinearLayout.LayoutParams(0,dp(48),1f).apply { marginEnd=dp(6) })
+            quick.addView(shortcut,LinearLayout.LayoutParams(0,dp(46),1f).apply { marginEnd=dp(7) })
         }
         page.addView(quick)
         val scroll=ScrollView(this).apply { isFillViewport=false; addView(page) }
@@ -1817,17 +1826,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (!branchGuard.isProtected(scope)) {
             Toast.makeText(this, "This branch is not protected", Toast.LENGTH_SHORT).show(); return
         }
-        val pin = EditText(this).apply {
-            hint = "Enter current PIN"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setTextColor(fg); setPadding(dp(20), dp(12), dp(20), dp(12))
+        val digits=branchGuard.policy(scope)?.pinDigits ?: 4
+        showEzPinKeypad("Remove branch protection","Enter this branch's EZ Browser PIN.",digits,"Remove"){ value ->
+            runSecurityTask({branchGuard.disable(scope,value)}){ result ->
+                if(result.getOrDefault(false)) Toast.makeText(this,"Branch protection removed",Toast.LENGTH_SHORT).show()
+                else Toast.makeText(this,"Incorrect PIN",Toast.LENGTH_SHORT).show()
+            }
         }
-        AlertDialog.Builder(this).setTitle("Remove branch protection").setView(pin)
-            .setPositiveButton("Remove") { _, _ ->
-                if (branchGuard.disable(scope, pin.text.toString())) {
-                    Toast.makeText(this, "Branch protection removed", Toast.LENGTH_SHORT).show()
-                } else Toast.makeText(this, "Incorrect PIN", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun createWorkspaceDialog() {
@@ -2133,6 +2138,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         pendingFileCallback = null
         pendingWebPermission?.deny()
         pendingWebPermission = null
+        securityExecutor.shutdown()
         tabs.clear()
         tabPrivate.clear()
         tabHome.clear()
