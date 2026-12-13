@@ -10,6 +10,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.os.SystemClock
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
@@ -30,6 +33,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import java.util.UUID
+import kotlin.math.sin
 
 class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val fg: Int get() = themePalette().text
@@ -319,7 +323,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             imageTintList = android.content.res.ColorStateList.valueOf(muted)
             contentDescription = "Search"
         }, LinearLayout.LayoutParams(dp(28), dp(48)))
-        address=EditText(this).apply { hint="Search or enter website";setHintTextColor(muted);setTextColor(textColor());textSize=14f;isSingleLine=true;imeOptions=EditorInfo.IME_ACTION_GO;setPadding(dp(6),0,dp(4),0);background=null }
+        address=EditText(this).apply { hint="Search or enter website";setHintTextColor(muted);setTextColor(textColor());textSize=14f;isSingleLine=true;maxLines=1;includeFontPadding=false;gravity=Gravity.CENTER_VERTICAL or Gravity.START;imeOptions=EditorInfo.IME_ACTION_GO;setPadding(dp(8),0,dp(6),0);background=null }
         address.setOnEditorActionListener{_,act,_->if(act==EditorInfo.IME_ACTION_GO||act==EditorInfo.IME_ACTION_DONE){navigate(address.text.toString());true}else false}
         address.minHeight=dp(48)
         bar.addView(address,LinearLayout.LayoutParams(0,dp(46),1f))
@@ -694,10 +698,65 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         body.addView(text(when(hour){in 5..11->"Good morning";in 12..16->"Good afternoon";in 17..21->"Good evening";else->"Welcome back"},15f).apply { gravity=Gravity.CENTER; setPadding(0,dp(35),0,dp(4)) })
         body.addView(TextClock(this).apply { format12Hour="h:mm";format24Hour="HH:mm";textSize=58f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);typeface=Typeface.create("sans-serif-light",0);includeFontPadding=false },LinearLayout.LayoutParams(-1,-2))
         body.addView(TextClock(this).apply { format12Hour="EEEE, d MMMM";format24Hour="EEEE, d MMMM";textSize=13f;gravity=Gravity.CENTER;setTextColor(Color.argb(210,255,255,255));setPadding(0,dp(4),0,dp(24)) })
-        val search=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;background=glass();setPadding(dp(15),dp(4),dp(12),dp(4));isClickable=true;setOnClickListener { address.requestFocus();(getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(address,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) } }
-        search.addView(text("⌕",25f),LinearLayout.LayoutParams(dp(34),dp(48)))
-        search.addView(text("Search the web or enter a website",14f,Color.argb(230,255,255,255)),LinearLayout.LayoutParams(0,-2,1f))
-        search.addView(text("↗",19f))
+        val search=LinearLayout(this).apply {
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.CENTER_VERTICAL
+            background=glass()
+            setPadding(dp(14),0,dp(9),0)
+            minimumHeight=dp(58)
+        }
+        search.addView(text("⌕",25f).apply {
+            gravity=Gravity.CENTER
+            includeFontPadding=false
+        },LinearLayout.LayoutParams(dp(34),-1))
+        val homeQuery=EditText(this).apply {
+            hint="Search or enter URL"
+            setHintTextColor(Color.argb(190,255,255,255))
+            setTextColor(Color.WHITE)
+            textSize=14f
+            isSingleLine=true
+            maxLines=1
+            includeFontPadding=false
+            gravity=Gravity.CENTER_VERTICAL or Gravity.START
+            imeOptions=EditorInfo.IME_ACTION_GO
+            inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setPadding(dp(7),0,dp(5),0)
+            background=null
+            setSelectAllOnFocus(false)
+            setOnEditorActionListener { _, action, _ ->
+                if(action==EditorInfo.IME_ACTION_GO || action==EditorInfo.IME_ACTION_DONE) {
+                    val query=text.toString().trim()
+                    if(query.isNotEmpty()) { tabHome[current]=false; navigate(query) }
+                    true
+                } else false
+            }
+        }
+        search.addView(homeQuery,LinearLayout.LayoutParams(0,-1,1f))
+        val go=FrameLayout(this).apply {
+            isClickable=true
+            isFocusable=true
+            contentDescription="Go"
+            background=rounded(Color.argb(42,255,255,255),999f)
+            addView(text("↗",19f).apply {
+                gravity=Gravity.CENTER
+                includeFontPadding=false
+            },FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
+            setOnClickListener {
+                val query=homeQuery.text.toString().trim()
+                if(query.isNotEmpty()) { tabHome[current]=false; navigate(query) }
+                else {
+                    homeQuery.requestFocus()
+                    (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                        .showSoftInput(homeQuery,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                }
+            }
+        }
+        search.addView(go,LinearLayout.LayoutParams(dp(38),dp(38)).apply { marginStart=dp(5) })
+        search.setOnClickListener {
+            homeQuery.requestFocus()
+            (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .showSoftInput(homeQuery,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        }
         body.addView(search,LinearLayout.LayoutParams(-1,dp(58)).apply { bottomMargin=dp(22) })
         body.addView(text("YOUR DOCK",10f,Color.WHITE,true),LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(9) })
         val dock=android.widget.GridLayout(this).apply { columnCount=4;background=glass();setPadding(dp(7),dp(9),dp(7),dp(9)) }
@@ -733,7 +792,53 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val recent=tabs.indices.filter { it!=current&&tabHome.getOrNull(it)!=true }.takeLast(3).reversed()
         if(recent.isEmpty()) body.addView(text("Your recent websites will appear here.",12f,Color.argb(200,255,255,255)))
         recent.forEach { index -> body.addView(text(tabs[index].title?:tabs[index].url?: "Website",13f).apply { background=glass();setPadding(dp(14),dp(13),dp(14),dp(13));isClickable=true;setOnClickListener { current=index;showActive() } },LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(7) }) }
-        scroll.addView(body);return scroll
+        scroll.addView(body)
+        val homeFrame=FrameLayout(this)
+        homeFrame.addView(scroll,FrameLayout.LayoutParams(-1,-1))
+        homeFrame.addView(HomeParticleLayer(this),FrameLayout.LayoutParams(-1,-1))
+        return homeFrame
+    }
+
+    private inner class HomeParticleLayer(context: Context) : View(context) {
+        private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+        private val count=34
+        private val x=FloatArray(count) { i -> ((i*37+13)%101)/100f }
+        private val y=FloatArray(count) { i -> ((i*61+7)%103)/103f }
+        private val radius=FloatArray(count) { i -> dp(2) + (i%5)*dp(0.65f) }
+        private val speed=FloatArray(count) { i -> 0.004f + (i%6)*0.00115f }
+        private val phase=FloatArray(count) { i -> i*0.83f }
+        private val shades=intArrayOf(
+            Color.rgb(68,75,92), Color.rgb(83,87,111),
+            Color.rgb(55,61,76), Color.rgb(68,65,99)
+        )
+        private var attached=false
+        private val start=SystemClock.uptimeMillis()
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            attached=true
+            invalidate()
+        }
+
+        override fun onDetachedFromWindow() {
+            attached=false
+            super.onDetachedFromWindow()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if(width<=0 || height<=0) return
+            val elapsed=(SystemClock.uptimeMillis()-start).toFloat()
+            for(i in 0 until count) {
+                val drift=sin(elapsed*0.00022f+phase[i])*dp(13)
+                val px=x[i]*width+drift
+                val py=((y[i]*height+elapsed*speed[i])%(height+dp(20)))-dp(10)
+                paint.color=shades[i%shades.size]
+                paint.alpha=if(i%4==0) 88 else 58
+                canvas.drawCircle(px,py,radius[i],paint)
+            }
+            if(attached) postInvalidateDelayed(48L)
+        }
     }
 
     private fun homePersonalizeDialog() {
