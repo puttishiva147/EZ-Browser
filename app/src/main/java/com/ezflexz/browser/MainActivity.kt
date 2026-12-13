@@ -1187,9 +1187,52 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             runSecurityTask({branchGuard.verifyPin(scope,value)}) { result ->
                 when(result.getOrNull()){
                     is BranchGuardStore.VerifyResult.Success -> onUnlocked()
-                    is BranchGuardStore.VerifyResult.LockedOut -> Toast.makeText(this,"Too many attempts. Try again later.",Toast.LENGTH_LONG).show()
-                    else -> Toast.makeText(this,"Incorrect item PIN",Toast.LENGTH_SHORT).show()
+                    is BranchGuardStore.VerifyResult.LockedOut -> {
+                        if (scope == "history") handleFailedHistoryUnlock()
+                        Toast.makeText(this,"Too many attempts. Try again later.",Toast.LENGTH_LONG).show()
+                    }
+                    else -> {
+                        if (scope == "history") handleFailedHistoryUnlock()
+                        Toast.makeText(this,"Incorrect item PIN",Toast.LENGTH_SHORT).show()
+                    }
                 }
+            }
+        }
+    }
+
+    private fun handleFailedHistoryUnlock() {
+        runSecurityTask({ branchGuard.failedAttempts("history") }) { result ->
+            val attempts = result.getOrDefault(0)
+            if (attempts > 3 && !prefs.getBoolean("history_lock_auto_cleared", false)) {
+                prefs.edit().remove("history").putBoolean("history_lock_auto_cleared", true).apply()
+                tabs.forEach { it.clearHistory() }
+                Toast.makeText(this, "History was automatically cleared after more than 3 incorrect PIN attempts.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun manageHistoryProtection() {
+        val scope = "history"
+        if (!branchGuard.isProtected(scope)) {
+            AlertDialog.Builder(this).setTitle("Lock browsing history?")
+                .setMessage("History will require its own EZ Browser PIN whenever someone opens it. After more than 3 incorrect PIN attempts, the saved browsing history will be automatically cleared.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Set history PIN") { _, _ ->
+                    configureProtection(scope, "Protect browsing history", "History protected") {
+                        prefs.edit().putBoolean("history_lock_auto_cleared", false).apply()
+                        showSaved("history", "History", true)
+                    }
+                }.show()
+            return
+        }
+        val digits = branchGuard.policy(scope)?.pinDigits ?: 4
+        showEzPinKeypad("Remove history lock", "Enter the history PIN to disable history protection.", digits, "Remove") { pin ->
+            runSecurityTask({ branchGuard.disable(scope, pin) }) { result ->
+                if (result.getOrDefault(false)) {
+                    prefs.edit().putBoolean("history_lock_auto_cleared", false).apply()
+                    Toast.makeText(this, "History lock removed", Toast.LENGTH_SHORT).show()
+                    showSaved("history", "History", true)
+                } else Toast.makeText(this, "Incorrect history PIN", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -2075,6 +2118,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
 
         val privacy = group("Privacy & data", "Review stored browsing data and privacy options.")
+        row(privacy, "History lock", "Protect browsing history with an EZ Browser PIN", if (branchGuard.isProtected("history")) "On" else "Off") { dialog.dismiss(); manageHistoryProtection() }
         row(privacy, "Privacy centre", "Clear history, cookies and cache", "Open") { dialog.dismiss(); privacyDialog() }
         row(privacy, "Downloads", "View downloaded files and status", "Open") { dialog.dismiss(); downloadsDialog() }
         row(privacy, "Permissions", "Manage camera and microphone access for EZ Browser", "Manage") {
