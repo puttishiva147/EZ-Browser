@@ -171,10 +171,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setImageResource(R.drawable.ic_launcher_foreground)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             contentDescription = "EZ Browser official logo"
-            background = rounded(surfaceSubtle(), 999f)
-            elevation = dp(5).toFloat()
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            elevation = 0f
         }
-        brandRow.addView(logo,LinearLayout.LayoutParams(dp(44),dp(44)))
+        brandRow.addView(logo,LinearLayout.LayoutParams(dp(40),dp(40)))
         val info=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(11),0,0,0) }
         titleText=TextView(this).apply { text="EZ Browser"; textSize=17f; setTextColor(textColor()); typeface=Typeface.DEFAULT_BOLD; maxLines=1; isSingleLine=true; ellipsize=android.text.TextUtils.TruncateAt.END; includeFontPadding=false }
         info.addView(titleText)
@@ -189,7 +190,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             background = rounded(surfaceSubtle(), 999f)
             setOnClickListener { setChromeVisible(false) }
         }
-        brandRow.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
+        // The hide/show control belongs to the address toolbar, which remains available on web pages.
         brandRow.addView(TextView(this).apply { text="◉  "+activeWorkspace; textSize=12f; setTextColor(muted); maxWidth=dp(124); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END; gravity=Gravity.CENTER; setPadding(dp(11),dp(8),dp(11),dp(8)); background=rounded(surfaceToolbar(),999f); minHeight=dp(40); minWidth=dp(64); setOnClickListener{workspaceDialog()} })
         val bar=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
@@ -218,6 +219,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 imageTintList = android.content.res.ColorStateList.valueOf(accent)
             }, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
         }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(4) })
+        bar.addView(hideChrome, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(2) })
         val bp=LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(2);top.addView(bar,bp)
         top.addView(brandRow)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
@@ -225,9 +227,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         host=FrameLayout(this);root.addView(host,LinearLayout.LayoutParams(-1,0,1f))
         chromeReveal = TextView(this).apply {
             text = "⌃  SHOW BARS"
-            textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+            textSize = 11f; typeface = Typeface.DEFAULT_BOLD
             setTextColor(fg); gravity = Gravity.CENTER
-            setPadding(dp(14), dp(9), dp(14), dp(9))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             background = rounded(if (isDark) Color.parseColor("#E6101729") else Color.argb(238,255,255,255), 999f)
             elevation = dp(14).toFloat()
             contentDescription = "Show browser bars"
@@ -237,6 +239,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         host.addView(chromeReveal, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
             topMargin = dp(12); marginEnd = dp(12)
         })
+        chromeReveal.bringToFront()
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
             setPadding(dp(5),dp(5),dp(5),dp(5)); background=rounded(if (isDark) Color.parseColor("#191B20") else Color.WHITE,999f); elevation=dp(24).toFloat(); clipToOutline=true
@@ -347,6 +350,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         host.addView(chromeReveal, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
             topMargin = dp(12); marginEnd = dp(12)
         })
+        chromeReveal.bringToFront()
         chromeReveal.visibility = if (chromeVisible) View.GONE else View.VISIBLE
     }
 
@@ -1673,7 +1677,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }.setNegativeButton("Close", null).show()
     }
 
-    private fun showSaved(key: String, title: String) {
+    private fun showSaved(key: String, title: String, historyAuthenticated: Boolean = false) {
+        if (key == "history" && branchGuard.isProtected("history") && !historyAuthenticated) {
+            unlockProtectedScope("history", "Unlock browsing history") {
+                prefs.edit().putBoolean("history_lock_auto_cleared", false).apply()
+                showSaved(key, title, true)
+            }
+            return
+        }
         val dialog=android.app.Dialog(this)
         val page=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(background()) }
         val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(18),dp(16),dp(14),dp(12)) }
@@ -1682,6 +1693,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val headingCount=TextView(this).apply { textSize=10f; setTextColor(muted) }
         heading.addView(headingTitle); heading.addView(headingCount)
         header.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
+        if (key == "history") header.addView(TextView(this).apply {
+            text = if (branchGuard.isProtected("history")) "LOCKED" else "LOCK"
+            textSize = 9f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            setTextColor(fg); background = rippleSurface(surfaceChip(), 999f)
+            setPadding(dp(11), dp(9), dp(11), dp(9))
+            setOnClickListener { dialog.dismiss(); manageHistoryProtection() }
+        }, LinearLayout.LayoutParams(-2, dp(38)).apply { marginEnd = dp(7) })
         header.addView(TextView(this).apply { text="×"; textSize=25f; gravity=Gravity.CENTER; setTextColor(fg); setOnClickListener { dialog.dismiss() } },LinearLayout.LayoutParams(dp(42),dp(42)))
         page.addView(header)
         val search=EditText(this).apply {
