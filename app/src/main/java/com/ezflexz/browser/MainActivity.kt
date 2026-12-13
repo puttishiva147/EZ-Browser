@@ -498,7 +498,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     showActive()
                 } else if (isActiveBranch) {
                     // Keep the active branch identity in sync even while viewing a website tab.
-                    updateActiveBranchChrome()
+                    showActive()
                 }
                 Toast.makeText(this, "Branch profile updated", Toast.LENGTH_SHORT).show()
             }
