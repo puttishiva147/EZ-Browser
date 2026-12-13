@@ -1495,10 +1495,25 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                                 }else runSecurityTask({branchGuard.configure(scope,first,digits,false,false)}){ result ->
                                     result.onSuccess { recoveryCode ->
                                         Toast.makeText(this,successMessage,Toast.LENGTH_SHORT).show()
-                                        AlertDialog.Builder(this).setTitle("Save recovery code")
-                                            .setMessage("Keep this one-time recovery code somewhere safe. It will not be shown again.\\n\\n$recoveryCode")
-                                            .setPositiveButton("I've saved it"){_,_->afterSave()}
-                                            .setCancelable(false).show()
+                                        fun showRecoveryCode() {
+                                            AlertDialog.Builder(this).setTitle("Save recovery code")
+                                                .setMessage("Keep this one-time recovery code somewhere safe. It will not be shown again.\\n\\n$recoveryCode")
+                                                .setPositiveButton("I've saved it"){_,_->afterSave()}
+                                                .setCancelable(false).show()
+                                        }
+                                        if (biometricAvailable()) {
+                                            AlertDialog.Builder(this).setTitle("Enable fingerprint unlock?")
+                                                .setMessage("Use your enrolled fingerprint for faster access. Your EZ Browser PIN and recovery code will still work.")
+                                                .setPositiveButton("Enable") { _, _ ->
+                                                    authenticateBiometric("Enable fingerprint unlock") { verified ->
+                                                        if (verified) prefs.edit().putBoolean("biometric_scope_" + scope, true).apply()
+                                                        showRecoveryCode()
+                                                    }
+                                                }
+                                                .setNegativeButton("Not now") { _, _ -> showRecoveryCode() }
+                                                .setOnCancelListener { showRecoveryCode() }
+                                                .show()
+                                        } else showRecoveryCode()
                                     }.onFailure { error ->
                                         Toast.makeText(this,error.message ?: "Could not save protection",Toast.LENGTH_LONG).show()
                                     }
