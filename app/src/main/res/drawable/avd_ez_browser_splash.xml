@@ -1,5 +1,1 @@
-<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/ez_browser_splash_vector">
-    <target android:name="ring" android:animation="@animator/ez_ring_draw"/>
-    <target android:name="pointer" android:animation="@animator/ez_pointer_pop"/>
-</animated-vector>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/ez_browser_splash_vector"><target android:name="ring" android:animation="@animator/ez_ring_draw"/><target android:name="pointer" android:animation="@animator/ez_pointer_pop_x"/><target android:name="pointer" android:animation="@animator/ez_pointer_pop_y"/></animated-vector>
