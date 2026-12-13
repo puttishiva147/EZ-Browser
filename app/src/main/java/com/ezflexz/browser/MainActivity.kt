@@ -131,7 +131,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
         activeWorkspace = (prefs.getString("workspace_active", "Personal") ?: "Personal").let { if (it == "Default") "Personal" else it }
         prefs.edit().putString("workspace_active", activeWorkspace).apply()
-        window.statusBarColor = background()
+        window.statusBarColor = Color.parseColor("#0E0E12")
         window.navigationBarColor = Color.BLACK
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
@@ -222,9 +222,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
 
     private fun continueAfterSplash() {
-        val lastSelection = prefs.getLong("branch_last_selected_at", 0L)
-        val selectionExpired = System.currentTimeMillis() - lastSelection >= 8L * 60L * 60L * 1000L
-        if (selectionExpired) showEntryChooser() else restoreProfileTabs()
+        // Branch selection is optional. New and returning users go straight to their
+        // Personal/default browsing space; branch switching remains available in Home.
+        restoreProfileTabs()
     }
 
     private fun openSelectedBranchHome() {
@@ -472,6 +472,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     if (activeWorkspace.equals(branch, true)) activeWorkspace = clean
                 }
                 dialog.dismiss()
+                if (profileId == activeProfileId && branch.equals(activeWorkspace, true) &&
+                    tabs.getOrNull(current)?.let { tabHome.getOrNull(current) == true } == true) {
+                    showActive()
+                }
                 Toast.makeText(this, "Branch profile updated", Toast.LENGTH_SHORT).show()
             }
         }
@@ -602,7 +606,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         })
         bottom=LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER
-            setPadding(dp(7),dp(6),dp(7),dp(6)); background=rounded(Color.parseColor("#F01A1A1A"),999f); elevation=dp(22).toFloat(); clipToOutline=true
+            setPadding(dp(7),dp(6),dp(7),dp(6)); background=rounded(Color.parseColor("#14141A"),28f); elevation=dp(10).toFloat(); clipToOutline=true
         }
         fun nav(g:String,t:String,fn:()->Unit) {
             val iconRes = when (t) {
@@ -619,7 +623,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 minimumHeight=dp(52); minimumWidth=dp(38); setPadding(0,dp(3),0,dp(3))
                 isClickable=true; isFocusable=true
                 contentDescription=t
-                background=rounded(Color.TRANSPARENT,14f)
+                background=rounded(if (t == "Home") Color.parseColor("#292932") else Color.TRANSPARENT,14f)
                 setOnClickListener {
                     if (prefs.getBoolean("haptics", true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                     animate().scaleX(.93f).scaleY(.93f).setDuration(65).withEndAction {
@@ -630,15 +634,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             val iconHolder=FrameLayout(this).apply {
-                background=rounded(if(t=="Home") Color.parseColor("#3A3A3A") else Color.parseColor("#252525"),999f)
-                elevation=dp(3).toFloat()
-                addView(BrowserNavGlyph(this@MainActivity, t), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                background=if (t == "Home") rounded(Color.parseColor("#25252D"), 999f) else null
+                addView(BrowserNavGlyph(this@MainActivity, t), FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
             }
             v.addView(iconHolder,LinearLayout.LayoutParams(dp(34),dp(32)))
             v.addView(TextView(this).apply {
                 text=if(t=="Tabs") "Tabs " + tabs.size else t
-                textSize=8.5f; gravity=Gravity.CENTER
-                setTextColor(if(t=="Home") fg else muted)
+                textSize=11f; gravity=Gravity.CENTER
+                setTextColor(if(t=="Home") Color.WHITE else Color.parseColor("#8A8A94"))
                 maxLines=1; includeFontPadding=false
                 importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(-1,dp(15)))
@@ -674,7 +677,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private inner class BrowserNavGlyph(context: Context, private val action: String) : View(context) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE; style = Paint.Style.STROKE
-            strokeWidth = resources.displayMetrics.density * 1.9f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+            strokeWidth = resources.displayMetrics.density * 1.6f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         }
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
@@ -1009,7 +1012,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun buildNativeHome(): View {
         val foreground = Color.WHITE
         val secondary = Color.parseColor("#A6A6A6")
-        val page = Color.BLACK
+        val page = Color.parseColor("#0B0B0F")
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             setBackgroundColor(Color.TRANSPARENT)
@@ -1021,7 +1024,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(3), dp(20), dp(30))
+            setPadding(dp(20), dp(16), dp(20), dp(30))
         }
         fun label(value: String, size: Float, color: Int = foreground, bold: Boolean = false) =
             TextView(this).apply {
@@ -1063,12 +1066,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 imageTintList = android.content.res.ColorStateList.valueOf(foreground)
             }
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = rounded(Color.parseColor("#202020"), 999f)
+            background = rounded(Color.parseColor("#16161C"), 999f).apply {
+                setStroke(dp(1), Color.parseColor("#24242C"))
+            }
             clipToOutline = true
             contentDescription = "Edit branch avatar"
             setOnClickListener { showEditBranchProfile(activeProfileId, activeWorkspace) }
         }
-        homeHeader.addView(branchAvatar, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(7) })
+        homeHeader.addView(branchAvatar, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
         val branchTop = TextView(this).apply {
             text = branchMetaTop.optString("name", activeWorkspace)
             textSize = 10f
@@ -1076,25 +1081,29 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setTextColor(foreground)
             gravity = Gravity.CENTER
             maxLines = 1
-            setPadding(dp(11), dp(9), dp(11), dp(9))
-            background = rounded(Color.parseColor("#202020"), 999f).apply {
-                setStroke(dp(1), Color.parseColor("#383838"))
+            setPadding(dp(12), 0, dp(12), 0)
+            background = rounded(Color.parseColor("#16161C"), 999f).apply {
+                setStroke(dp(1), Color.parseColor("#24242C"))
             }
             contentDescription = "Current branch: " + branchMetaTop.optString("name", activeWorkspace)
             setOnClickListener { showEntryChooser() }
         }
-        homeHeader.addView(branchTop, LinearLayout.LayoutParams(-2, dp(36)).apply { marginEnd = dp(7) })
+        homeHeader.addView(branchTop, LinearLayout.LayoutParams(-2, dp(40)).apply { marginEnd = dp(6) })
         val hideChrome = TextView(this).apply {
             text = "⌑"
             textSize = 20f
             setTextColor(secondary)
             gravity = Gravity.CENTER
-            background = rounded(Color.parseColor("#1B1B1B"), 999f)
+            background = rounded(Color.parseColor("#16161C"), 12f).apply {
+                setStroke(dp(1), Color.parseColor("#24242C"))
+            }
             contentDescription = "Hide top and navigation bars"
             setOnClickListener { setChromeVisible(false, userInitiated = true) }
         }
-        homeHeader.addView(hideChrome, LinearLayout.LayoutParams(dp(36), dp(36)))
-        body.addView(homeHeader, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(12) })
+        homeHeader.addView(hideChrome, LinearLayout.LayoutParams(dp(40), dp(40)))
+        body.addView(homeHeader, LinearLayout.LayoutParams(-1, dp(48)))
+        body.addView(View(this).apply { setBackgroundColor(Color.parseColor("#1F1F26")) },
+            LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(12) })
 
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val greeting = when (hour) {
@@ -1174,8 +1183,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }
             val circle = FrameLayout(this).apply {
-                background = rounded(Color.parseColor("#181818"), 999f).apply {
-                    setStroke(dp(1), Color.parseColor("#303030"))
+                background = rounded(Color.parseColor("#16161C"), 999f).apply {
+                    setStroke(dp(1), Color.parseColor("#24242C"))
                 }
                 elevation = dp(5).toFloat()
                 addView(ImageView(this@MainActivity).apply {
@@ -1183,7 +1192,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     imageTintList = if (item.name == "Add") android.content.res.ColorStateList.valueOf(foreground) else null
                     contentDescription = item.name
-                }, FrameLayout.LayoutParams(dp(27), dp(27), Gravity.CENTER))
+                }, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
             }
             tile.addView(circle, LinearLayout.LayoutParams(dp(54), dp(54)))
             tile.addView(label(item.name, 12f, foreground, true).apply {
@@ -1202,24 +1211,82 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         body.addView(dock)
 
-        val recent = tabs.indices.filter { it != current && tabHome.getOrNull(it) != true }.takeLast(3).reversed()
-        if (recent.isNotEmpty()) {
-            body.addView(label("RECENTLY OPENED", 10f, secondary, true).apply {
-                letterSpacing = .16f
-                setPadding(0, dp(18), 0, dp(10))
-            })
-            recent.forEach { index ->
-                body.addView(label(tabs[index].title ?: tabs[index].url ?: "Website", 13f, foreground).apply {
-                    background = glass(18f)
-                    setPadding(dp(14), dp(14), dp(14), dp(14))
-                    isClickable = true
-                    setOnClickListener { current = index; showActive() }
-                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        body.addView(label("RECENTLY VISITED", 10f, secondary, true).apply {
+            letterSpacing = .16f
+            setPadding(0, dp(20), 0, dp(10))
+        })
+        val visited = (prefs.getStringSet("history", emptySet()) ?: emptySet())
+            .filter { it.startsWith("https://") || it.startsWith("http://") }
+            .toList().asReversed().take(8)
+        if (visited.isEmpty()) {
+            body.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(16), dp(16), dp(16))
+                background = rounded(Color.parseColor("#14141A"), 18f).apply {
+                    setStroke(dp(1), Color.parseColor("#24242C"))
+                }
+                addView(label("No browsing history yet", 13f, foreground, true))
+                addView(label("Websites you visit will appear here.", 11f, secondary).apply {
+                    setPadding(0, dp(5), 0, 0)
+                })
+            }, LinearLayout.LayoutParams(-1, dp(82)))
+        } else {
+            val recentStrip = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                clipToPadding = false
             }
+            val recentRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, 0, dp(4), 0)
+            }
+            visited.forEach { url ->
+                val uri = Uri.parse(url)
+                val domain = uri.host ?: url
+                val title = tabs.firstOrNull { it.url == url }?.title?.takeIf { it.isNotBlank() } ?: domain
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                    background = rounded(Color.parseColor("#14141A"), 18f).apply {
+                        setStroke(dp(1), Color.parseColor("#24242C"))
+                    }
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = "Open recently visited $title, $domain"
+                    setOnClickListener { tabHome[current] = false; navigate(url) }
+                }
+                val faviconRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                val favicon = ImageView(this).apply {
+                    setImageResource(R.drawable.ic_open_in_new)
+                    imageTintList = android.content.res.ColorStateList.valueOf(secondary)
+                    contentDescription = "Website icon"
+                }
+                faviconRow.addView(favicon, LinearLayout.LayoutParams(dp(20), dp(20)))
+                faviconRow.addView(label(domain, 10f, secondary).apply {
+                    maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(dp(7), 0, 0, 0)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                card.addView(faviconRow)
+                card.addView(label(title, 12f, foreground, true).apply {
+                    maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, dp(12), 0, 0)
+                })
+                recentRow.addView(card, LinearLayout.LayoutParams(dp(190), dp(88)).apply {
+                    marginEnd = dp(9)
+                })
+            }
+            recentStrip.addView(recentRow)
+            body.addView(recentStrip, LinearLayout.LayoutParams(-1, dp(96)))
         }
         scroll.addView(body)
         return FrameLayout(this).apply {
-            setBackgroundColor(page)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#0B0B0F"), Color.parseColor("#101018"))
+            )
             addView(scroll, FrameLayout.LayoutParams(-1, -1))
         }
     }
