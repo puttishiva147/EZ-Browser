@@ -711,7 +711,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val tile=LinearLayout(this).apply {
                 tag = item.name
                 orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true
-                setPadding(dp(2),dp(9),dp(2),dp(9));background=rounded(Color.argb(28,255,255,255),20f)
+                setPadding(dp(2),dp(9),dp(2),dp(9));background=rippleSurface(if (isDark) Color.argb(28,255,255,255) else Color.rgb(241,244,249),20f)
                 setOnClickListener { if(item.name=="Add")createShortcutDialog() else {tabHome[current]=false;navigate(item.url)} }
                 setOnLongClickListener { dragged ->
                     if (Build.VERSION.SDK_INT >= 24) dragged.startDragAndDrop(ClipData.newPlainText("EZ Browser home tile", item.name), View.DragShadowBuilder(dragged), item.name, 0) else @Suppress("DEPRECATION") dragged.startDrag(ClipData.newPlainText("EZ Browser home tile", item.name), View.DragShadowBuilder(dragged), item.name, 0)
@@ -738,7 +738,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     }
                 }
             }
-            tile.addView(FrameLayout(this).apply { background=rounded(Color.argb(34,255,255,255),999f); addView(ImageView(this@MainActivity).apply { setImageResource(item.icon);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=item.name },FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER)) },LinearLayout.LayoutParams(dp(40),dp(40)))
+            tile.addView(FrameLayout(this).apply { background=rounded(if (isDark) Color.argb(34,255,255,255) else Color.rgb(231,237,246),999f); addView(ImageView(this@MainActivity).apply { setImageResource(item.icon);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=item.name },FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER)) },LinearLayout.LayoutParams(dp(40),dp(40)))
             tile.addView(text(item.name,10f).apply { gravity=Gravity.CENTER;maxLines=1 })
             dock.addView(tile,android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(i/4),android.widget.GridLayout.spec(i%4,1f)).apply { width=0;height=dp(65) })
         }
@@ -899,7 +899,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val web = tabs[index]
             val scope = "tab:" + tabGuardIds[index]
             val locked = branchGuard.isProtected(scope)
-            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(12)); background = rounded(if (index == current) surfaceActive() else surfaceCard(), 22f); isClickable = true; isFocusable = true }
+            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(12)); background = rippleSurface(if (index == current) surfaceActive() else surfaceCard(), 22f); isClickable = true; isFocusable = true }
             val topLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             topLine.addView(TextView(this).apply { text = if (tabPrivate[index]) "PRIVATE · LIMITED" else "TAB ${index + 1}"; textSize = 9f; letterSpacing = 1f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (tabPrivate[index]) Color.parseColor("#C5A7FF") else accent) }, LinearLayout.LayoutParams(0, -2, 1f))
             topLine.addView(TextView(this).apply { text = if (locked) "● LOCKED" else if (index == current) "● ACTIVE" else "○ OPEN"; textSize = 9f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (locked) Color.parseColor("#F3B65D") else if (index == current) Color.parseColor("#72D6B4") else muted) })
