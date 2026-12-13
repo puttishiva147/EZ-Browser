@@ -1,18 +1,18 @@
 <resources>
     <style name="EZBrowserStartingTheme" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#0B1230</item>
+        <item name="windowSplashScreenBackground">#000000</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-        <item name="windowSplashScreenAnimationDuration">500</item>
+        <item name="windowSplashScreenAnimationDuration">350</item>
         <item name="postSplashScreenTheme">@style/EZflexzTheme</item>
     </style>
     <style name="EZflexzTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#4B9BFF</item>
-        <item name="android:colorControlActivated">#4B9BFF</item>
-        <item name="android:colorControlHighlight">#334B9BFF</item>
+        <item name="android:colorAccent">#FFFFFF</item>
+        <item name="android:colorControlActivated">#FFFFFF</item>
+        <item name="android:colorControlHighlight">#33FFFFFF</item>
         <item name="android:windowBackground">@drawable/ez_splash_gradient</item>
-        <item name="android:statusBarColor">#061326</item>
-        <item name="android:navigationBarColor">#0B1E38</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:alertDialogTheme">@style/EZflexzDialog</item>
         <item name="android:dialogTheme">@style/EZflexzDialog</item>
@@ -20,14 +20,14 @@
         <item name="android:editTextStyle">@style/EZflexzEditText</item>
     </style>
     <style name="EZflexzDialog" parent="@android:style/Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">#4B9BFF</item>
-        <item name="android:colorControlActivated">#4B9BFF</item>
+        <item name="android:colorAccent">#FFFFFF</item>
+        <item name="android:colorControlActivated">#FFFFFF</item>
         <item name="android:windowBackground">@drawable/ez_dialog_background</item>
-        <item name="android:colorBackground">#0B1E38</item>
+        <item name="android:colorBackground">#101010</item>
         <item name="android:windowIsFloating">true</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:textColorPrimary">#F5F7FC</item>
-        <item name="android:textColorSecondary">#A0A8BA</item>
+        <item name="android:textColorPrimary">#F5F5F5</item>
+        <item name="android:textColorSecondary">#A6A6A6</item>
         <item name="android:buttonStyle">@style/EZflexzDialogButton</item>
         <item name="android:windowMinWidthMajor">88%</item>
         <item name="android:windowMinWidthMinor">88%</item>
@@ -41,15 +41,15 @@
         <item name="android:fontFamily">sans</item>
     </style>
     <style name="EZflexzDialogButton" parent="@android:style/Widget.Material.Button.Borderless">
-        <item name="android:textColor">#A9C3E2</item>
+        <item name="android:textColor">#FFFFFF</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:minWidth">72dp</item>
         <item name="android:textAllCaps">false</item>
     </style>
     <style name="EZflexzEditText" parent="@android:style/Widget.Material.EditText">
-        <item name="android:textColor">#F5F7FC</item>
-        <item name="android:textColorHint">#8993A8</item>
-        <item name="android:colorControlActivated">#4B9BFF</item>
+        <item name="android:textColor">#F5F5F5</item>
+        <item name="android:textColorHint">#888888</item>
+        <item name="android:colorControlActivated">#FFFFFF</item>
         <item name="android:minHeight">48dp</item>
     </style>
 </resources>
