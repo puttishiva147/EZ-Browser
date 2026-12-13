@@ -44,6 +44,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val tabPrivate = mutableListOf<Boolean>()
     private val tabHome = mutableListOf<Boolean>()
     private val tabGuardIds = mutableListOf<String>()
+    // Preserve the owning branch for every tab; branch locks must cover existing tabs too.
+    private val tabWorkspaces = mutableListOf<String>()
     private lateinit var branchGuard: BranchGuardStore
     private var current = 0
     private var pageProgress = 0
@@ -76,7 +78,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         isDesktop = prefs.getBoolean("desktop", false)
         searchEngine = prefs.getString("engine", "Google") ?: "Google"
         homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
-        activeWorkspace = (prefs.getString("workspace_active", "Personal") ?: "Personal").let { if (it == "Default") "Personal" else it }
+        val restoredWorkspace = (prefs.getString("workspace_active", "Personal") ?: "Personal").let { if (it == "Default") "Personal" else it }
+        // Do not restore into a protected branch until its own EZ Browser PIN is verified.
+        val needsBranchUnlock = restoredWorkspace != "Personal" && branchGuard.isProtected("branch:" + restoredWorkspace)
+        activeWorkspace = if (needsBranchUnlock) "Personal" else restoredWorkspace
         prefs.edit().putString("workspace_active", activeWorkspace).apply()
         window.statusBarColor = background()
         window.navigationBarColor = panel()
@@ -93,6 +98,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0, backCallback!!)
         }
         addTab("ezflexz://home")
+        if (needsBranchUnlock) {
+            unlockProtectedScope("branch:" + restoredWorkspace, "Unlock branch · " + restoredWorkspace) {
+                activeWorkspace = restoredWorkspace
+                prefs.edit().putString("workspace_active", restoredWorkspace).apply()
+                addTab(homePage)
+            }
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -457,7 +469,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 Toast.makeText(this, "Download started", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) { Toast.makeText(this, "Download could not start", Toast.LENGTH_SHORT).show() }
         }
-        tabs.add(web); tabPrivate.add(incognito); tabHome.add(url == "ezflexz://home"); tabGuardIds.add(UUID.randomUUID().toString()); current = tabs.lastIndex
+        tabs.add(web); tabPrivate.add(incognito); tabHome.add(url == "ezflexz://home"); tabGuardIds.add(UUID.randomUUID().toString()); tabWorkspaces.add(activeWorkspace); current = tabs.lastIndex
         showActive()
         if (url != "ezflexz://home") web.loadUrl(url)
         updateTabCount()
@@ -816,12 +828,28 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun switchToTab(index: Int) {
         if (index !in tabs.indices) return
-        val scope = "tab:" + tabGuardIds[index]
-        if (!branchGuard.isProtected(scope)) { current = index; showActive(); return }
-        unlockProtectedScope(scope, "Unlock protected tab") {
-            current = index
-            showActive()
+        val branchName = tabWorkspaces.getOrNull(index) ?: "Personal"
+        val branchScope = "branch:" + branchName
+        val tabScope = "tab:" + tabGuardIds[index]
+        fun unlockTabIfNeeded() {
+            if (!branchGuard.isProtected(tabScope)) {
+                current = index
+                activeWorkspace = branchName
+                prefs.edit().putString("workspace_active", branchName).apply()
+                showActive()
+            } else {
+                unlockProtectedScope(tabScope, "Unlock protected tab") {
+                    current = index
+                    activeWorkspace = branchName
+                    prefs.edit().putString("workspace_active", branchName).apply()
+                    showActive()
+                }
+            }
         }
+        // Branch authentication is required before a tab-level PIN is considered.
+        if (branchGuard.isProtected(branchScope)) {
+            unlockProtectedScope(branchScope, "Unlock branch · " + branchName) { unlockTabIfNeeded() }
+        } else unlockTabIfNeeded()
     }
 
     // Every protected tab/branch is authenticated only by its own EZ Browser PIN.
@@ -930,7 +958,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             if (recentlyClosedTabs.size > 10) recentlyClosedTabs.removeAt(0)
         }
         web.stopLoading(); (web.parent as? ViewGroup)?.removeView(web); web.destroy()
-        tabs.removeAt(index); tabPrivate.removeAt(index); tabHome.removeAt(index); tabGuardIds.removeAt(index)
+        tabs.removeAt(index); tabPrivate.removeAt(index); tabHome.removeAt(index); tabGuardIds.removeAt(index); tabWorkspaces.removeAt(index)
         if (tabs.isEmpty()) addTab("ezflexz://home") else {
             current = when { current > index -> current - 1; current == index -> (index - 1).coerceAtLeast(0); else -> current }
             showActive(); updateTabCount()
@@ -1727,6 +1755,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         tabPrivate.clear()
         tabHome.clear()
         tabGuardIds.clear()
+        tabWorkspaces.clear()
         super.onDestroy()
     }
 
