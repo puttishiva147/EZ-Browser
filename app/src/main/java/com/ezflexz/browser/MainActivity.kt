@@ -272,7 +272,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             v.addView(TextView(this).apply {
                 text=if(t=="Tabs") "Tabs " + tabs.size else t
                 textSize=8.5f; gravity=Gravity.CENTER
-                setTextColor(if(t=="Home") fg else muted)
+                setTextColor(if(t=="Home") (if (isDark) Color.BLACK else Color.WHITE) else muted)
                 maxLines=1; includeFontPadding=false
                 importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(-1,dp(17)))
