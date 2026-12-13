@@ -532,8 +532,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             labels.addView(TextView(this).apply { text = meta.title; textSize = 10f; setTextColor(Color.parseColor("#9EABC0")) })
             card.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
             card.addView(TextView(this).apply {
+                text = "OPEN"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#8DBBFF"))
+                setPadding(dp(7), dp(10), dp(7), dp(10))
+                setOnClickListener { selectBranchForEntry(branchKey) }
+            })
+            card.addView(TextView(this).apply {
                 text = "EDIT"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
                 setTextColor(Color.parseColor("#8DBBFF"))
+                setPadding(dp(7), dp(10), dp(4), dp(10))
                 setOnClickListener { showBranchEditorScreen(branchKey) }
             })
             list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
