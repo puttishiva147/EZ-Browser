@@ -112,10 +112,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     contentDescription = "EZflexz logo"
                 }, LinearLayout.LayoutParams(dp(20), dp(20)))
                 addView(TextView(this@MainActivity).apply {
-                    text = "EZflexz"; textSize = 14f
+                    text = "EZflexz"; textSize = 15f
                     setTextColor(fg)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    setPadding(dp(5), 0, 0, 0)
+                    typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+                    letterSpacing = .015f
+                    setPadding(dp(7), 0, 0, 0)
                     includeFontPadding = false
                 })
             }
@@ -125,10 +126,24 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun showBrandSplash() {
         val overlay = FrameLayout(this).apply { setBackgroundColor(background()); isClickable = true }
-        overlay.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_browser_mark); scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "EZ Browser"
-        }, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.CENTER))
+        val splashBrand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_browser_mark)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "EZ Browser logo"
+            }, LinearLayout.LayoutParams(dp(92), dp(92)))
+            addView(TextView(this@MainActivity).apply {
+                text = "EZ Browser"; textSize = 24f; typeface = Typeface.create("sans-serif-semibold", Typeface.NORMAL)
+                setTextColor(fg); gravity = Gravity.CENTER; setPadding(0, dp(16), 0, dp(4))
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "A better way to explore"; textSize = 11f; letterSpacing = .08f
+                setTextColor(muted); gravity = Gravity.CENTER
+            })
+        }
+        overlay.addView(splashBrand, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         overlay.addView(FromEZflexz(), FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = dp(32) + systemGestureBottomInset
         })
@@ -2238,17 +2253,24 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 background = rounded(surfaceRaised(), 18f)
                 setOnClickListener { action() }
             }
-            val glyph = when (title) {
-                "Theme" -> "◐"; "Accent colour" -> "✦"; "AMOLED black" -> "◑"; "Text size" -> "Aa"
-                "Search engine" -> "⌕"; "Homepage" -> "⌂"; "Desktop site" -> "▣"; "JavaScript" -> "JS"
-                "Haptic feedback" -> "⌁"; "Workspace & branches" -> "◉"; "Navigation bars" -> "↕"; "Customize layout" -> "⠿"
-                "Privacy centre" -> "◇"; "Downloads" -> "↓"; "Permissions" -> "✓"
-                else -> "•"
+            val iconRes = when (title) {
+                "Theme", "AMOLED black", "Accent colour", "Haptic feedback", "Navigation bars", "Customize layout", "Permissions" -> R.drawable.ic_settings
+                "Text size", "Search engine", "Homepage", "Desktop site", "JavaScript" -> R.drawable.ic_globe
+                "Workspace & branches" -> R.drawable.ic_branch
+                "Privacy centre", "History lock", "Lock management" -> R.drawable.ic_shield
+                "Downloads" -> R.drawable.ic_download
+                else -> R.drawable.ic_settings
             }
             line.addView(FrameLayout(this).apply {
-                background = rounded(surfaceIcon(), 999f)
-                addView(TextView(this@MainActivity).apply { text = glyph; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(fg) }, FrameLayout.LayoutParams(-1, -1))
-            }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(11) })
+                background = rounded(surfaceSubtle(), 12f)
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(iconRes)
+                    imageTintList = android.content.res.ColorStateList.valueOf(fg)
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    setPadding(dp(9), dp(9), dp(9), dp(9))
+                    contentDescription = "$title icon"
+                }, FrameLayout.LayoutParams(-1, -1))
+            }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(11) })
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(TextView(this).apply { text = title; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
             labels.addView(TextView(this).apply { text = detail; textSize = 10f; setTextColor(muted); setPadding(0, dp(3), 0, 0) })
