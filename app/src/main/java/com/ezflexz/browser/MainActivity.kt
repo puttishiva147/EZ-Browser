@@ -517,23 +517,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 setContentView(view, ViewGroup.LayoutParams(-1, -1))
             }
 
-            override fun onHideCustomView() {
-                val custom = fullscreenCustomView ?: return
-                fullscreenCustomView = null
-                setContentView(root)
-                root.visibility = View.VISIBLE
-                (custom.parent as? ViewGroup)?.removeView(custom)
-                fullscreenCustomViewCallback?.onCustomViewHidden()
-                fullscreenCustomViewCallback = null
-                window.decorView.systemUiVisibility = if (isDark) 0 else
-                    (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    window.setDecorFitsSystemWindows(false)
-                    window.insetsController?.show(WindowInsets.Type.systemBars())
-                }
-                setChromeVisible(true)
-                root.requestApplyInsets()
-            }
+            override fun onHideCustomView() { exitWebsiteFullscreen() }
 
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 pageProgress = newProgress
@@ -2285,8 +2269,26 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(-1, -1); setGravity(Gravity.CENTER) }
     }
 
+    private fun exitWebsiteFullscreen() {
+        val custom = fullscreenCustomView ?: return
+        fullscreenCustomView = null
+        setContentView(root)
+        root.visibility = View.VISIBLE
+        (custom.parent as? ViewGroup)?.removeView(custom)
+        fullscreenCustomViewCallback?.onCustomViewHidden()
+        fullscreenCustomViewCallback = null
+        window.decorView.systemUiVisibility = if (isDark) 0 else
+            (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.show(WindowInsets.Type.systemBars())
+        }
+        setChromeVisible(true)
+        root.requestApplyInsets()
+    }
+
     private fun handleSystemBack() {
-        if (fullscreenCustomView != null) { (active()?.webChromeClient as? WebChromeClient)?.onHideCustomView(); return }
+        if (fullscreenCustomView != null) { exitWebsiteFullscreen(); return }
         val web = active()
         when {
             web?.canGoBack() == true -> web.goBack()
