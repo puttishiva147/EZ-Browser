@@ -670,45 +670,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         showActive()
     }
 
-    private val promoCooldownMs = 20L * 60L * 1000L
-    private val promoEnabledKey = "app_discovery_promo_enabled"
-    private val promoLastActionKey = "app_discovery_promo_last_action"
-
-    private fun isAppDiscoveryPromoEligible(): Boolean {
-        if (!prefs.getBoolean(promoEnabledKey, true)) return false
-        val lastAction = prefs.getLong(promoLastActionKey, 0L)
-        return System.currentTimeMillis() - lastAction >= promoCooldownMs
-    }
-
-    private fun recordAppDiscoveryPromoAction() {
-        prefs.edit().putLong(promoLastActionKey, System.currentTimeMillis()).apply()
-    }
-
-    private fun openAppKartFromPromo(chip: View) {
-        recordAppDiscoveryPromoAction()
-        chip.visibility = View.GONE
-        addTab("https://appkart-bay.vercel.app/")
-    }
-
-    private inner class PromoAwareHomeFrame(context: Context, private val promoChip: View?) : FrameLayout(context) {
-        override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
-            val handled = super.dispatchTouchEvent(event)
-            if (event.actionMasked == android.view.MotionEvent.ACTION_UP && promoChip?.visibility == View.VISIBLE) {
-                val location = IntArray(2)
-                promoChip.getLocationOnScreen(location)
-                val x = event.rawX
-                val y = event.rawY
-                val inside = x >= location[0] && x <= location[0] + promoChip.width &&
-                    y >= location[1] && y <= location[1] + promoChip.height
-                if (!inside) {
-                    recordAppDiscoveryPromoAction()
-                    promoChip.visibility = View.GONE
-                }
-            }
-            return handled
-        }
-    }
-
     private fun buildNativeHome(): View {
         val palette = when (prefs.getInt("home_wallpaper", 0)) {
             1 -> intArrayOf(Color.rgb(7,38,57), Color.rgb(23,79,91), Color.rgb(7,16,32))
@@ -796,60 +757,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
                 .showSoftInput(homeQuery,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
         }
-        val promoChip = if (isAppDiscoveryPromoEligible()) LinearLayout(this).apply {
-            recordAppDiscoveryPromoAction()
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(7), dp(5), dp(8), dp(5))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(15).toFloat()
-                setColor(Color.argb(52, 236, 242, 255))
-                setStroke(dp(1), Color.argb(72, 220, 230, 255))
-            }
-            isClickable = true
-            isFocusable = true
-            contentDescription = "Explore all apps in the EZflexz ecosystem"
-            val logo = ImageView(this@MainActivity).apply {
-                setImageResource(R.drawable.ic_launcher_foreground)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = "EZflexz logo"
-            }
-            addView(logo, LinearLayout.LayoutParams(dp(19), dp(19)).apply { marginEnd = dp(4) })
-            val labels = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-            labels.addView(TextView(this@MainActivity).apply {
-                text = "Explore All Apps"
-                textSize = 9.5f
-                maxLines = 1
-                includeFontPadding = false
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(Color.WHITE)
-            })
-            labels.addView(TextView(this@MainActivity).apply {
-                text = "EZflexz ecosystem"
-                textSize = 7f
-                maxLines = 1
-                includeFontPadding = false
-                setTextColor(Color.argb(180, 225, 232, 246))
-            })
-            addView(labels, LinearLayout.LayoutParams(-2, -2))
-            setOnClickListener { openAppKartFromPromo(this) }
-        } else null
-        val searchAndPromo = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        searchAndPromo.addView(search, LinearLayout.LayoutParams(0, dp(58), 1f))
-        promoChip?.let { chip ->
-            searchAndPromo.addView(chip, LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(5) })
-        }
-        body.addView(searchAndPromo, LinearLayout.LayoutParams(-1, dp(58)).apply { bottomMargin = dp(22) })
+        body.addView(search,LinearLayout.LayoutParams(-1,dp(58)).apply { bottomMargin=dp(22) })
         data class Dock(val name:String,val url:String,val icon:Int)
         val links= mutableListOf(
             Dock("YouTube","https://youtube.com",R.drawable.brand_youtube),Dock("Gmail","https://mail.google.com",R.drawable.brand_gmail),
             Dock("Google","https://google.com",R.drawable.brand_google),Dock("GitHub","https://github.com",R.drawable.brand_github),
             Dock("Drive","https://drive.google.com",R.drawable.brand_drive),Dock("ChatGPT","https://chatgpt.com",R.drawable.brand_openai),
-            Dock("Claude","https://claude.ai",R.drawable.brand_claude),Dock("Add","",R.drawable.ic_add))
+            Dock("Claude","https://claude.ai",R.drawable.brand_claude),Dock("AppKart","https://appkart-bay.vercel.app/",R.drawable.ic_open_in_new),
+            Dock("Add","",R.drawable.ic_add))
         links.addAll(readPinnedShortcuts().map { Dock(it.first,it.second,R.drawable.ic_open_in_new) })
         val floatingField = FloatingShortcutField(this).apply {
             contentDescription = "Floating website shortcuts"
@@ -908,7 +823,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if(recent.isEmpty()) body.addView(text("Your recent websites will appear here.",12f,Color.argb(200,255,255,255)))
         recent.forEach { index -> body.addView(text(tabs[index].title?:tabs[index].url?: "Website",13f).apply { background=glass();setPadding(dp(14),dp(13),dp(14),dp(13));isClickable=true;setOnClickListener { current=index;showActive() } },LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(7) }) }
         scroll.addView(body)
-        val homeFrame=PromoAwareHomeFrame(this, promoChip)
+        val homeFrame=FrameLayout(this)
         homeFrame.addView(scroll,FrameLayout.LayoutParams(-1,-1))
         homeFrame.addView(HomeParticleLayer(this),FrameLayout.LayoutParams(-1,-1))
         return homeFrame
@@ -2364,35 +2279,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 .setMessage("Camera and microphone access is requested by websites when needed. Android will ask you to allow or deny each request.")
                 .setPositiveButton("OK", null).show()
         }
-        val appDiscovery = group("App Discovery Promotion", "Optional, small home-screen chip for discovering apps in the EZflexz ecosystem.")
-        val promoToggleRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(7), dp(13), dp(7), dp(13))
-        }
-        val promoLabels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        promoLabels.addView(TextView(this).apply {
-            text = "Stop Promotional Display"
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(fg)
-        })
-        promoLabels.addView(TextView(this).apply {
-            text = "Turn off the AppKart discovery chip on the Home screen."
-            textSize = 10f
-            setTextColor(muted)
-            setPadding(0, dp(3), 0, 0)
-        })
-        promoToggleRow.addView(promoLabels, LinearLayout.LayoutParams(0, -2, 1f))
-        val promoSwitch = Switch(this).apply {
-            isChecked = !prefs.getBoolean(promoEnabledKey, true)
-            contentDescription = "Stop Promotional Display"
-            setOnCheckedChangeListener { _, checked ->
-                prefs.edit().putBoolean(promoEnabledKey, !checked).apply()
-            }
-        }
-        promoToggleRow.addView(promoSwitch)
-        appDiscovery.addView(promoToggleRow)
         content.addView(TextView(this).apply {
             text = "EZ Browser · Settings"; textSize = 10f; setTextColor(muted)
             gravity = Gravity.CENTER; setPadding(0, dp(22), 0, dp(8))
