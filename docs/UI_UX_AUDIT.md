@@ -55,7 +55,7 @@ Status meanings:
 | Downloads | Empty state / system downloads handoff | Present | Dedicated empty state and Android downloads intent. |
 | Settings | Settings landing page | Present | Native settings page with grouped rows. |
 | Settings | Search engine / homepage | Present | Selectable search engine and homepage editor. |
-| Settings | Appearance / accent / text zoom / AMOLED | Present/Partial | Settings controls exist; theme coverage is inconsistent and must be unified. |
+| Settings | Appearance / accent / text zoom / AMOLED | Present/Partial | Shared light/dark surface tokens are in place; app theme is selected before widget/dialog creation, with separate light dialog, edit-field and button styles. Some custom surfaces and home wallpaper combinations still require device visual review. |
 | Settings | Toolbar customization | Partial | Reorder bottom navigation and home dock only; no global move/hide editor. |
 | Settings | Privacy / app permissions | Partial | Privacy centre and Android app permission shortcut. |
 | Settings | Password manager, autofill, language, notifications, accessibility, site settings, default browser, advanced reset | Missing | No browser-managed screens found. |
@@ -75,17 +75,17 @@ Status meanings:
 | Accessibility | Native controls and some content descriptions | Partial | Several controls expose descriptions; systematic screen-reader/focus/contrast audit not performed. |
 
 ## High-priority findings
-1. The current UI is not a complete premium redesign. It uses many hand-built LinearLayouts, TextViews and AlertDialogs with repeated hard-coded colors and dimensions.
+1. The current UI is not a complete premium redesign. It uses many hand-built LinearLayouts, TextViews and AlertDialogs. A shared semantic palette and light/dark dialog styles now reduce (but do not eliminate) repeated hard-coded colors and dimensions.
 2. The light-theme setting is not a true complete light theme: the shared `textColor()` returns the light foreground constant, while many screens hard-code dark surfaces and light text.
 3. Most UI/navigation is concentrated in one very large activity, increasing regression risk and making visual consistency difficult.
 4. The requested full-screen inventory contains many capabilities not present in the current architecture. They must not be represented as working controls until implemented.
 5. The README feature/security table is stale relative to the current PIN-only direction and needs correction.
-6. Recently closed tabs are URL-only and in-memory. Private browsing is explicitly limited and must not be marketed as anonymity.
+6. Main-frame WebView load failures now have a native retry/home recovery surface. Recently closed tabs are URL-only and in-memory. Private browsing is explicitly limited and must not be marketed as anonymity.
 7. Browser-level features such as certificate inspection, tracking protection, password/autofill management, translation, extensions, and cloud sync require additional architecture or platform integrations; they are not simple visual additions.
 
 ## Redesign implementation sequence
-1. Establish shared theme tokens, typography, spacing, component styles and responsive surfaces.
-2. Redesign the browser shell and home/start page without replacing WebView.
+1. Establish shared theme tokens, typography, spacing, component styles and responsive surfaces. Shared light/dark surfaces and theme-aware native dialogs are now started; remaining custom surfaces need visual QA.
+2. Redesign the browser shell and home/start page without replacing WebView. Browser chrome surfaces and home content now use theme-aware tokens, but the full visual redesign is still outstanding.
 3. Redesign tab overview, branch dashboard, bookmarks/history library and downloads.
 4. Replace generic settings/dialog styling with consistent native screens and accessible controls.
 5. Add a real layout editor for supported action groups (reorder and hide/show where safe); do not promise arbitrary pixel placement.
