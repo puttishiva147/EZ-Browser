@@ -346,6 +346,69 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun active(): WebView? = tabs.getOrNull(current)
+
+    private fun clearPageError() {
+        pageErrorOverlay?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        pageErrorOverlay = null
+    }
+
+    private fun showPageError(description: String?) {
+        if (!::host.isInitialized) return
+        clearPageError()
+        val connected = runCatching {
+            val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            @Suppress("DEPRECATION")
+            manager.activeNetworkInfo?.isConnected == true
+        }.getOrDefault(false)
+        val offline = !connected
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(28), dp(28), dp(36))
+            setBackgroundColor(background())
+        }
+        panel.addView(TextView(this).apply {
+            text = if (offline) "⌁" else "!"
+            textSize = 42f
+            gravity = Gravity.CENTER
+            setTextColor(accent)
+        })
+        panel.addView(TextView(this).apply {
+            text = if (offline) "You’re offline" else "This page couldn’t load"
+            textSize = 21f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(fg)
+            setPadding(0, dp(14), 0, dp(8))
+        })
+        panel.addView(TextView(this).apply {
+            text = if (offline) "Check your internet connection, then try again." else
+                (description?.takeIf { it.isNotBlank() } ?: "The website did not respond. Check the address and try again.")
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(muted)
+            setPadding(0, 0, 0, dp(18))
+        })
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        fun action(label: String, run: () -> Unit) {
+            actions.addView(TextView(this).apply {
+                text = label
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(if (label == "Try again") Color.WHITE else fg)
+                background = rounded(if (label == "Try again") accent else surfaceChip(), 999f)
+                setPadding(dp(18), dp(12), dp(18), dp(12))
+                setOnClickListener { clearPageError(); run() }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        }
+        action("Try again") { active()?.reload() }
+        action("Go home") { openHome() }
+        panel.addView(actions)
+        pageErrorOverlay = panel
+        host.addView(panel, FrameLayout.LayoutParams(-1, -1))
+    }
+
     private fun showActiveIfNeeded() { if (::host.isInitialized && current in tabHome.indices) showActive() }
     private fun updateTabCount() {
         if (::bottom.isInitialized) {
@@ -392,7 +455,19 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 if (parsed.scheme == "http" || parsed.scheme == "https") return false
                 return try { startActivity(Intent(Intent.ACTION_VIEW, parsed)); true } catch (_: Exception) { true }
             }
-            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { if(view==active()){address.setText(if(url?.startsWith("data:")==true) "" else url ?: "");progressBar.progress=5} }
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                if (view == active()) {
+                    clearPageError()
+                    address.setText(if (url?.startsWith("data:") == true) "" else url ?: "")
+                    progressBar.progress = 5
+                }
+            }
+            override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                if (view == active() && request?.isForMainFrame == true) {
+                    progressBar.progress = 0
+                    showPageError(error?.description?.toString())
+                }
+            }
             override fun onPageFinished(view: WebView?, url: String?) {
                 if (view == active()) { address.setText(if(url?.startsWith("data:")==true) "" else url ?: ""); progressBar.progress=100 }
                 if (view != null && isDesktop && url?.startsWith("http") == true) applyDesktopViewport(view)
