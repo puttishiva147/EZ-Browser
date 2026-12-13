@@ -142,6 +142,18 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }, animationDuration)
     }
 
+    private fun showPermissionSettingsDialog(title: String, message: String) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("Open settings") { _, _ ->
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + packageName)))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
@@ -738,8 +750,22 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             .setTitle("Website permission request")
                             .setMessage(origin + " wants access to your " + labels.joinToString(" and ") + ". Allow only if you trust this website.")
                             .setPositiveButton("Continue") { _, _ ->
-                                if (androidPermissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) request.grant(requested)
-                                else requestPermissions(androidPermissions.toTypedArray(), webPermissionRequestCode)
+                                if (androidPermissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
+                                    request.grant(requested)
+                                } else {
+                                    val permanentlyDenied = androidPermissions.any { permission ->
+                                        prefs.getBoolean("asked_$permission", false) &&
+                                            !shouldShowRequestPermissionRationale(permission)
+                                    }
+                                    if (permanentlyDenied) {
+                                        pendingWebPermission = null
+                                        request.deny()
+                                        showPermissionSettingsDialog(origin + " needs permission", "Enable camera or microphone access for EZ Browser in Android app settings, then retry the website action.")
+                                    } else {
+                                        androidPermissions.forEach { prefs.edit().putBoolean("asked_$it", true).apply() }
+                                        requestPermissions(androidPermissions.toTypedArray(), webPermissionRequestCode)
+                                    }
+                                }
                             }
                             .setNegativeButton("Deny") { _, _ -> pendingWebPermission = null; request.deny() }
                             .setOnCancelListener { pendingWebPermission = null; request.deny() }
@@ -766,7 +792,19 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                                 pendingGeoCallback?.invoke(origin, true, false)
                                 pendingGeoCallback = null; pendingGeoOrigin = null
                             } else {
-                                requestPermissions(arrayOf(fine, coarse), geoPermissionRequestCode)
+                                val locationPermissions = arrayOf(fine, coarse)
+                                val permanentlyDenied = locationPermissions.any { permission ->
+                                    prefs.getBoolean("asked_$permission", false) &&
+                                        !shouldShowRequestPermissionRationale(permission)
+                                }
+                                if (permanentlyDenied) {
+                                    pendingGeoCallback?.invoke(origin, false, false)
+                                    pendingGeoCallback = null; pendingGeoOrigin = null
+                                    showPermissionSettingsDialog("Location permission is off", "Enable location access for EZ Browser in Android app settings, then retry the website request.")
+                                } else {
+                                    locationPermissions.forEach { prefs.edit().putBoolean("asked_$it", true).apply() }
+                                    requestPermissions(locationPermissions, geoPermissionRequestCode)
+                                }
                             }
                         }
                         .setNegativeButton("Deny") { _, _ ->
