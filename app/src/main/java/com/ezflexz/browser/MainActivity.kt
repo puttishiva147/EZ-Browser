@@ -1592,51 +1592,88 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun showSaved(key: String, title: String) {
-        val values = (prefs.getStringSet(key, emptySet()) ?: emptySet()).toList().reversed()
-        val dialog = android.app.Dialog(this)
-        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(14), dp(14), dp(12)) }
-        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        heading.addView(TextView(this).apply { text = title; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg) })
-        heading.addView(TextView(this).apply { text = values.size.toString() + " saved items"; textSize = 10f; setTextColor(muted) })
-        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
-        val close = TextView(this).apply { text = "×"; textSize = 26f; gravity = Gravity.CENTER; setTextColor(muted); setOnClickListener { dialog.dismiss() } }
-        header.addView(close, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val dialog=android.app.Dialog(this)
+        val page=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(background()) }
+        val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(18),dp(16),dp(14),dp(12)) }
+        val heading=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+        val headingTitle=TextView(this).apply { text=title; textSize=23f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg) }
+        val headingCount=TextView(this).apply { textSize=10f; setTextColor(muted) }
+        heading.addView(headingTitle); heading.addView(headingCount)
+        header.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
+        header.addView(TextView(this).apply { text="×"; textSize=25f; gravity=Gravity.CENTER; setTextColor(fg); setOnClickListener { dialog.dismiss() } },LinearLayout.LayoutParams(dp(42),dp(42)))
         page.addView(header)
-        val scroll = ScrollView(this)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(6), dp(16), dp(22)) }
-        if (values.isEmpty()) {
-            val empty = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(24), dp(54), dp(24), dp(54)); background = rounded(surfaceCard(), 25f) }
-            empty.addView(TextView(this).apply { text = if (key == "bookmarks") "◇" else "◷"; textSize = 38f; gravity = Gravity.CENTER; setTextColor(accent) })
-            empty.addView(TextView(this).apply { text = if (key == "bookmarks") "No bookmarks yet" else "No browsing history yet"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(fg); setPadding(0, dp(10), 0, dp(5)) })
-            empty.addView(TextView(this).apply { text = if (key == "bookmarks") "Save pages from the browser menu and find them here." else "Websites you visit will appear here."; textSize = 11f; gravity = Gravity.CENTER; setTextColor(muted) })
-            list.addView(empty, LinearLayout.LayoutParams(-1, -2))
+        val search=EditText(this).apply {
+            hint=if(key=="bookmarks") "Search saved websites" else "Search browsing history"
+            setHintTextColor(muted); setTextColor(fg); textSize=13f; singleLine=true
+            background=rounded(surfaceRaised(),999f); setPadding(dp(16),dp(10),dp(16),dp(10))
         }
-        values.forEach { url ->
-            val uri = runCatching { Uri.parse(url) }.getOrNull()
-            val card = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(13), dp(13), dp(10), dp(13)); background = rippleSurface(surfaceCard(), 20f) }
-            card.addView(FrameLayout(this).apply {
-                background = rounded(surfaceIcon(), 999f)
-                addView(TextView(this@MainActivity).apply { text = if (key == "bookmarks") "◇" else "◷"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(fg) }, FrameLayout.LayoutParams(-1, -1))
-            }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(11) })
-            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            labels.addView(TextView(this).apply { text = uri?.host ?: url; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(fg); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-            labels.addView(TextView(this).apply { text = url; textSize = 9f; setTextColor(muted); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(3), 0, 0) })
-            card.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-            val open = TextView(this).apply { text = "OPEN"; textSize = 9f; typeface = Typeface.DEFAULT_BOLD; setTextColor(accent); setPadding(dp(9), dp(10), dp(9), dp(10)); setOnClickListener { dialog.dismiss(); addTab(url) } }
-            card.addView(open)
-            card.setOnClickListener { dialog.dismiss(); addTab(url) }
-            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        page.addView(search,LinearLayout.LayoutParams(-1,dp(46)).apply { leftMargin=dp(16); rightMargin=dp(16); bottomMargin=dp(10) })
+        val scroll=ScrollView(this)
+        val list=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(5),dp(16),dp(20)) }
+        scroll.addView(list); page.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        fun values()=(prefs.getStringSet(key,emptySet())?:emptySet()).toList().reversed()
+        fun render() {
+            val all=values()
+            headingCount.text="${all.size} saved items"
+            list.removeAllViews()
+            val query=search.text.toString().trim()
+            val shown=all.filter { it.contains(query,true) }
+            if(shown.isEmpty()) {
+                list.addView(TextView(this).apply {
+                    text=if(all.isEmpty()) if(key=="bookmarks") "No bookmarks yet\nSave a page from the browser menu to keep it here." else "No browsing history yet\nPages you visit will appear here." else "No matching pages"
+                    textSize=13f; gravity=Gravity.CENTER; setTextColor(muted)
+                    background=rounded(surfaceCard(),24f); setPadding(dp(22),dp(45),dp(22),dp(45))
+                },LinearLayout.LayoutParams(-1,-2))
+            }
+            shown.forEach { url ->
+                val uri=runCatching{Uri.parse(url)}.getOrNull()
+                val card=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(12),dp(12),dp(9),dp(12)); background=rippleSurface(surfaceCard(),20f) }
+                card.addView(TextView(this).apply {
+                    text=if(key=="bookmarks") "◇" else "◷"; textSize=21f; gravity=Gravity.CENTER; setTextColor(fg)
+                    background=rounded(surfaceIcon(),999f)
+                },LinearLayout.LayoutParams(dp(40),dp(40)).apply { marginEnd=dp(10) })
+                val labels=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+                labels.addView(TextView(this).apply { text=uri?.host?:url; textSize=13f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg); maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END })
+                labels.addView(TextView(this).apply { text=url; textSize=9f; setTextColor(muted); maxLines=2; ellipsize=android.text.TextUtils.TruncateAt.END; setPadding(0,dp(3),0,0) })
+                card.addView(labels,LinearLayout.LayoutParams(0,-2,1f))
+                val actions=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER }
+                val open=TextView(this).apply { text="OPEN"; textSize=9f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg); setPadding(dp(8),dp(7),dp(8),dp(7)); setOnClickListener { dialog.dismiss(); addTab(url) } }
+                val remove=TextView(this).apply { text="REMOVE"; textSize=8f; typeface=Typeface.DEFAULT_BOLD; setTextColor(muted); setPadding(dp(8),dp(6),dp(8),dp(5)); setOnClickListener {
+                    val updated=prefs.getStringSet(key,emptySet())?.toMutableSet()?:mutableSetOf()
+                    updated.remove(url); prefs.edit().putStringSet(key,updated).apply(); render()
+                } }
+                actions.addView(open); actions.addView(remove)
+                card.addView(actions)
+                card.setOnClickListener { dialog.dismiss(); addTab(url) }
+                list.addView(card,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(8) })
+            }
         }
-        scroll.addView(list); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        if (values.isNotEmpty()) {
-            val clear = TextView(this).apply { text = "CLEAR ALL"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#FF9B9B")); setPadding(dp(16), dp(15), dp(16), dp(18)); setOnClickListener {
-                AlertDialog.Builder(this@MainActivity).setTitle("Clear $title?").setMessage("This cannot be undone.").setNegativeButton("Cancel", null).setPositiveButton("Clear") { _, _ -> prefs.edit().remove(key).apply(); dialog.dismiss(); showSaved(key, title) }.show()
-            } }
-            page.addView(clear)
+        search.addTextChangedListener(object:android.text.TextWatcher{
+            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){render()}
+            override fun afterTextChanged(s:android.text.Editable?){}
+        })
+        render()
+        if(key=="bookmarks") {
+            page.addView(TextView(this).apply {
+                text="＋  ADD CURRENT PAGE"; textSize=10f; typeface=Typeface.DEFAULT_BOLD; gravity=Gravity.CENTER
+                setTextColor(fg); setPadding(dp(14),dp(15),dp(14),dp(15))
+                setOnClickListener { bookmark(); dialog.dismiss(); showSaved(key,title) }
+            })
         }
+        val footer=TextView(this).apply {
+            text="CLEAR ALL"; textSize=10f; typeface=Typeface.DEFAULT_BOLD; gravity=Gravity.CENTER
+            setTextColor(muted); setPadding(dp(16),dp(12),dp(16),dp(16))
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity).setTitle("Clear $title?")
+                    .setMessage("This cannot be undone.")
+                    .setNegativeButton("Cancel",null)
+                    .setPositiveButton("Clear") { _,_ -> prefs.edit().remove(key).apply(); dialog.dismiss(); showSaved(key,title) }.show()
+            }
+        }
+        page.addView(footer)
         dialog.setContentView(page); dialog.show()
-        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(-1, -1); setGravity(Gravity.CENTER) }
+        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(-1,-1); setGravity(Gravity.CENTER) }
     }
 
     private fun profileId(name: String): String = "ezflexz_" + name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(32)
