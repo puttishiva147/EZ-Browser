@@ -3,6 +3,10 @@
 Notable changes to EZ Browser.
 
 ## Unreleased
+- Added subtle native home-screen entrance and navigation press feedback using alpha, translation and scale properties.
+- Added Android reduced-motion support through animator accessibility settings and the global animation scale; browser chrome transitions become instant when motion is disabled.
+- Added lightweight native window and dialog entrance/exit transitions.
+- Bumped Android version to 1.2.7 (version code 10).
 - Restored the compact 20-minute AppKart discovery chip beside the Home search bar while keeping AppKart as a normal floating shortcut bubble.
 - Added persistent cooldown handling and a bottom-of-Settings Stop Promotional Display control.
 - Bumped Android version to 1.2.6 (version code 9).
