@@ -667,100 +667,225 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun buildNativeHome(): View {
-        val palette = if (!isDark) intArrayOf(Color.rgb(250,250,250), Color.rgb(235,235,235), Color.rgb(245,245,245)) else intArrayOf(Color.BLACK, Color.rgb(18,18,18), Color.rgb(5,5,5))
+        val foreground = if (isDark) Color.WHITE else Color.BLACK
+        val secondary = if (isDark) Color.parseColor("#B8B8B8") else Color.parseColor("#666666")
+        val page = if (isDark) Color.BLACK else Color.parseColor("#F7F7F7")
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            val selectedWallpaper = prefs.getString("home_wallpaper_uri", null)
-            val photo = selectedWallpaper?.let { uri -> runCatching { contentResolver.openInputStream(Uri.parse(uri))?.use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull() }
-            background = if (photo != null) android.graphics.drawable.BitmapDrawable(resources, photo)
-                else android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, palette)
-            setOnScrollChangeListener { _, _, y, _, oldY -> if (y > oldY + dp(8)) setChromeVisible(false) else if (y < oldY - dp(8)) setChromeVisible(true) }
+            setBackgroundColor(page)
+            clipToPadding = false
+            setOnScrollChangeListener { _, _, y, _, oldY ->
+                if (y > oldY + dp(8)) setChromeVisible(false)
+                else if (y < oldY - dp(8)) setChromeVisible(true)
+            }
         }
-        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(28)) }
-        val homeForeground = if (isDark || prefs.getString("home_wallpaper_uri", null) != null || prefs.getInt("home_wallpaper", 0) != 0) Color.WHITE else fg
-        fun text(value: String, size: Float, color: Int = homeForeground, bold: Boolean = false) = TextView(this).apply {
-            text = value; textSize = size; setTextColor(color); if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(30))
         }
-        fun glass() = rounded(if (isDark) Color.argb(24,255,255,255) else Color.argb(245,255,255,255),22f).apply { setStroke(dp(1), if (isDark) Color.argb(45,255,255,255) else Color.rgb(220,220,220)) }
-        val head = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
-        head.addView(text("EZ BROWSER",11f,homeForeground,true),LinearLayout.LayoutParams(0,-2,1f))
-        head.addView(text("PERSONALIZE  ⚙",10f).apply { setPadding(dp(12),dp(10),dp(12),dp(10)); background=glass(); setOnClickListener { homePersonalizeDialog() } })
-        body.addView(head)
-        val hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        body.addView(text(when(hour){in 5..11->"Good morning";in 12..16->"Good afternoon";in 17..21->"Good evening";else->"Welcome back"},15f).apply { gravity=Gravity.CENTER; setPadding(0,dp(35),0,dp(4)) })
-        body.addView(TextClock(this).apply { format12Hour="h:mm";format24Hour="HH:mm";textSize=58f;gravity=Gravity.CENTER;setTextColor(homeForeground);typeface=Typeface.create("sans-serif-light",0);includeFontPadding=false },LinearLayout.LayoutParams(-1,-2))
-        body.addView(TextClock(this).apply { format12Hour="EEEE, d MMMM";format24Hour="EEEE, d MMMM";textSize=13f;gravity=Gravity.CENTER;setTextColor(if (homeForeground == Color.WHITE) Color.argb(210,255,255,255) else Color.parseColor("#68758A"));setPadding(0,dp(4),0,dp(24)) })
-        val search=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;background=glass();setPadding(dp(15),dp(4),dp(12),dp(4));isClickable=true;setOnClickListener { address.requestFocus();(getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(address,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) } }
-        search.addView(text("⌕",25f),LinearLayout.LayoutParams(dp(34),dp(48)))
-        search.addView(text("Search the web or enter a website",14f,(if (homeForeground == Color.WHITE) Color.argb(230,255,255,255) else Color.parseColor("#68758A"))),LinearLayout.LayoutParams(0,-2,1f))
-        search.addView(text("↗",19f))
-        body.addView(search,LinearLayout.LayoutParams(-1,dp(58)).apply { bottomMargin=dp(22) })
-        body.addView(text("YOUR DOCK",10f,homeForeground,true),LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(9) })
-        val dock=android.widget.GridLayout(this).apply { columnCount=4;background=glass();setPadding(dp(7),dp(9),dp(7),dp(9)) }
-        data class Dock(val name:String,val url:String,val icon:Int)
-        val links= mutableListOf(
-            Dock("YouTube","https://youtube.com",R.drawable.brand_youtube),Dock("Gmail","https://mail.google.com",R.drawable.brand_gmail),
-            Dock("Google","https://google.com",R.drawable.brand_google),Dock("GitHub","https://github.com",R.drawable.brand_github),
-            Dock("Drive","https://drive.google.com",R.drawable.brand_drive),Dock("ChatGPT","https://chatgpt.com",R.drawable.brand_openai),
-            Dock("Claude","https://claude.ai",R.drawable.brand_claude),Dock("Add","",R.drawable.ic_add))
-        links.addAll(readPinnedShortcuts().map { Dock(it.first,it.second,R.drawable.ic_open_in_new) })
+        fun label(value: String, size: Float, color: Int = foreground, bold: Boolean = false) =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+                if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                includeFontPadding = false
+            }
+        fun glass(radius: Float = 24f): android.graphics.drawable.Drawable =
+            rounded(if (isDark) Color.rgb(17,17,17) else Color.WHITE, radius).apply {
+                setStroke(dp(1), if (isDark) Color.rgb(54,54,54) else Color.rgb(220,220,220))
+            }
+
+        // Compact identity row; the browser's live address bar remains available above the page.
+        val identity = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val mark = TextView(this).apply {
+            text = "EZ"
+            textSize = 22f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD_ITALIC)
+            setTextColor(foreground)
+            gravity = Gravity.CENTER
+        }
+        identity.addView(mark, LinearLayout.LayoutParams(dp(54), dp(48)))
+        val identityText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), 0, 0, 0)
+        }
+        identityText.addView(label("EZ Browser", 18f, foreground, true))
+        identityText.addView(label("Fast  ·  Private  ·  Powerful", 11f, secondary))
+        identity.addView(identityText, LinearLayout.LayoutParams(0, -2, 1f))
+        val settings = TextView(this).apply {
+            text = "⚙"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(foreground)
+            background = rippleSurface(if (isDark) Color.rgb(22,22,22) else Color.WHITE, 999f)
+            setPadding(dp(11), dp(8), dp(11), dp(8))
+            contentDescription = "Personalize home screen"
+            setOnClickListener { homePersonalizeDialog() }
+        }
+        identity.addView(settings, LinearLayout.LayoutParams(dp(44), dp(44)))
+        body.addView(identity)
+
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val greeting = when (hour) {
+            in 5..11 -> "GOOD MORNING"
+            in 12..16 -> "GOOD AFTERNOON"
+            in 17..21 -> "GOOD EVENING"
+            else -> "WELCOME BACK"
+        }
+        body.addView(label(greeting, 12f, secondary, true).apply {
+            letterSpacing = .22f
+            setPadding(0, dp(42), 0, dp(16))
+        })
+        body.addView(label("Where to?", 48f, foreground, true).apply {
+            letterSpacing = -.055f
+            setPadding(0, 0, 0, dp(12))
+        })
+        val underline = View(this).apply {
+            background = rounded(foreground, 999f)
+        }
+        body.addView(underline, LinearLayout.LayoutParams(dp(112), dp(4)).apply {
+            bottomMargin = dp(22)
+        })
+
+        val search = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = glass(999f)
+            setPadding(dp(15), dp(4), dp(15), dp(4))
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Search the web or enter a website"
+            setOnClickListener {
+                address.requestFocus()
+                (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                    .showSoftInput(address, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+        search.addView(label("⌕", 27f, foreground), LinearLayout.LayoutParams(dp(38), dp(48)))
+        search.addView(label("Search or enter URL", 14f, secondary), LinearLayout.LayoutParams(0, -2, 1f))
+        search.addView(label("↗", 20f, foreground))
+        body.addView(search, LinearLayout.LayoutParams(-1, dp(58)).apply {
+            bottomMargin = dp(28)
+        })
+
+        body.addView(label("YOUR SHORTCUTS", 10f, secondary, true).apply {
+            letterSpacing = .16f
+            setPadding(0, 0, 0, dp(14))
+        })
+
+        data class Dock(val name: String, val url: String, val icon: Int)
+        val links = mutableListOf(
+            Dock("YouTube", "https://youtube.com", R.drawable.brand_youtube),
+            Dock("Claude", "https://claude.ai", R.drawable.brand_claude),
+            Dock("GitHub", "https://github.com", R.drawable.brand_github),
+            Dock("Gmail", "https://mail.google.com", R.drawable.brand_gmail),
+            Dock("Google", "https://google.com", R.drawable.brand_google),
+            Dock("ChatGPT", "https://chatgpt.com", R.drawable.brand_openai),
+            Dock("Drive", "https://drive.google.com", R.drawable.brand_drive),
+            Dock("Add", "", R.drawable.ic_add)
+        )
+        links.addAll(readPinnedShortcuts().map { Dock(it.first, it.second, R.drawable.ic_open_in_new) })
         val dockOrder = (prefs.getString("home_dock_order", "") ?: "").split("|").filter { it.isNotBlank() }
-        val orderedLinks = links.sortedBy { item -> val at = dockOrder.indexOf(item.name); if (at < 0) Int.MAX_VALUE else at }
-        orderedLinks.forEachIndexed { i,item ->
-            val tile=LinearLayout(this).apply {
+        val orderedLinks = links.sortedBy { item ->
+            val at = dockOrder.indexOf(item.name)
+            if (at < 0) Int.MAX_VALUE else at
+        }
+        val dock = android.widget.GridLayout(this).apply {
+            columnCount = 3
+            useDefaultMargins = false
+            alignmentMode = android.widget.GridLayout.ALIGN_BOUNDS
+        }
+        orderedLinks.forEachIndexed { index, item ->
+            val tile = LinearLayout(this).apply {
                 tag = item.name
-                orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true
-                setPadding(dp(2),dp(9),dp(2),dp(9));background=rippleSurface(if (isDark) Color.argb(28,255,255,255) else Color.rgb(241,244,249),20f)
-                setOnClickListener { if(item.name=="Add")createShortcutDialog() else {tabHome[current]=false;navigate(item.url)} }
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(4), dp(10), dp(4), dp(8))
+                background = rippleSurface(Color.TRANSPARENT, 999f)
+                contentDescription = item.name
+                setOnClickListener {
+                    if (item.name == "Add") createShortcutDialog()
+                    else {
+                        tabHome[current] = false
+                        navigate(item.url)
+                    }
+                }
                 setOnLongClickListener { dragged ->
-                    if (Build.VERSION.SDK_INT >= 24) dragged.startDragAndDrop(ClipData.newPlainText("EZ Browser home tile", item.name), View.DragShadowBuilder(dragged), item.name, 0) else @Suppress("DEPRECATION") dragged.startDrag(ClipData.newPlainText("EZ Browser home tile", item.name), View.DragShadowBuilder(dragged), item.name, 0)
-                    Toast.makeText(this@MainActivity, "Drag to another shortcut to rearrange", Toast.LENGTH_SHORT).show()
+                    val clip = ClipData.newPlainText("EZ Browser home tile", item.name)
+                    if (Build.VERSION.SDK_INT >= 24) dragged.startDragAndDrop(clip, View.DragShadowBuilder(dragged), item.name, 0)
+                    else @Suppress("DEPRECATION") dragged.startDrag(clip, View.DragShadowBuilder(dragged), item.name, 0)
+                    Toast.makeText(this@MainActivity, "Drag to rearrange shortcuts", Toast.LENGTH_SHORT).show()
                     true
                 }
                 setOnDragListener { target, event ->
-                    when (event.action) {
-                        android.view.DragEvent.ACTION_DROP -> {
-                            val source = event.localState as? String
-                            val targetName = target.tag as? String
-                            if (source != null && targetName != null && source != targetName) {
-                                val names = orderedLinks.map { it.name }.toMutableList()
-                                val from = names.indexOf(source); val to = names.indexOf(targetName)
-                                if (from >= 0 && to >= 0) {
-                                    val moved = names.removeAt(from); names.add(to, moved)
-                                    prefs.edit().putString("home_dock_order", names.joinToString("|")).apply()
-                                    showActive()
-                                }
+                    if (event.action == android.view.DragEvent.ACTION_DROP) {
+                        val source = event.localState as? String
+                        val targetName = target.tag as? String
+                        if (source != null && targetName != null && source != targetName) {
+                            val names = orderedLinks.map { it.name }.toMutableList()
+                            val from = names.indexOf(source)
+                            val to = names.indexOf(targetName)
+                            if (from >= 0 && to >= 0) {
+                                val moved = names.removeAt(from)
+                                names.add(to, moved)
+                                prefs.edit().putString("home_dock_order", names.joinToString("|")).apply()
+                                showActive()
                             }
-                            true
                         }
-                        else -> true
                     }
+                    true
                 }
             }
-            tile.addView(FrameLayout(this).apply { background=rounded(if (isDark) Color.argb(34,255,255,255) else Color.rgb(231,237,246),999f); addView(ImageView(this@MainActivity).apply { setImageResource(item.icon);scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=item.name },FrameLayout.LayoutParams(dp(25),dp(25),Gravity.CENTER)) },LinearLayout.LayoutParams(dp(40),dp(40)))
-            tile.addView(text(item.name,10f).apply { gravity=Gravity.CENTER;maxLines=1 })
-            dock.addView(tile,android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(i/4),android.widget.GridLayout.spec(i%4,1f)).apply { width=0;height=dp(65) })
+            val circle = FrameLayout(this).apply {
+                background = glass(999f)
+                elevation = dp(2).toFloat()
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(item.icon)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    imageTintList = if (item.name == "Add") android.content.res.ColorStateList.valueOf(foreground) else null
+                    contentDescription = item.name
+                }, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
+            }
+            tile.addView(circle, LinearLayout.LayoutParams(dp(104), dp(104)))
+            tile.addView(label(item.name, 12f, foreground, true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setPadding(0, dp(8), 0, 0)
+            }, LinearLayout.LayoutParams(-1, -2))
+            dock.addView(tile, android.widget.GridLayout.LayoutParams(
+                android.widget.GridLayout.spec(index / 3, 1f),
+                android.widget.GridLayout.spec(index % 3, 1f)
+            ).apply {
+                width = 0
+                height = dp(142)
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            })
         }
         body.addView(dock)
-        body.addView(text("AT A GLANCE",10f,homeForeground,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(22);bottomMargin=dp(9) })
-        val row=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
-        val battery=registerReceiver(null,android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level=battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL,-1)?:-1
-        val scale=battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE,100)?:100
-        val pct=if(level>=0&&scale>0) "${level*100/scale}%" else "—"
-        row.addView(text("▰  BATTERY\n$pct",13f).apply { background=glass();setPadding(dp(14),dp(16),dp(14),dp(16)) },LinearLayout.LayoutParams(0,dp(78),1f).apply { marginEnd=dp(6) })
-        row.addView(text("▦  CALENDAR\nOpen calendar",13f).apply { background=glass();setPadding(dp(14),dp(16),dp(14),dp(16));isClickable=true;setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)) } } },LinearLayout.LayoutParams(0,dp(78),1f).apply { marginStart=dp(6) })
-        body.addView(row)
-        body.addView(text("QUICK NOTES",10f,homeForeground,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(20);bottomMargin=dp(8) })
-        body.addView(EditText(this).apply {
-            hint="Write a thought or reminder…";setText(prefs.getString("home_note","")?: "");setTextColor(homeForeground);setHintTextColor(if (homeForeground == Color.WHITE) Color.argb(170,255,255,255) else Color.parseColor("#8B96A8"));textSize=13f;minLines=2;maxLines=4;background=glass();setPadding(dp(14),dp(12),dp(14),dp(12))
-            addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){prefs.edit().putString("home_note",s.toString()).apply()};override fun afterTextChanged(e:android.text.Editable?) {}})
-        },LinearLayout.LayoutParams(-1,-2))
-        body.addView(text("RECENTLY OPENED",10f,homeForeground,true),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(20);bottomMargin=dp(8) })
-        val recent=tabs.indices.filter { it!=current&&tabHome.getOrNull(it)!=true }.takeLast(3).reversed()
-        if(recent.isEmpty()) body.addView(text("Your recent websites will appear here.",12f,if (homeForeground == Color.WHITE) Color.argb(200,255,255,255) else Color.parseColor("#68758A")))
-        recent.forEach { index -> body.addView(text(tabs[index].title?:tabs[index].url?: "Website",13f).apply { background=glass();setPadding(dp(14),dp(13),dp(14),dp(13));isClickable=true;setOnClickListener { current=index;showActive() } },LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(7) }) }
-        scroll.addView(body);return scroll
+
+        val recent = tabs.indices.filter { it != current && tabHome.getOrNull(it) != true }.takeLast(3).reversed()
+        if (recent.isNotEmpty()) {
+            body.addView(label("RECENTLY OPENED", 10f, secondary, true).apply {
+                letterSpacing = .16f
+                setPadding(0, dp(18), 0, dp(10))
+            })
+            recent.forEach { index ->
+                body.addView(label(tabs[index].title ?: tabs[index].url ?: "Website", 13f, foreground).apply {
+                    background = glass(18f)
+                    setPadding(dp(14), dp(14), dp(14), dp(14))
+                    isClickable = true
+                    setOnClickListener { current = index; showActive() }
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            }
+        }
+        scroll.addView(body)
+        return scroll
     }
 
     private fun homePersonalizeDialog() {
