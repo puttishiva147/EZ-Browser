@@ -391,6 +391,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         page.addView(selectionButton("+  ADD BRANCH") { showBranchEditorScreen(null) },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        page.addView(selectionButton("MANAGE BRANCH DETAILS") { showBranchManagementScreen() },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
         page.addView(selectionButton("BACK TO PROFILES") { showProfileSelectionScreen() },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
         setContentView(page)
@@ -506,6 +508,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun showBranchManagementScreen() {
+        if (::host.isInitialized && host.isAttachedToWindow) saveCurrentProfileState()
         val page = makeSelectionPage("Your branches", "Manage the identity and details of each browsing space")
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
