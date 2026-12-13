@@ -501,7 +501,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     animate().scaleX(.93f).scaleY(.93f).setDuration(65).withEndAction {
                         animate().scaleX(1f).scaleY(1f).setDuration(105).start()
                     }.start()
-                    revealNavigationBar()\n                    fn()
+                    revealNavigationBar()
+                    fn()
                 }
             }
             val iconHolder=FrameLayout(this).apply {
