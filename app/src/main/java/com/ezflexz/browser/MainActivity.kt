@@ -847,8 +847,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 start()
             }
         }
-        override fun onDraw(canvas: Canvas) {            super.onDraw(canvas)
-            val u = minOf(width, height).toFloat() / 24f
+        override fun onDraw(canvas: Canvas) {            super.onDraw(canvas)            val u = minOf(width, height).toFloat() / 24f
             canvas.save()
             canvas.translate(width / 2f - 12f * u, height / 2f - 12f * u)
             canvas.scale(u, u)
@@ -938,35 +937,24 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         (chromeReveal.parent as? ViewGroup)?.removeView(chromeReveal)
 
         if (chromeVisible) {
-            // Normal browser controls own this row; keep the hide control aligned
-            // to the same right edge with a predictable touch target.
-            host.setPadding(0, 0, 0, 0)
-            top.addView(chromeReveal, LinearLayout.LayoutParams(-2, dp(36)).apply {
-                gravity = Gravity.END
-                topMargin = dp(6)
-                marginEnd = dp(2)
-            })
-            chromeReveal.text = "⌄  HIDE BARS"
-            chromeReveal.contentDescription = "Hide browser bars"
-        } else {
-            // Reserve a dedicated strip above the WebView so the floating control
-            // never covers page text, links, or website/browser controls. The
-            // negative top margin places the control inside that reserved strip.
-            val safeTop = statusBarInsetPx + dp(56)
-            host.setPadding(0, safeTop, 0, 0)
-            chromeReveal.text = "⌃  SHOW BARS"
-            chromeReveal.contentDescription = "Show browser bars"
-            host.addView(chromeReveal, FrameLayout.LayoutParams(-2, dp(36), Gravity.TOP or Gravity.END).apply {
-                topMargin = -dp(48) + dp(8)
-                marginEnd = dp(16)
-            })
+            // Do not keep a floating Hide Bars control permanently on screen.
+            chromeReveal.visibility = View.GONE
+            return
         }
+
+        // Show the recovery control only while browser bars are hidden.
+        // Keep it near the lower-right edge with a clear gap from the screen edge.
+        chromeReveal.text = "⌃  SHOW BARS"
+        chromeReveal.contentDescription = "Show browser bars"
+        host.addView(chromeReveal, FrameLayout.LayoutParams(-2, dp(38), Gravity.BOTTOM or Gravity.END).apply {
+            bottomMargin = dp(92) + navigationBarInsetPx
+            marginEnd = dp(16)
+        })
         chromeReveal.visibility = View.VISIBLE
         chromeReveal.setOnClickListener {
-            setChromeVisible(!chromeVisible, userInitiated = true)
+            setChromeVisible(true, userInitiated = true)
         }
     }
-
     private fun active(): WebView? = tabs.getOrNull(current)
     private fun showActiveIfNeeded() { if (::host.isInitialized && current in tabHome.indices) showActive() }
     private fun updateTabCount() {
@@ -1697,8 +1685,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
         private fun stepPhysics(dt: Float) {
             val maxX = (width - bubbleSize).coerceAtLeast(0).toFloat()
-            val maxY = (height - bubbleSize).coerceAtLeast(0).toFloat()
-            for (i in 0 until childCount) {
+            val maxY = (height - bubbleSize).coerceAtLeast(0).toFloat()            for (i in 0 until childCount) {
                 px[i] += vx[i] * dt
                 py[i] += vy[i] * dt
                 if (px[i] < 0f) { px[i] = 0f; vx[i] = kotlin.math.abs(vx[i]) }
@@ -2547,8 +2534,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     Toast.makeText(this, "Select between 2 and 6 tabs", Toast.LENGTH_SHORT).show()
                 } else {
                     splitTabs.clear()
-                    splitTabs.addAll(chosen)
-                    splitFirst = splitTabs[0]
+                    splitTabs.addAll(chosen)                    splitFirst = splitTabs[0]
                     splitSecond = splitTabs[1]
                     splitMode = true
                     current = splitTabs.first()
