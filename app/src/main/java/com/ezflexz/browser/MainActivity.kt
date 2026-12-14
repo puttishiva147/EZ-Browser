@@ -847,8 +847,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 start()
             }
         }
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
+        override fun onDraw(canvas: Canvas) {            super.onDraw(canvas)
             val u = minOf(width, height).toFloat() / 24f
             canvas.save()
             canvas.translate(width / 2f - 12f * u, height / 2f - 12f * u)
@@ -937,21 +936,32 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun attachChromeReveal() {
         if (!::chromeReveal.isInitialized || !::top.isInitialized || !::host.isInitialized) return
         (chromeReveal.parent as? ViewGroup)?.removeView(chromeReveal)
+
         if (chromeVisible) {
-            top.addView(chromeReveal, LinearLayout.LayoutParams(-2, dp(34)).apply {
+            // Normal browser controls own this row; keep the hide control aligned
+            // to the same right edge with a predictable touch target.
+            host.setPadding(0, 0, 0, 0)
+            top.addView(chromeReveal, LinearLayout.LayoutParams(-2, dp(36)).apply {
                 gravity = Gravity.END
-                topMargin = dp(5)
+                topMargin = dp(6)
+                marginEnd = dp(2)
             })
             chromeReveal.text = "⌄  HIDE BARS"
             chromeReveal.contentDescription = "Hide browser bars"
         } else {
-            host.addView(chromeReveal, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(12); marginEnd = dp(12)
-            })
+            // Reserve a dedicated strip above the WebView so the floating control
+            // never covers page text, links, or website/browser controls. The
+            // negative top margin places the control inside that reserved strip.
+            val safeTop = statusBarInsetPx + dp(56)
+            host.setPadding(0, safeTop, 0, 0)
             chromeReveal.text = "⌃  SHOW BARS"
             chromeReveal.contentDescription = "Show browser bars"
+            host.addView(chromeReveal, FrameLayout.LayoutParams(-2, dp(36), Gravity.TOP or Gravity.END).apply {
+                topMargin = -dp(48) + dp(8)
+                marginEnd = dp(16)
+            })
         }
-        chromeReveal.visibility = if (chromeVisible) View.VISIBLE else View.VISIBLE
+        chromeReveal.visibility = View.VISIBLE
         chromeReveal.setOnClickListener {
             setChromeVisible(!chromeVisible, userInitiated = true)
         }
@@ -1697,8 +1707,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 if (py[i] > maxY) { py[i] = maxY; vy[i] = -kotlin.math.abs(vy[i]) }
             }
             val minDistance = bubbleSize * 0.88f
-            for (i in 0 until childCount) for (j in i + 1 until childCount) {
-                val dx = (px[j] + bubbleSize / 2f) - (px[i] + bubbleSize / 2f)
+            for (i in 0 until childCount) for (j in i + 1 until childCount) {                val dx = (px[j] + bubbleSize / 2f) - (px[i] + bubbleSize / 2f)
                 val dy = (py[j] + bubbleSize / 2f) - (py[i] + bubbleSize / 2f)
                 val distance = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(0.1f)
                 if (distance < minDistance) {
@@ -2547,7 +2556,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
             }.setNegativeButton("Cancel", null).show()
     }
-
     private fun findOnPage() {
         val input = EditText(this).apply { hint = "Find text on this page"; setTextColor(textColor()) }
         AlertDialog.Builder(this).setTitle("Find in page").setView(input).setPositiveButton("Find") { _, _ ->
@@ -3296,4 +3304,3 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun Boolean?.orFalse(): Boolean = this ?: false
 }
-
