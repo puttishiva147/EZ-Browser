@@ -29,3 +29,4 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("org.bouncycastle:bcprov-jdk18on:1.83")
 }
+// Build audit refresh: rebuild the current default-branch source for APK verification.
