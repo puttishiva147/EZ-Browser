@@ -539,6 +539,23 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setPadding(dp(14), dp(12), dp(14), dp(12)); minLines = 2; maxLines = 3
         }
         form.addView(bio, LinearLayout.LayoutParams(-1, dp(76)).apply { topMargin = dp(10) })
+        val lockAction = TextView(this).apply {
+            text = if (branchGuard.isProtected("profile:" + profileId + ":branch:" + branch)) "CHANGE BRANCH LOCK" else "SET BRANCH LOCK"
+            textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER; background = rounded(Color.parseColor("#242424"), 14f)
+            setPadding(dp(14), dp(15), dp(14), dp(15))
+            setOnClickListener {
+                val scope = "profile:" + profileId + ":branch:" + branch
+                dialog.dismiss()
+                fun configure() {
+                    configureProtection(scope, "Protect branch · " + branch, "Branch protection saved") {
+                        Toast.makeText(this@MainActivity, "Branch lock updated", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                if (branchGuard.isProtected(scope)) unlockProtectedScope(scope, "Verify current branch lock", ::configure) else configure()
+            }
+        }
+        form.addView(lockAction, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val removePhoto = TextView(this).apply {
             text = "REMOVE PHOTO"; textSize = 10f; setTextColor(Color.LTGRAY)
@@ -564,11 +581,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             if (clean.isBlank()) {
                 Toast.makeText(this, "Enter a branch name", Toast.LENGTH_SHORT).show()
             } else {
+                val isBuiltInBranch = branch.equals("Personal", true) || branch.equals("Work", true)
                 val isActiveBranch = profileId == activeProfileId && activeWorkspace.equals(branch, true)
-                saveBranchMeta(profileId, branch, clean, "◈", bio.text.toString(), photoUri)
-                if (!clean.equals(branch, true)) {
-                    val store = branchMetaStore(profileId)
-                    val names = (store.getStringSet("workspaces", setOf("Personal", "Work")) ?: setOf("Personal", "Work")).toMutableSet()
+                val store = branchMetaStore(profileId)
+                val names = (store.getStringSet("workspaces", setOf("Personal", "Work")) ?: setOf("Personal", "Work")).toMutableSet()
+                if (!isBuiltInBranch && !clean.equals(branch, true) && names.any { it != branch && it.equals(clean, true) }) {
+                    Toast.makeText(this, "A branch with that name already exists", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                val stableBranchName = if (isBuiltInBranch) branch else clean
+                saveBranchMeta(profileId, stableBranchName, clean, "◈", bio.text.toString(), photoUri)
+                if (!isBuiltInBranch && !clean.equals(branch, true)) {
                     names.remove(branch); names.add(clean)
                     store.edit().putStringSet("workspaces", names).apply()
                     val all = runCatching { org.json.JSONObject(store.getString("branch_metadata", "{}") ?: "{}") }.getOrDefault(org.json.JSONObject())
@@ -3231,6 +3254,52 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             AlertDialog.Builder(this).setTitle("Website permissions")
                 .setMessage("Camera and microphone access is requested by websites when needed. Android will ask you to allow or deny each request.")
                 .setPositiveButton("OK", null).show()
+        }
+
+        val branchManagement = group("Branch management", "Delete custom branches. Personal and Work are permanent.")
+        val customBranches = workspaceNames().filterNot { it.equals("Personal", true) || it.equals("Work", true) }.sorted()
+        if (customBranches.isEmpty()) {
+            branchManagement.addView(TextView(this).apply {
+                text = "No custom branches to delete."
+                textSize = 11f; setTextColor(muted); setPadding(dp(7), dp(12), dp(7), dp(12))
+            })
+        } else {
+            customBranches.forEach { branchName ->
+                row(branchManagement, "Delete · " + branchName, "Permanently remove this custom branch", "Delete") {
+                    AlertDialog.Builder(this).setTitle("Delete " + branchName + "?")
+                        .setMessage("This removes the branch from this profile. Personal and Work cannot be deleted.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Continue") { _, _ ->
+                            fun deleteAfterVerification() {
+                                val scope = scopedBranch(branchName)
+                                if (branchGuard.isProtected(scope) && !branchGuard.disableAfterPolicyVerified(scope)) {
+                                    Toast.makeText(this, "Could not remove branch lock", Toast.LENGTH_LONG).show()
+                                    return
+                                }
+                                val names = workspaceNames()
+                                names.removeAll { it.equals(branchName, true) }
+                                val metadata = runCatching {
+                                    org.json.JSONObject(prefs.getString("branch_metadata", "{}") ?: "{}")
+                                }.getOrDefault(org.json.JSONObject())
+                                metadata.remove(branchName.lowercase())
+                                prefs.edit().putStringSet("workspaces", names)
+                                    .putString("branch_metadata", metadata.toString())
+                                    .apply()
+                                if (activeWorkspace.equals(branchName, true)) {
+                                    activeWorkspace = "Personal"
+                                    prefs.edit().putString("workspace_active", "Personal").apply()
+                                }
+                                Toast.makeText(this, "Branch deleted", Toast.LENGTH_SHORT).show()
+                                dialog.dismiss()
+                                settingsDialog()
+                            }
+                            val scope = scopedBranch(branchName)
+                            if (branchGuard.isProtected(scope)) {
+                                unlockProtectedScope(scope, "Verify branch lock before deletion") { deleteAfterVerification() }
+                            } else deleteAfterVerification()
+                        }.show()
+                }
+            }
         }
         content.addView(TextView(this).apply {
             text = "EZ Browser · Settings"; textSize = 10f; setTextColor(muted)
