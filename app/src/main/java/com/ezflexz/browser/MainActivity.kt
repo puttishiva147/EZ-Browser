@@ -922,10 +922,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             leftMargin = dp(16); rightMargin = dp(16); bottomMargin = dp(12)
         })
         bottom.bringToFront()
-        if (bottom.visibility != View.VISIBLE) {
+        if (chromeVisible) {
             bottom.alpha = 1f
             bottom.translationY = 0f
             bottom.visibility = View.VISIBLE
+            navRevealZone.visibility = View.GONE
+        } else {
+            bottom.visibility = View.GONE
+            navRevealZone.visibility = View.GONE
         }
         scheduleNavigationAutoHide()
     }
@@ -1863,6 +1867,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             text="Your tabs  ·  ${tabs.size} open"; textSize=20f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg)
         },LinearLayout.LayoutParams(0,dp(46),1f))
         header.addView(TextView(this).apply {
+            text="SPLIT"; textSize=11f; typeface=Typeface.DEFAULT_BOLD; gravity=Gravity.CENTER; setTextColor(accent); minWidth=dp(54); minHeight=dp(42)
+            setOnClickListener { dialog.dismiss(); configureSplitView() }
+        })
+        header.addView(TextView(this).apply {
             text="＋"; textSize=24f; gravity=Gravity.CENTER; setTextColor(accent); minWidth=dp(42)
             setOnClickListener { dialog.dismiss(); addTab("ezflexz://home") }
         })
@@ -2381,6 +2389,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             bottom.alpha = 1f
             top.visibility = View.VISIBLE
             bottom.visibility = View.VISIBLE
+            if (::navRevealZone.isInitialized) navRevealZone.visibility = View.GONE
         } else {
             top.animate().alpha(0f).setDuration(140).withEndAction {
                 if (!chromeVisible) {
@@ -2397,6 +2406,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         bottom.alpha = 1f
                     }
                 }.start()
+                if (::navRevealZone.isInitialized) navRevealZone.visibility = View.GONE
             }
         }
     }
@@ -2489,19 +2499,46 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             Toast.makeText(this, "Open at least two tabs to use split screen", Toast.LENGTH_SHORT).show()
             return
         }
-        val selected = BooleanArray(tabs.size) { index -> index == current || splitMode && index in splitTabs }
-        val labels = tabs.mapIndexed { i, web -> "${i + 1}. ${web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab"}" }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Choose up to 6 panes")
-            .setMultiChoiceItems(labels, selected) { _, which, checked ->
-                if (checked && selected.count { it } > 6) {
-                    selected[which] = false
-                    Toast.makeText(this, "Split screen supports up to 6 panes", Toast.LENGTH_SHORT).show()
-                } else selected[which] = checked
+        val selected = BooleanArray(tabs.size) { index -> if (splitMode && splitTabs.isNotEmpty()) index in splitTabs else index == current }
+        val checks = mutableListOf<android.widget.CheckBox>()
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(8)) }
+        content.addView(TextView(this).apply { text = "Select 2 to 6 tabs to display together. Regular tabs remain unlimited."; textSize = 12f; setTextColor(muted); setPadding(0, 0, 0, dp(8)) })
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        tabs.forEachIndexed { index, web ->
+            val check = android.widget.CheckBox(this).apply {
+                text = "${index + 1}. ${web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab"}"
+                textSize = 13f
+                setTextColor(fg)
+                buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+                isChecked = selected[index]
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked && checks.count { it.isChecked } > 6) {
+                        isChecked = false
+                        Toast.makeText(this@MainActivity, "Maximum 6 split panes", Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
-            .setPositiveButton("Show split screen") { _, _ ->
-                val chosen = selected.indices.filter { selected[it] }
-                if (chosen.size < 2) Toast.makeText(this, "Select at least 2 tabs", Toast.LENGTH_SHORT).show()
-                else { splitTabs.clear(); splitTabs.addAll(chosen.take(6)); splitFirst = splitTabs.first(); splitSecond = splitTabs.getOrElse(1) { splitFirst }; splitMode = true; showActive() }
+            checks.add(check)
+            list.addView(check, LinearLayout.LayoutParams(-1, dp(48)))
+        }
+        scroll.addView(list)
+        content.addView(scroll, LinearLayout.LayoutParams(-1, dp(340)))
+        AlertDialog.Builder(this).setTitle("Split screen")
+            .setView(content)
+            .setPositiveButton("Show split view") { _, _ ->
+                val chosen = checks.indices.filter { checks[it].isChecked }
+                if (chosen.size !in 2..6) {
+                    Toast.makeText(this, "Select between 2 and 6 tabs", Toast.LENGTH_SHORT).show()
+                } else {
+                    splitTabs.clear()
+                    splitTabs.addAll(chosen)
+                    splitFirst = splitTabs[0]
+                    splitSecond = splitTabs[1]
+                    splitMode = true
+                    current = splitTabs.first()
+                    showActive()
+                }
             }.setNegativeButton("Cancel", null).show()
     }
 
