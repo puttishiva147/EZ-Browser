@@ -710,36 +710,29 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 imageTintList = android.content.res.ColorStateList.valueOf(accent)
             }, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
         }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(4) })
-        // A hide-bars control stays available on every website, not only the Home screen.
-        bar.addView(FrameLayout(this).apply {
-            background = rounded(raisedColor(), 999f)
-            isClickable = true; isFocusable = true
-            contentDescription = "Hide browser bars"
-            setOnClickListener { setChromeVisible(false, userInitiated = true) }
-            addView(TextView(this@MainActivity).apply {
-                text = "⌑"; textSize = 20f; gravity = Gravity.CENTER
-                setTextColor(accent); includeFontPadding = false
-            }, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
-        }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(3); marginEnd = dp(2) })
+        // Show/Hide Bars lives below the address row, not inside the bottom toolbar.
         addressBar = bar
         val bp=LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(7);top.addView(bar,bp)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
-        top.addView(progressBar,LinearLayout.LayoutParams(-1,dp(2)));root.addView(top)
-        host=FrameLayout(this);root.addView(host,LinearLayout.LayoutParams(-1,0,1f))
+        top.addView(progressBar,LinearLayout.LayoutParams(-1,dp(2)))
         chromeReveal = TextView(this).apply {
             text = "⌃  SHOW BARS"
             textSize = 10f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(fg); gravity = Gravity.CENTER
-            setPadding(dp(14), dp(9), dp(14), dp(9))
-            background = rounded(themePalette().surface, 18f)
-            elevation = dp(14).toFloat()
+            setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = rounded(Color.parseColor("#292929"), 16f)
+            alpha = 0.98f
+            elevation = dp(8).toFloat()
             contentDescription = "Show browser bars"
             visibility = View.GONE
             setOnClickListener { setChromeVisible(true, userInitiated = true) }
         }
-        host.addView(chromeReveal, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-            topMargin = dp(12); marginEnd = dp(12)
+        top.addView(chromeReveal, LinearLayout.LayoutParams(-2, dp(34)).apply {
+            gravity = Gravity.END
+            topMargin = dp(5)
         })
+        root.addView(top)
+        host=FrameLayout(this);root.addView(host,LinearLayout.LayoutParams(-1,0,1f))
         navigationItems.clear()
         navigationGlyphs.clear()
         navigationDots.clear()
@@ -2418,6 +2411,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         item("New tab","Open a fresh page",R.drawable.ic_add){addTab("ezflexz://home")}
         item("Private tab","Browse without saving history",R.drawable.ic_shield){addTab(homePage,true)}
         item("Tabs","${tabs.size} open · manage and lock tabs",R.drawable.ic_tabs){showTabs()}
+        item("Split screen","View two open tabs side by side or stacked",R.drawable.ic_tabs){configureSplitView()}
         item("Branches","Switch workspace and branch locks",R.drawable.ic_branch){workspaceDialog()}
         section("PAGE TOOLS")
         item("Find in page","Search this website",R.drawable.ic_search){findOnPage()}
