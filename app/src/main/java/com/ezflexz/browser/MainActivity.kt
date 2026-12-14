@@ -1387,13 +1387,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setOnClickListener { setChromeVisible(false, userInitiated = true) }
         }
         homeHeader.addView(hideChromeTarget, LinearLayout.LayoutParams(dp(48), dp(48)))
-        body.addView(homeHeader, LinearLayout.LayoutParams(-1, dp(56) + statusBarInsetPx).apply {
-            leftMargin = -dp(20); rightMargin = -dp(20)
-        })
-        body.addView(View(this).apply { setBackgroundColor(Color.parseColor("#1F1F26")) },
-            LinearLayout.LayoutParams(-1, dp(1)).apply {
-                leftMargin = -dp(20); rightMargin = -dp(20); bottomMargin = dp(12)
-            })
+        // Keep the Home identity/header fixed; only the content below it scrolls.
+        val homeHeaderDivider = View(this).apply {
+            setBackgroundColor(Color.parseColor("#1F1F26"))
+        }
 
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val greeting = when (hour) {
@@ -1573,12 +1570,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             body.addView(recentStrip, LinearLayout.LayoutParams(-1, dp(96)))
         }
         scroll.addView(body)
-        return FrameLayout(this).apply {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.parseColor("#0B0B0F"), Color.parseColor("#101018"))
             )
-            addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            addView(homeHeader, LinearLayout.LayoutParams(-1, dp(56) + statusBarInsetPx))
+            addView(homeHeaderDivider, LinearLayout.LayoutParams(-1, dp(1)).apply {
+                bottomMargin = dp(12)
+            })
+            addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         }
     }
 
