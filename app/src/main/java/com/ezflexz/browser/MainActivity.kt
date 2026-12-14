@@ -1223,7 +1223,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 val page = tabs[index]
                 (page.parent as? ViewGroup)?.removeView(page)
                 shell.addView(toolbar)
-                shell.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
+                if (tabHome.getOrNull(index) == true) {
+                    // Home tabs use the native Home UI; their backing WebView is intentionally blank.
+                    shell.addView(buildNativeHome(), LinearLayout.LayoutParams(-1, 0, 1f))
+                } else {
+                    shell.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
+                    // Reattach the real tab WebView and resume it after it enters the split pane.
+                    page.onResume()
+                }
                 currentRow?.addView(shell, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
             }
             host.addView(split, FrameLayout.LayoutParams(-1, -1))
@@ -1261,10 +1268,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun openHome() {
-        if (tabs.isEmpty()) { addTab("ezflexz://home"); return }
+        if (tabs.isEmpty()) { splitMode = false; splitTabs.clear(); addTab("ezflexz://home"); return }
+        // Home is a global browser destination: always leave split mode immediately.
+        splitMode = false
+        splitTabs.clear()
         tabHome[current] = true
         active()?.stopLoading()
         showActive()
+        updateTabCount()
     }
 
     private fun buildNativeHome(): View {
