@@ -121,6 +121,45 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun borderColor(): Int = themePalette().border
     private fun textColor(): Int = fg
 
+    private fun installCrashCapture() {
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                val report = buildString {
+                    append("EZ Browser crash report\\n")
+                    append("Time: ").append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())).append("\\n")
+                    append("Thread: ").append(thread.name).append("\\n")
+                    append("Android: ").append(android.os.Build.VERSION.RELEASE).append(" (SDK ").append(android.os.Build.VERSION.SDK_INT).append(")\\n\\n")
+                    append(android.util.Log.getStackTraceString(error))
+                }
+                java.io.File(filesDir, "ezbrowser_last_crash.txt").writeText(report)
+            } catch (_: Throwable) { }
+            previousHandler?.uncaughtException(thread, error)
+        }
+    }
+
+    private fun showLastCrashReportIfAvailable(continueStartup: () -> Unit) {
+        val reportFile = java.io.File(filesDir, "ezbrowser_last_crash.txt")
+        if (!reportFile.exists()) {
+            continueStartup()
+            return
+        }
+        val report = runCatching { reportFile.readText() }.getOrDefault("Crash report could not be read.")
+        AlertDialog.Builder(this)
+            .setTitle("EZ Browser captured a crash")
+            .setMessage("A diagnostic report from the previous crash is ready. Copy it and send it here so the exact cause can be fixed.")
+            .setPositiveButton("Copy report") { _, _ ->
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("EZ Browser crash report", report))
+                reportFile.delete()
+                Toast.makeText(this, "Crash report copied. Paste it in this chat.", Toast.LENGTH_LONG).show()
+                continueStartup()
+            }
+            .setNegativeButton("Continue") { _, _ -> continueStartup() }
+            .setOnCancelListener { continueStartup() }
+            .show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
