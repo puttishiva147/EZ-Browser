@@ -47,8 +47,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val navigationItems = mutableListOf<FrameLayout>()
     private val navigationGlyphs = mutableListOf<BrowserNavGlyph>()
     private val navigationDots = mutableListOf<View>()
-    private lateinit var tabCountText: TextView
-    private lateinit var root: LinearLayout
+        private lateinit var root: LinearLayout
     private lateinit var top: LinearLayout
     private lateinit var brandHeader: LinearLayout
     private lateinit var bottom: LinearLayout
@@ -79,6 +78,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var splitMode = false
     private var splitFirst = 0
     private var splitSecond = 1
+    private val splitTabs = mutableListOf<Int>()
     private var backCallback: OnBackInvokedCallback? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingWebPermission: PermissionRequest? = null
@@ -121,9 +121,49 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun borderColor(): Int = themePalette().border
     private fun textColor(): Int = fg
 
+    private fun installCrashCapture() {
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                val report = buildString {
+                    append("EZ Browser crash report\\n")
+                    append("Time: ").append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())).append("\\n")
+                    append("Thread: ").append(thread.name).append("\\n")
+                    append("Android: ").append(android.os.Build.VERSION.RELEASE).append(" (SDK ").append(android.os.Build.VERSION.SDK_INT).append(")\\n\\n")
+                    append(android.util.Log.getStackTraceString(error))
+                }
+                java.io.File(filesDir, "ezbrowser_last_crash.txt").writeText(report)
+            } catch (_: Throwable) { }
+            previousHandler?.uncaughtException(thread, error)
+        }
+    }
+
+    private fun showLastCrashReportIfAvailable(continueStartup: () -> Unit) {
+        val reportFile = java.io.File(filesDir, "ezbrowser_last_crash.txt")
+        if (!reportFile.exists()) {
+            continueStartup()
+            return
+        }
+        val report = runCatching { reportFile.readText() }.getOrDefault("Crash report could not be read.")
+        AlertDialog.Builder(this)
+            .setTitle("EZ Browser captured a crash")
+            .setMessage("A diagnostic report from the previous crash is ready. Copy it and send it here so the exact cause can be fixed.")
+            .setPositiveButton("Copy report") { _, _ ->
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("EZ Browser crash report", report))
+                reportFile.delete()
+                Toast.makeText(this, "Crash report copied. Paste it in this chat.", Toast.LENGTH_LONG).show()
+                continueStartup()
+            }
+            .setNegativeButton("Continue") { _, _ -> continueStartup() }
+            .setOnCancelListener { continueStartup() }
+            .show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        installCrashCapture()
         profileStore = BrowserProfileStore(this)
         activeProfileId = profileStore.activeId()
         prefs = if (activeProfileId == "personal") getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE) else getSharedPreferences("ezflexz_browser_profile_$activeProfileId", Context.MODE_PRIVATE)
@@ -158,6 +198,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         buildUi()
+        attachChromeReveal()
         if (chromeManuallyHidden) setChromeVisible(false)
         if (Build.VERSION.SDK_INT >= 33) {
             backCallback = OnBackInvokedCallback { handleSystemBack() }
@@ -239,11 +280,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
 
     private fun continueAfterSplash() {
-        // Every new user must choose a browsing space before entering the browser.
-        // Re-prompt after the existing selection session expires.
-        val lastSelection = prefs.getLong("branch_last_selected_at", 0L)
-        val selectionExpired = System.currentTimeMillis() - lastSelection >= 8L * 60L * 60L * 1000L
-        if (selectionExpired) showEntryChooser() else restoreProfileTabs()
+        showLastCrashReportIfAvailable {
+            // Every new user must choose a browsing space before entering the browser.
+            // Re-prompt after the existing selection session expires.
+            val lastSelection = prefs.getLong("branch_last_selected_at", 0L)
+            val selectionExpired = System.currentTimeMillis() - lastSelection >= 8L * 60L * 60L * 1000L
+            if (selectionExpired) showEntryChooser() else restoreProfileTabs()
+        }
     }
 
     private fun openSelectedBranchHome() {
@@ -255,6 +298,31 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         current = 0; splitMode = false
         prefs.edit().putLong("branch_last_selected_at", System.currentTimeMillis()).apply()
         addTab("ezflexz://home")
+    }
+
+    private fun activateBranch(profileId: String, branch: String, open: () -> Unit) {
+        val store = branchMetaStore(profileId)
+        if (activeProfileId != profileId) {
+            activeProfileId = profileId
+            profileStore.setActive(profileId)
+            prefs = store
+            chromeManuallyHidden = prefs.getBoolean("chrome_manually_hidden", false)
+            isDark = prefs.getBoolean("dark", true)
+            accent = Color.WHITE
+            isDesktop = prefs.getBoolean("desktop", false)
+            searchEngine = prefs.getString("engine", "Google") ?: "Google"
+            homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
+        } else {
+            prefs = store
+        }
+        activeWorkspace = branch
+        prefs.edit().putString("workspace_active", branch).apply()
+        val scope = "profile:" + profileId + ":branch:" + branch
+        if (branchGuard.isProtected(scope)) {
+            unlockProtectedScope(scope, "Unlock branch · " + branch, open)
+        } else {
+            open()
+        }
     }
 
     private fun branchMetaStore(profileId: String) =
@@ -413,20 +481,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         go.setOnClickListener {
             dialog.dismiss()
-            val store = branchMetaStore(chosenProfile)
-            if (chosenProfile != activeProfileId) {
-                activeProfileId = chosenProfile; profileStore.setActive(chosenProfile); prefs = store
-                chromeManuallyHidden = prefs.getBoolean("chrome_manually_hidden", false)
-                isDark = prefs.getBoolean("dark", true); accent = Color.WHITE
-                isDesktop = prefs.getBoolean("desktop", false)
-                searchEngine = prefs.getString("engine", "Google") ?: "Google"
-                homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
-            }
-            prefs = store; activeWorkspace = chosenBranch
-            prefs.edit().putString("workspace_active", chosenBranch).apply()
-            val scope = scopedBranch(chosenBranch)
-            if (branchGuard.isProtected(scope)) unlockProtectedScope(scope, "Unlock branch · " + chosenBranch) { openSelectedBranchHome() }
-            else openSelectedBranchHome()
+            activateBranch(chosenProfile, chosenBranch) { openSelectedBranchHome() }
         }
         renderBranches()
         dialog.setCancelable(false)
@@ -496,6 +551,23 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setPadding(dp(14), dp(12), dp(14), dp(12)); minLines = 2; maxLines = 3
         }
         form.addView(bio, LinearLayout.LayoutParams(-1, dp(76)).apply { topMargin = dp(10) })
+        val lockAction = TextView(this).apply {
+            text = if (branchGuard.isProtected("profile:" + profileId + ":branch:" + branch)) "CHANGE BRANCH LOCK" else "SET BRANCH LOCK"
+            textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER; background = rounded(Color.parseColor("#242424"), 14f)
+            setPadding(dp(14), dp(15), dp(14), dp(15))
+            setOnClickListener {
+                val scope = "profile:" + profileId + ":branch:" + branch
+                dialog.dismiss()
+                fun configure() {
+                    configureProtection(scope, "Protect branch · " + branch, "Branch protection saved") {
+                        Toast.makeText(this@MainActivity, "Branch lock updated", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                if (branchGuard.isProtected(scope)) unlockProtectedScope(scope, "Verify current branch lock", ::configure) else configure()
+            }
+        }
+        form.addView(lockAction, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val removePhoto = TextView(this).apply {
             text = "REMOVE PHOTO"; textSize = 10f; setTextColor(Color.LTGRAY)
@@ -521,11 +593,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             if (clean.isBlank()) {
                 Toast.makeText(this, "Enter a branch name", Toast.LENGTH_SHORT).show()
             } else {
+                val isBuiltInBranch = branch.equals("Personal", true) || branch.equals("Work", true)
                 val isActiveBranch = profileId == activeProfileId && activeWorkspace.equals(branch, true)
-                saveBranchMeta(profileId, branch, clean, "◈", bio.text.toString(), photoUri)
-                if (!clean.equals(branch, true)) {
-                    val store = branchMetaStore(profileId)
-                    val names = (store.getStringSet("workspaces", setOf("Personal", "Work")) ?: setOf("Personal", "Work")).toMutableSet()
+                val store = branchMetaStore(profileId)
+                val names = (store.getStringSet("workspaces", setOf("Personal", "Work")) ?: setOf("Personal", "Work")).toMutableSet()
+                if (!isBuiltInBranch && !clean.equals(branch, true) && names.any { it != branch && it.equals(clean, true) }) {
+                    Toast.makeText(this, "A branch with that name already exists", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                val stableBranchName = if (isBuiltInBranch) branch else clean
+                saveBranchMeta(profileId, stableBranchName, clean, "◈", bio.text.toString(), photoUri)
+                if (!isBuiltInBranch && !clean.equals(branch, true)) {
                     names.remove(branch); names.add(clean)
                     store.edit().putStringSet("workspaces", names).apply()
                     val all = runCatching { org.json.JSONObject(store.getString("branch_metadata", "{}") ?: "{}") }.getOrDefault(org.json.JSONObject())
@@ -566,7 +644,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (raw.isNullOrBlank()) { addTab("ezflexz://home"); return }
         val saved = runCatching { org.json.JSONArray(raw) }.getOrNull()
         if (saved == null || saved.length()==0) { addTab("ezflexz://home"); return }
-        val limit=minOf(saved.length(),MAX_TABS)
+        val limit=saved.length()
         for (i in 0 until limit) {
             val item=saved.optJSONObject(i) ?: continue
             val url=item.optString("url","ezflexz://home")
@@ -669,36 +747,29 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 imageTintList = android.content.res.ColorStateList.valueOf(accent)
             }, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
         }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(4) })
-        // A hide-bars control stays available on every website, not only the Home screen.
-        bar.addView(FrameLayout(this).apply {
-            background = rounded(raisedColor(), 999f)
-            isClickable = true; isFocusable = true
-            contentDescription = "Hide browser bars"
-            setOnClickListener { setChromeVisible(false, userInitiated = true) }
-            addView(TextView(this@MainActivity).apply {
-                text = "⌑"; textSize = 20f; gravity = Gravity.CENTER
-                setTextColor(accent); includeFontPadding = false
-            }, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
-        }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(3); marginEnd = dp(2) })
+        // Show/Hide Bars lives below the address row, not inside the bottom toolbar.
         addressBar = bar
         val bp=LinearLayout.LayoutParams(-1,dp(48));bp.topMargin=dp(7);top.addView(bar,bp)
         progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
-        top.addView(progressBar,LinearLayout.LayoutParams(-1,dp(2)));root.addView(top)
-        host=FrameLayout(this);root.addView(host,LinearLayout.LayoutParams(-1,0,1f))
+        top.addView(progressBar,LinearLayout.LayoutParams(-1,dp(2)))
         chromeReveal = TextView(this).apply {
             text = "⌃  SHOW BARS"
             textSize = 10f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(fg); gravity = Gravity.CENTER
-            setPadding(dp(14), dp(9), dp(14), dp(9))
-            background = rounded(themePalette().surface, 18f)
-            elevation = dp(14).toFloat()
+            setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = rounded(Color.parseColor("#292929"), 16f)
+            alpha = 0.98f
+            elevation = dp(8).toFloat()
             contentDescription = "Show browser bars"
             visibility = View.GONE
             setOnClickListener { setChromeVisible(true, userInitiated = true) }
         }
-        host.addView(chromeReveal, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-            topMargin = dp(12); marginEnd = dp(12)
+        top.addView(chromeReveal, LinearLayout.LayoutParams(-2, dp(34)).apply {
+            gravity = Gravity.END
+            topMargin = dp(5)
         })
+        root.addView(top)
+        host=FrameLayout(this);root.addView(host,LinearLayout.LayoutParams(-1,0,1f))
         navigationItems.clear()
         navigationGlyphs.clear()
         navigationDots.clear()
@@ -771,15 +842,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         nav("New tab", "New tab") { addTab("ezflexz://home") }
         nav("Tabs", "Tabs, ${tabs.size} open") { showTabs() }
         nav("Menu", "Menu") { menu() }
-        tabCountText = TextView(this).apply {
-            textSize = 11f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        (navigationGlyphs[4] as BrowserNavGlyph).overlayCount = tabCountText
         updateNavigationState()
         setContentView(root)
         navRevealZone=View(this).apply {
@@ -804,7 +866,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private inner class BrowserNavGlyph(context: Context, private val action: String) : View(context) {
         private var tint = Color.parseColor("#7A7A85")
-        var overlayCount: TextView? = null
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = tint
             style = Paint.Style.STROKE
@@ -844,13 +905,18 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     val rect = android.graphics.RectF(1f, 1f, 23f, 23f)
                     p.style = Paint.Style.STROKE
                     canvas.drawRoundRect(rect, 6f, 6f, p)
-                    overlayCount?.let { count ->
-                        count.text = if (tabs.size > 9) "9+" else tabs.size.toString()
-                        count.setTextColor(tint)
-                        count.measure(MeasureSpec.makeMeasureSpec(dp(22), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(22), MeasureSpec.EXACTLY))
-                        count.layout(0, 0, dp(22), dp(22))
-                        count.draw(canvas)
+                    // Draw the tab count directly on this Canvas. Never mutate or
+                    // manually measure/layout a TextView from onDraw(); Android may
+                    // call onDraw while that view has no LayoutParams (Realme crash).
+                    val countText = if (tabs.size > 9) "9+" else tabs.size.toString()
+                    val countPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = tint
+                        textSize = 11f
+                        textAlign = Paint.Align.CENTER
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     }
+                    val baseline = 12f - (countPaint.ascent() + countPaint.descent()) / 2f
+                    canvas.drawText(countText, 12f, baseline, countPaint)
                 }
                 else -> {
                     p.style = Paint.Style.FILL
@@ -891,23 +957,41 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             leftMargin = dp(16); rightMargin = dp(16); bottomMargin = dp(12)
         })
         bottom.bringToFront()
-        if (bottom.visibility != View.VISIBLE) {
+        if (chromeVisible) {
             bottom.alpha = 1f
             bottom.translationY = 0f
             bottom.visibility = View.VISIBLE
+            navRevealZone.visibility = View.GONE
+        } else {
+            bottom.visibility = View.GONE
+            navRevealZone.visibility = View.GONE
         }
         scheduleNavigationAutoHide()
     }
 
     private fun attachChromeReveal() {
-        if (!::chromeReveal.isInitialized) return
+        if (!::chromeReveal.isInitialized || !::top.isInitialized || !::host.isInitialized) return
         (chromeReveal.parent as? ViewGroup)?.removeView(chromeReveal)
-        host.addView(chromeReveal, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-            topMargin = dp(12); marginEnd = dp(12)
-        })
-        chromeReveal.visibility = if (chromeVisible) View.GONE else View.VISIBLE
-    }
 
+        if (chromeVisible) {
+            // Do not keep a floating Hide Bars control permanently on screen.
+            chromeReveal.visibility = View.GONE
+            return
+        }
+
+        // Show the recovery control only while browser bars are hidden.
+        // Keep it near the lower-right edge with a clear gap from the screen edge.
+        chromeReveal.text = "⌃  SHOW BARS"
+        chromeReveal.contentDescription = "Show browser bars"
+        host.addView(chromeReveal, FrameLayout.LayoutParams(-2, dp(38), Gravity.BOTTOM or Gravity.END).apply {
+            bottomMargin = dp(92) + navigationBarInsetPx
+            marginEnd = dp(16)
+        })
+        chromeReveal.visibility = View.VISIBLE
+        chromeReveal.setOnClickListener {
+            setChromeVisible(true, userInitiated = true)
+        }
+    }
     private fun active(): WebView? = tabs.getOrNull(current)
     private fun showActiveIfNeeded() { if (::host.isInitialized && current in tabHome.indices) showActive() }
     private fun updateTabCount() {
@@ -945,11 +1029,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     @Suppress("SetJavaScriptEnabled")
     private fun addTab(url: String, incognito: Boolean = false) {
-        if (tabs.size >= MAX_TABS) {
-            Toast.makeText(this, "EZ Browser supports up to $MAX_TABS open tabs. Close a tab to continue.", Toast.LENGTH_LONG).show()
-            showTabs()
-            return
-        }
         if (!incognito && !activeWorkspace.equals("Personal", true) && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             AlertDialog.Builder(this).setTitle("Branch isolation unavailable")
                 .setMessage("This Android System WebView does not support separate browser profiles. EZ Browser will return to Personal rather than silently sharing cookies or website sessions.")
@@ -957,15 +1036,26 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             activeWorkspace = "Personal"
             prefs.edit().putString("workspace_active", activeWorkspace).apply()
         }
-        val web = WebView(this)
+        val web = try {
+            WebView(this)
+        } catch (failure: Throwable) {
+            Toast.makeText(this, "EZ Browser could not initialize the browser engine. Update Android System WebView and try again.", Toast.LENGTH_LONG).show()
+            return
+        }
         if (!incognito && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             val webProfile = when {
                 activeWorkspace.equals("Personal", true) && activeProfileId == "personal" -> null
                 activeWorkspace.equals("Personal", true) -> profileId("personal")
                 else -> profileId(activeWorkspace)
             }
-            if (webProfile != null) try { WebViewCompat.setProfile(web, webProfile) }
-            catch (_: Exception) { Toast.makeText(this, "Could not open isolated profile session", Toast.LENGTH_LONG).show() }
+            if (webProfile != null) {
+                val profileResult = runCatching { WebViewCompat.setProfile(web, webProfile) }
+                if (profileResult.isFailure) {
+                    runCatching { web.destroy() }
+                    Toast.makeText(this, "Could not open this branch's isolated session. Your existing browsing data was left unchanged.", Toast.LENGTH_LONG).show()
+                    return
+                }
+            }
         }
         web.setBackgroundColor(background())
         web.setOnScrollChangeListener { _, _, y, _, oldY ->
@@ -1147,37 +1237,52 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         setChromeVisible(true)
         host.removeAllViews()
         tabs.forEach { web -> (web.parent as? ViewGroup)?.removeView(web) }
-        if (splitMode && tabs.size >= 2 && splitFirst in tabs.indices && splitSecond in tabs.indices && splitFirst != splitSecond) {
-            val split = LinearLayout(this).apply { orientation = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; setBackgroundColor(background()) }
-            fun pane(index: Int, weight: Float) {
+        if (splitMode && splitTabs.size >= 2 && splitTabs.size <= 6 && splitTabs.all { it in tabs.indices } && splitTabs.distinct().size == splitTabs.size) {
+            val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            val columns = if (landscape) 3 else 2
+            val split = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
+            var currentRow: LinearLayout? = null
+            splitTabs.toList().forEachIndexed { paneNumber, index ->
+                if (paneNumber % columns == 0) {
+                    currentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(background()) }
+                    split.addView(currentRow, LinearLayout.LayoutParams(-1, 0, 1f))
+                }
                 val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
-                val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)); background = rounded(panel(), 14f) }
-                val title = TextView(this).apply { text = tabs[index].title?.take(24) ?: tabs[index].url ?: "Tab ${index + 1}"; textSize = 11f; setTextColor(fg); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
-                toolbar.addView(title, LinearLayout.LayoutParams(0, dp(38), 1f))
-                fun action(label: String, run: () -> Unit) { toolbar.addView(TextView(this).apply { text=label; textSize=17f; gravity=Gravity.CENTER; setTextColor(fg); minWidth=dp(38); minHeight=dp(40); isClickable=true; setOnClickListener { run() } }) }
+                val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(2), dp(6), dp(2)); background = rounded(panel(), 12f) }
+                val title = TextView(this).apply { text = tabs[index].title?.take(20) ?: tabs[index].url ?: "Tab ${index + 1}"; textSize = 10f; setTextColor(fg); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+                toolbar.addView(title, LinearLayout.LayoutParams(0, dp(34), 1f))
+                fun action(label: String, run: () -> Unit) { toolbar.addView(TextView(this).apply { text=label; textSize=15f; gravity=Gravity.CENTER; setTextColor(fg); minWidth=dp(30); minHeight=dp(34); isClickable=true; setOnClickListener { run() } }) }
                 action("‹") { if (tabs[index].canGoBack()) tabs[index].goBack() }
                 action("↻") { tabs[index].reload() }
-                action("⤢") { splitMode=false; current=index; showActive() }
-                shell.addView(toolbar)
+                action("×") { splitTabs.remove(index); if (splitTabs.size < 2) { splitMode=false; current=index } else { splitTabs.indices.forEach { if (splitTabs[it] > index) splitTabs[it]-- }; current=splitTabs.first() }; showActive() }
                 val page = tabs[index]
                 (page.parent as? ViewGroup)?.removeView(page)
-                shell.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
-                split.addView(shell, if (split.orientation == LinearLayout.HORIZONTAL) LinearLayout.LayoutParams(0, -1, weight) else LinearLayout.LayoutParams(-1, 0, weight))
+                shell.addView(toolbar)
+                if (tabHome.getOrNull(index) == true) {
+                    // Home tabs use the native Home UI; their backing WebView is intentionally blank.
+                    shell.addView(buildNativeHome(), LinearLayout.LayoutParams(-1, 0, 1f))
+                } else {
+                    shell.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
+                    // Reattach the real tab WebView and resume it after it enters the split pane.
+                    page.onResume()
+                }
+                currentRow?.addView(shell, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
             }
-            pane(splitFirst, 1f)
-            pane(splitSecond, 1f)
             host.addView(split, FrameLayout.LayoutParams(-1, -1))
             attachChromeReveal()
             attachNavigationOverlay()
             address.setText(active()?.url ?: "")
-            titleText.text = "Split view · 2 pages"
+            titleText.text = "Split view · ${splitTabs.size} panes"
             return
         }
         val showingHome = tabHome.getOrNull(current) == true
         // Native Home owns its own header; hide the empty browser chrome strip on Home.
         top.visibility = if (showingHome) View.GONE else View.VISIBLE
         // Keep the EZ Browser brand mark on the Home screen only; hide it on every browsing page.
-        brandHeader.visibility = View.GONE
+        // The crash report shows a startup path can reach showActive() before this
+        // optional header has been initialized. Skipping this cosmetic update is safe;
+        // the remaining browser UI can still be rendered normally.
+        if (::brandHeader.isInitialized) brandHeader.visibility = View.GONE
         addressBar.visibility = if (showingHome) View.GONE else View.VISIBLE
         progressBar.visibility = if (showingHome) View.GONE else View.VISIBLE
         if (showingHome) {
@@ -1198,10 +1303,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun openHome() {
-        if (tabs.isEmpty()) { addTab("ezflexz://home"); return }
+        if (tabs.isEmpty()) { splitMode = false; splitTabs.clear(); addTab("ezflexz://home"); return }
+        // Home is a global browser destination: always leave split mode immediately.
+        splitMode = false
+        splitTabs.clear()
         tabHome[current] = true
         active()?.stopLoading()
         showActive()
+        updateTabCount()
     }
 
     private fun buildNativeHome(): View {
@@ -1313,13 +1422,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setOnClickListener { setChromeVisible(false, userInitiated = true) }
         }
         homeHeader.addView(hideChromeTarget, LinearLayout.LayoutParams(dp(48), dp(48)))
-        body.addView(homeHeader, LinearLayout.LayoutParams(-1, dp(56) + statusBarInsetPx).apply {
-            leftMargin = -dp(20); rightMargin = -dp(20)
-        })
-        body.addView(View(this).apply { setBackgroundColor(Color.parseColor("#1F1F26")) },
-            LinearLayout.LayoutParams(-1, dp(1)).apply {
-                leftMargin = -dp(20); rightMargin = -dp(20); bottomMargin = dp(12)
-            })
+        // Keep the Home identity/header fixed; only the content below it scrolls.
+        val homeHeaderDivider = View(this).apply {
+            setBackgroundColor(Color.parseColor("#1F1F26"))
+        }
 
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val greeting = when (hour) {
@@ -1499,12 +1605,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             body.addView(recentStrip, LinearLayout.LayoutParams(-1, dp(96)))
         }
         scroll.addView(body)
-        return FrameLayout(this).apply {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.parseColor("#0B0B0F"), Color.parseColor("#101018"))
             )
-            addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            addView(homeHeader, LinearLayout.LayoutParams(-1, dp(56) + statusBarInsetPx))
+            addView(homeHeaderDivider, LinearLayout.LayoutParams(-1, dp(1)).apply {
+                bottomMargin = dp(12)
+            })
+            addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         }
     }
 
@@ -1798,8 +1909,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private val recentlyClosedTabs = mutableListOf<String>()
-    private val MAX_TABS = 6
-
     private fun showTabs() {
         if (tabs.isEmpty()) return
         val dialog = android.app.Dialog(this)
@@ -1809,8 +1918,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
         header.addView(TextView(this).apply {
-            text="Your tabs  ·  ${tabs.size}/$MAX_TABS"; textSize=20f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg)
+            text="Your tabs  ·  ${tabs.size} open"; textSize=20f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg)
         },LinearLayout.LayoutParams(0,dp(46),1f))
+        header.addView(TextView(this).apply {
+            text="SPLIT"; textSize=11f; typeface=Typeface.DEFAULT_BOLD; gravity=Gravity.CENTER; setTextColor(accent); minWidth=dp(54); minHeight=dp(42)
+            setOnClickListener { dialog.dismiss(); configureSplitView() }
+        })
         header.addView(TextView(this).apply {
             text="＋"; textSize=24f; gravity=Gravity.CENTER; setTextColor(accent); minWidth=dp(42)
             setOnClickListener { dialog.dismiss(); addTab("ezflexz://home") }
@@ -1913,6 +2026,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         fun <T> MutableList<T>.moveItem(source:Int,destination:Int) { val item=removeAt(source);add(destination.coerceIn(0,size),item) }
         tabs.moveItem(from,to);tabPrivate.moveItem(from,to);tabHome.moveItem(from,to);tabGuardIds.moveItem(from,to)
         current=when { current==from -> to; from<to && current in (from+1)..to -> current-1; to<from && current in to until from -> current+1; else -> current }
+        splitTabs.indices.forEach { i -> splitTabs[i] = when { splitTabs[i] == from -> to; from < to && splitTabs[i] in (from + 1)..to -> splitTabs[i] - 1; to < from && splitTabs[i] in to until from -> splitTabs[i] + 1; else -> splitTabs[i] } }
         if(splitFirst==from) splitFirst=to else if(from<splitFirst && splitFirst<=to) splitFirst-- else if(to<=splitFirst && splitFirst<from) splitFirst++
         if(splitSecond==from) splitSecond=to else if(from<splitSecond && splitSecond<=to) splitSecond-- else if(to<=splitSecond && splitSecond<from) splitSecond++
         showActive()
@@ -2166,6 +2280,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         web.stopLoading(); (web.parent as? ViewGroup)?.removeView(web); web.destroy()
         tabs.removeAt(index); tabPrivate.removeAt(index); tabHome.removeAt(index); tabGuardIds.removeAt(index)
+        splitTabs.remove(index)
+        splitTabs.indices.forEach { if (splitTabs[it] > index) splitTabs[it]-- }
+        if (splitTabs.size < 2) splitMode = false
         if (tabs.isEmpty()) addTab("ezflexz://home") else {
             current = when { current > index -> current - 1; current == index -> (index - 1).coerceAtLeast(0); else -> current }
             showActive(); updateTabCount()
@@ -2296,8 +2413,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         scheduleNavigationAutoHide()
     }
     private fun scheduleNavigationAutoHide(){
+        // Keep the floating navigation available. It should not disappear on a timer.
         navigationAutoHideHandler.removeCallbacks(navigationAutoHideTask)
-        navigationAutoHideHandler.postDelayed(navigationAutoHideTask,20000L)
     }
 
     private fun setChromeVisible(visible: Boolean, userInitiated: Boolean = false) {
@@ -2311,7 +2428,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         if (!::top.isInitialized || !::bottom.isInitialized || chromeVisible == visible) return
         chromeVisible = visible
-        if (::chromeReveal.isInitialized) chromeReveal.visibility = if (visible) View.GONE else View.VISIBLE
+        if (::chromeReveal.isInitialized) {
+            chromeReveal.visibility = View.VISIBLE
+            attachChromeReveal()
+        }
         top.animate().cancel()
         bottom.animate().cancel()
         if (visible) {
@@ -2323,6 +2443,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             bottom.alpha = 1f
             top.visibility = View.VISIBLE
             bottom.visibility = View.VISIBLE
+            if (::navRevealZone.isInitialized) navRevealZone.visibility = View.GONE
         } else {
             top.animate().alpha(0f).setDuration(140).withEndAction {
                 if (!chromeVisible) {
@@ -2330,12 +2451,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     top.alpha = 1f
                 }
             }.start()
-            bottom.animate().alpha(0f).setDuration(140).withEndAction {
-                if (!chromeVisible) {
-                    bottom.visibility = View.GONE
-                    bottom.alpha = 1f
-                }
-            }.start()
+            // Scrolling hides the top address/header chrome only.
+            // The bottom navigation is hidden only by the explicit Hide browser bars action.
+            if (userInitiated) {
+                bottom.animate().alpha(0f).setDuration(140).withEndAction {
+                    if (!chromeVisible) {
+                        bottom.visibility = View.GONE
+                        bottom.alpha = 1f
+                    }
+                }.start()
+                if (::navRevealZone.isInitialized) navRevealZone.visibility = View.GONE
+            }
         }
     }
 
@@ -2364,6 +2490,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         item("New tab","Open a fresh page",R.drawable.ic_add){addTab("ezflexz://home")}
         item("Private tab","Browse without saving history",R.drawable.ic_shield){addTab(homePage,true)}
         item("Tabs","${tabs.size} open · manage and lock tabs",R.drawable.ic_tabs){showTabs()}
+        item("Split screen","View two open tabs side by side or stacked",R.drawable.ic_tabs){configureSplitView()}
         item("Branches","Switch workspace and branch locks",R.drawable.ic_branch){workspaceDialog()}
         section("PAGE TOOLS")
         item("Find in page","Search this website",R.drawable.ic_search){findOnPage()}
@@ -2426,19 +2553,48 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             Toast.makeText(this, "Open at least two tabs to use split screen", Toast.LENGTH_SHORT).show()
             return
         }
-        val labels = tabs.mapIndexed { i, web -> "${i + 1}. ${web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab"}" }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Choose second page").setItems(labels) { _, selected ->
-            if (selected == current) {
-                Toast.makeText(this, "Choose a different tab", Toast.LENGTH_SHORT).show()
-            } else {
-                splitFirst = current
-                splitSecond = selected
-                splitMode = true
-                showActive()
+        val selected = BooleanArray(tabs.size) { index -> if (splitMode && splitTabs.isNotEmpty()) index in splitTabs else index == current }
+        val checks = mutableListOf<android.widget.CheckBox>()
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(8)) }
+        content.addView(TextView(this).apply { text = "Select 2 to 6 tabs to display together. Regular tabs remain unlimited."; textSize = 12f; setTextColor(muted); setPadding(0, 0, 0, dp(8)) })
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        tabs.forEachIndexed { index, web ->
+            val check = android.widget.CheckBox(this).apply {
+                text = "${index + 1}. ${web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab"}"
+                textSize = 13f
+                setTextColor(fg)
+                buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+                isChecked = selected[index]
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked && checks.count { it.isChecked } > 6) {
+                        isChecked = false
+                        Toast.makeText(this@MainActivity, "Maximum 6 split panes", Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
-        }.setNegativeButton("Cancel", null).show()
+            checks.add(check)
+            list.addView(check, LinearLayout.LayoutParams(-1, dp(48)))
+        }
+        scroll.addView(list)
+        content.addView(scroll, LinearLayout.LayoutParams(-1, dp(340)))
+        AlertDialog.Builder(this).setTitle("Split screen")
+            .setView(content)
+            .setPositiveButton("Show split view") { _, _ ->
+                val chosen = checks.indices.filter { checks[it].isChecked }
+                if (chosen.size !in 2..6) {
+                    Toast.makeText(this, "Select between 2 and 6 tabs", Toast.LENGTH_SHORT).show()
+                } else {
+                    splitTabs.clear()
+                    splitTabs.addAll(chosen)
+                    splitFirst = splitTabs[0]
+                    splitSecond = splitTabs[1]
+                    splitMode = true
+                    current = splitTabs.first()
+                    showActive()
+                }
+            }.setNegativeButton("Cancel", null).show()
     }
-
     private fun findOnPage() {
         val input = EditText(this).apply { hint = "Find text on this page"; setTextColor(textColor()) }
         AlertDialog.Builder(this).setTitle("Find in page").setView(input).setPositiveButton("Find") { _, _ ->
@@ -2454,8 +2610,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             .setNegativeButton("Close", null).show()
     }
 
-    private fun profileId(name: String): String = "ezflexz_" + (if (activeProfileId == "personal") "" else activeProfileId + "_") +
-        name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(32)
+    private fun profileId(name: String): String {
+        val safeName = name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(32)
+            .ifBlank { "branch_" + name.hashCode().toUInt().toString(16) }
+        val safeOwner = if (activeProfileId == "personal") "" else activeProfileId.replace(Regex("[^a-zA-Z0-9_]+"), "_") + "_"
+        return ("ezflexz_" + safeOwner + safeName).take(64)
+    }
 
     private fun scopedBranch(name: String): String = "profile:" + activeProfileId + ":branch:" + name
 
@@ -2735,14 +2895,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             showProfileIsolationMessage()
             return
         }
-        val scope = scopedBranch(name)
-        fun openBranch() {
-            activeWorkspace = name
-            prefs.edit().putString("workspace_active", name).apply()
-            addTab(homePage)
-        }
-        if (!branchGuard.isProtected(scope)) { openBranch(); return }
-        unlockProtectedScope(scope, "Unlock branch · " + name) { openBranch() }
+        activateBranch(activeProfileId, name) { addTab(homePage) }
     }
 
     private fun configureBranchProtection(name: String) {
@@ -3107,6 +3260,52 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 .setMessage("Camera and microphone access is requested by websites when needed. Android will ask you to allow or deny each request.")
                 .setPositiveButton("OK", null).show()
         }
+
+        val branchManagement = group("Branch management", "Delete custom branches. Personal and Work are permanent.")
+        val customBranches = workspaceNames().filterNot { it.equals("Personal", true) || it.equals("Work", true) }.sorted()
+        if (customBranches.isEmpty()) {
+            branchManagement.addView(TextView(this).apply {
+                text = "No custom branches to delete."
+                textSize = 11f; setTextColor(muted); setPadding(dp(7), dp(12), dp(7), dp(12))
+            })
+        } else {
+            customBranches.forEach { branchName ->
+                row(branchManagement, "Delete · " + branchName, "Permanently remove this custom branch", "Delete") {
+                    AlertDialog.Builder(this).setTitle("Delete " + branchName + "?")
+                        .setMessage("This removes the branch from this profile. Personal and Work cannot be deleted.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Continue") { _, _ ->
+                            fun deleteAfterVerification() {
+                                val scope = scopedBranch(branchName)
+                                if (branchGuard.isProtected(scope) && !branchGuard.disableAfterPolicyVerified(scope)) {
+                                    Toast.makeText(this, "Could not remove branch lock", Toast.LENGTH_LONG).show()
+                                    return
+                                }
+                                val names = workspaceNames()
+                                names.removeAll { it.equals(branchName, true) }
+                                val metadata = runCatching {
+                                    org.json.JSONObject(prefs.getString("branch_metadata", "{}") ?: "{}")
+                                }.getOrDefault(org.json.JSONObject())
+                                metadata.remove(branchName.lowercase())
+                                prefs.edit().putStringSet("workspaces", names)
+                                    .putString("branch_metadata", metadata.toString())
+                                    .apply()
+                                if (activeWorkspace.equals(branchName, true)) {
+                                    activeWorkspace = "Personal"
+                                    prefs.edit().putString("workspace_active", "Personal").apply()
+                                }
+                                Toast.makeText(this, "Branch deleted", Toast.LENGTH_SHORT).show()
+                                dialog.dismiss()
+                                settingsDialog()
+                            }
+                            val scope = scopedBranch(branchName)
+                            if (branchGuard.isProtected(scope)) {
+                                unlockProtectedScope(scope, "Verify branch lock before deletion") { deleteAfterVerification() }
+                            } else deleteAfterVerification()
+                        }.show()
+                }
+            }
+        }
         content.addView(TextView(this).apply {
             text = "EZ Browser · Settings"; textSize = 10f; setTextColor(muted)
             gravity = Gravity.CENTER; setPadding(0, dp(22), 0, dp(8))
@@ -3183,4 +3382,3 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun Boolean?.orFalse(): Boolean = this ?: false
 }
-
