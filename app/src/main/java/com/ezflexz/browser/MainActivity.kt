@@ -47,8 +47,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val navigationItems = mutableListOf<FrameLayout>()
     private val navigationGlyphs = mutableListOf<BrowserNavGlyph>()
     private val navigationDots = mutableListOf<View>()
-    private lateinit var tabCountText: TextView
-    private lateinit var root: LinearLayout
+        private lateinit var root: LinearLayout
     private lateinit var top: LinearLayout
     private lateinit var brandHeader: LinearLayout
     private lateinit var bottom: LinearLayout
@@ -813,15 +812,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         nav("New tab", "New tab") { addTab("ezflexz://home") }
         nav("Tabs", "Tabs, ${tabs.size} open") { showTabs() }
         nav("Menu", "Menu") { menu() }
-        tabCountText = TextView(this).apply {
-            textSize = 11f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        (navigationGlyphs[4] as BrowserNavGlyph).overlayCount = tabCountText
         updateNavigationState()
         setContentView(root)
         navRevealZone=View(this).apply {
@@ -846,7 +836,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private inner class BrowserNavGlyph(context: Context, private val action: String) : View(context) {
         private var tint = Color.parseColor("#7A7A85")
-        var overlayCount: TextView? = null
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = tint
             style = Paint.Style.STROKE
@@ -886,13 +875,18 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     val rect = android.graphics.RectF(1f, 1f, 23f, 23f)
                     p.style = Paint.Style.STROKE
                     canvas.drawRoundRect(rect, 6f, 6f, p)
-                    overlayCount?.let { count ->
-                        count.text = if (tabs.size > 9) "9+" else tabs.size.toString()
-                        count.setTextColor(tint)
-                        count.measure(MeasureSpec.makeMeasureSpec(dp(22), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(22), MeasureSpec.EXACTLY))
-                        count.layout(0, 0, dp(22), dp(22))
-                        count.draw(canvas)
+                    // Draw the tab count directly on this Canvas. Never mutate or
+                    // manually measure/layout a TextView from onDraw(); Android may
+                    // call onDraw while that view has no LayoutParams (Realme crash).
+                    val countText = if (tabs.size > 9) "9+" else tabs.size.toString()
+                    val countPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = tint
+                        textSize = 11f
+                        textAlign = Paint.Align.CENTER
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     }
+                    val baseline = 12f - (countPaint.ascent() + countPaint.descent()) / 2f
+                    canvas.drawText(countText, 12f, baseline, countPaint)
                 }
                 else -> {
                     p.style = Paint.Style.FILL
