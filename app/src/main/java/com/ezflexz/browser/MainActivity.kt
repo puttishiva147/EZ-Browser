@@ -163,6 +163,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        installCrashCapture()
         profileStore = BrowserProfileStore(this)
         activeProfileId = profileStore.activeId()
         prefs = if (activeProfileId == "personal") getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE) else getSharedPreferences("ezflexz_browser_profile_$activeProfileId", Context.MODE_PRIVATE)
@@ -278,11 +279,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
 
     private fun continueAfterSplash() {
-        // Every new user must choose a browsing space before entering the browser.
-        // Re-prompt after the existing selection session expires.
-        val lastSelection = prefs.getLong("branch_last_selected_at", 0L)
-        val selectionExpired = System.currentTimeMillis() - lastSelection >= 8L * 60L * 60L * 1000L
-        if (selectionExpired) showEntryChooser() else restoreProfileTabs()
+        showLastCrashReportIfAvailable {
+            // Every new user must choose a browsing space before entering the browser.
+            // Re-prompt after the existing selection session expires.
+            val lastSelection = prefs.getLong("branch_last_selected_at", 0L)
+            val selectionExpired = System.currentTimeMillis() - lastSelection >= 8L * 60L * 60L * 1000L
+            if (selectionExpired) showEntryChooser() else restoreProfileTabs()
+        }
     }
 
     private fun openSelectedBranchHome() {
