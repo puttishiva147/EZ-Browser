@@ -78,6 +78,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var splitMode = false
     private var splitFirst = 0
     private var splitSecond = 1
+    private val splitTabs = mutableListOf<Int>()
     private var backCallback: OnBackInvokedCallback? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingWebPermission: PermissionRequest? = null
@@ -197,6 +198,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         buildUi()
+        attachChromeReveal()
         if (chromeManuallyHidden) setChromeVisible(false)
         if (Build.VERSION.SDK_INT >= 33) {
             backCallback = OnBackInvokedCallback { handleSystemBack() }
@@ -607,7 +609,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (raw.isNullOrBlank()) { addTab("ezflexz://home"); return }
         val saved = runCatching { org.json.JSONArray(raw) }.getOrNull()
         if (saved == null || saved.length()==0) { addTab("ezflexz://home"); return }
-        val limit=minOf(saved.length(),MAX_TABS)
+        val limit=saved.length()
         for (i in 0 until limit) {
             val item=saved.optJSONObject(i) ?: continue
             val url=item.optString("url","ezflexz://home")
@@ -988,11 +990,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     @Suppress("SetJavaScriptEnabled")
     private fun addTab(url: String, incognito: Boolean = false) {
-        if (tabs.size >= MAX_TABS) {
-            Toast.makeText(this, "EZ Browser supports up to $MAX_TABS open tabs. Close a tab to continue.", Toast.LENGTH_LONG).show()
-            showTabs()
-            return
-        }
         if (!incognito && !activeWorkspace.equals("Personal", true) && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             AlertDialog.Builder(this).setTitle("Branch isolation unavailable")
                 .setMessage("This Android System WebView does not support separate browser profiles. EZ Browser will return to Personal rather than silently sharing cookies or website sessions.")
@@ -1201,30 +1198,29 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         setChromeVisible(true)
         host.removeAllViews()
         tabs.forEach { web -> (web.parent as? ViewGroup)?.removeView(web) }
-        if (splitMode && tabs.size >= 2 && splitFirst in tabs.indices && splitSecond in tabs.indices && splitFirst != splitSecond) {
-            val split = LinearLayout(this).apply { orientation = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; setBackgroundColor(background()) }
-            fun pane(index: Int, weight: Float) {
+        if (splitMode && splitTabs.size >= 2 && splitTabs.size <= 6 && splitTabs.all { it in tabs.indices } && splitTabs.distinct().size == splitTabs.size) {
+            val horizontal = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            val split = LinearLayout(this).apply { orientation = if (horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; setBackgroundColor(background()) }
+            splitTabs.toList().forEachIndexed { paneNumber, index ->
                 val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
-                val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)); background = rounded(panel(), 14f) }
-                val title = TextView(this).apply { text = tabs[index].title?.take(24) ?: tabs[index].url ?: "Tab ${index + 1}"; textSize = 11f; setTextColor(fg); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
-                toolbar.addView(title, LinearLayout.LayoutParams(0, dp(38), 1f))
-                fun action(label: String, run: () -> Unit) { toolbar.addView(TextView(this).apply { text=label; textSize=17f; gravity=Gravity.CENTER; setTextColor(fg); minWidth=dp(38); minHeight=dp(40); isClickable=true; setOnClickListener { run() } }) }
+                val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(2), dp(6), dp(2)); background = rounded(panel(), 12f) }
+                val title = TextView(this).apply { text = tabs[index].title?.take(20) ?: tabs[index].url ?: "Tab ${index + 1}"; textSize = 10f; setTextColor(fg); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+                toolbar.addView(title, LinearLayout.LayoutParams(0, dp(34), 1f))
+                fun action(label: String, run: () -> Unit) { toolbar.addView(TextView(this).apply { text=label; textSize=15f; gravity=Gravity.CENTER; setTextColor(fg); minWidth=dp(30); minHeight=dp(34); isClickable=true; setOnClickListener { run() } }) }
                 action("‹") { if (tabs[index].canGoBack()) tabs[index].goBack() }
                 action("↻") { tabs[index].reload() }
-                action("⤢") { splitMode=false; current=index; showActive() }
-                shell.addView(toolbar)
+                action("×") { splitTabs.remove(index); if (splitTabs.size < 2) { splitMode=false; current=index } else { splitTabs.indices.forEach { if (splitTabs[it] > index) splitTabs[it]-- }; current=splitTabs.first() }; showActive() }
                 val page = tabs[index]
                 (page.parent as? ViewGroup)?.removeView(page)
+                shell.addView(toolbar)
                 shell.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
-                split.addView(shell, if (split.orientation == LinearLayout.HORIZONTAL) LinearLayout.LayoutParams(0, -1, weight) else LinearLayout.LayoutParams(-1, 0, weight))
+                split.addView(shell, if (horizontal) LinearLayout.LayoutParams(0, -1, 1f) else LinearLayout.LayoutParams(-1, 0, 1f))
             }
-            pane(splitFirst, 1f)
-            pane(splitSecond, 1f)
             host.addView(split, FrameLayout.LayoutParams(-1, -1))
             attachChromeReveal()
             attachNavigationOverlay()
             address.setText(active()?.url ?: "")
-            titleText.text = "Split view · 2 pages"
+            titleText.text = "Split view · ${splitTabs.size} panes"
             return
         }
         val showingHome = tabHome.getOrNull(current) == true
@@ -1855,8 +1851,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private val recentlyClosedTabs = mutableListOf<String>()
-    private val MAX_TABS = 6
-
     private fun showTabs() {
         if (tabs.isEmpty()) return
         val dialog = android.app.Dialog(this)
@@ -1866,7 +1860,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
         header.addView(TextView(this).apply {
-            text="Your tabs  ·  ${tabs.size}/$MAX_TABS"; textSize=20f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg)
+            text="Your tabs  ·  ${tabs.size} open"; textSize=20f; typeface=Typeface.DEFAULT_BOLD; setTextColor(fg)
         },LinearLayout.LayoutParams(0,dp(46),1f))
         header.addView(TextView(this).apply {
             text="＋"; textSize=24f; gravity=Gravity.CENTER; setTextColor(accent); minWidth=dp(42)
@@ -1970,6 +1964,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         fun <T> MutableList<T>.moveItem(source:Int,destination:Int) { val item=removeAt(source);add(destination.coerceIn(0,size),item) }
         tabs.moveItem(from,to);tabPrivate.moveItem(from,to);tabHome.moveItem(from,to);tabGuardIds.moveItem(from,to)
         current=when { current==from -> to; from<to && current in (from+1)..to -> current-1; to<from && current in to until from -> current+1; else -> current }
+        splitTabs.indices.forEach { i -> splitTabs[i] = when { splitTabs[i] == from -> to; from < to && splitTabs[i] in (from + 1)..to -> splitTabs[i] - 1; to < from && splitTabs[i] in to until from -> splitTabs[i] + 1; else -> splitTabs[i] } }
         if(splitFirst==from) splitFirst=to else if(from<splitFirst && splitFirst<=to) splitFirst-- else if(to<=splitFirst && splitFirst<from) splitFirst++
         if(splitSecond==from) splitSecond=to else if(from<splitSecond && splitSecond<=to) splitSecond-- else if(to<=splitSecond && splitSecond<from) splitSecond++
         showActive()
@@ -2223,6 +2218,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         web.stopLoading(); (web.parent as? ViewGroup)?.removeView(web); web.destroy()
         tabs.removeAt(index); tabPrivate.removeAt(index); tabHome.removeAt(index); tabGuardIds.removeAt(index)
+        splitTabs.remove(index)
+        splitTabs.indices.forEach { if (splitTabs[it] > index) splitTabs[it]-- }
+        if (splitTabs.size < 2) splitMode = false
         if (tabs.isEmpty()) addTab("ezflexz://home") else {
             current = when { current > index -> current - 1; current == index -> (index - 1).coerceAtLeast(0); else -> current }
             showActive(); updateTabCount()
@@ -2491,17 +2489,20 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             Toast.makeText(this, "Open at least two tabs to use split screen", Toast.LENGTH_SHORT).show()
             return
         }
+        val selected = BooleanArray(tabs.size) { index -> index == current || splitMode && index in splitTabs }
         val labels = tabs.mapIndexed { i, web -> "${i + 1}. ${web.title?.takeIf { it.isNotBlank() } ?: web.url ?: "New tab"}" }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Choose second page").setItems(labels) { _, selected ->
-            if (selected == current) {
-                Toast.makeText(this, "Choose a different tab", Toast.LENGTH_SHORT).show()
-            } else {
-                splitFirst = current
-                splitSecond = selected
-                splitMode = true
-                showActive()
+        AlertDialog.Builder(this).setTitle("Choose up to 6 panes")
+            .setMultiChoiceItems(labels, selected) { _, which, checked ->
+                if (checked && selected.count { it } > 6) {
+                    selected[which] = false
+                    Toast.makeText(this, "Split screen supports up to 6 panes", Toast.LENGTH_SHORT).show()
+                } else selected[which] = checked
             }
-        }.setNegativeButton("Cancel", null).show()
+            .setPositiveButton("Show split screen") { _, _ ->
+                val chosen = selected.indices.filter { selected[it] }
+                if (chosen.size < 2) Toast.makeText(this, "Select at least 2 tabs", Toast.LENGTH_SHORT).show()
+                else { splitTabs.clear(); splitTabs.addAll(chosen.take(6)); splitFirst = splitTabs.first(); splitSecond = splitTabs.getOrElse(1) { splitFirst }; splitMode = true; showActive() }
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun findOnPage() {
