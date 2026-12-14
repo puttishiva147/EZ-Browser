@@ -300,6 +300,31 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         addTab("ezflexz://home")
     }
 
+    private fun activateBranch(profileId: String, branch: String, open: () -> Unit) {
+        val store = branchMetaStore(profileId)
+        if (activeProfileId != profileId) {
+            activeProfileId = profileId
+            profileStore.setActive(profileId)
+            prefs = store
+            chromeManuallyHidden = prefs.getBoolean("chrome_manually_hidden", false)
+            isDark = prefs.getBoolean("dark", true)
+            accent = Color.WHITE
+            isDesktop = prefs.getBoolean("desktop", false)
+            searchEngine = prefs.getString("engine", "Google") ?: "Google"
+            homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
+        } else {
+            prefs = store
+        }
+        activeWorkspace = branch
+        prefs.edit().putString("workspace_active", branch).apply()
+        val scope = "profile:" + profileId + ":branch:" + branch
+        if (branchGuard.isProtected(scope)) {
+            unlockProtectedScope(scope, "Unlock branch · " + branch, open)
+        } else {
+            open()
+        }
+    }
+
     private fun branchMetaStore(profileId: String) =
         if (profileId == "personal") getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE)
         else getSharedPreferences("ezflexz_browser_profile_$profileId", Context.MODE_PRIVATE)
@@ -456,20 +481,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         go.setOnClickListener {
             dialog.dismiss()
-            val store = branchMetaStore(chosenProfile)
-            if (chosenProfile != activeProfileId) {
-                activeProfileId = chosenProfile; profileStore.setActive(chosenProfile); prefs = store
-                chromeManuallyHidden = prefs.getBoolean("chrome_manually_hidden", false)
-                isDark = prefs.getBoolean("dark", true); accent = Color.WHITE
-                isDesktop = prefs.getBoolean("desktop", false)
-                searchEngine = prefs.getString("engine", "Google") ?: "Google"
-                homePage = prefs.getString("home", "https://www.google.com") ?: "https://www.google.com"
-            }
-            prefs = store; activeWorkspace = chosenBranch
-            prefs.edit().putString("workspace_active", chosenBranch).apply()
-            val scope = scopedBranch(chosenBranch)
-            if (branchGuard.isProtected(scope)) unlockProtectedScope(scope, "Unlock branch · " + chosenBranch) { openSelectedBranchHome() }
-            else openSelectedBranchHome()
+            activateBranch(chosenProfile, chosenBranch) { openSelectedBranchHome() }
         }
         renderBranches()
         dialog.setCancelable(false)
@@ -2883,14 +2895,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             showProfileIsolationMessage()
             return
         }
-        val scope = scopedBranch(name)
-        fun openBranch() {
-            activeWorkspace = name
-            prefs.edit().putString("workspace_active", name).apply()
-            addTab(homePage)
-        }
-        if (!branchGuard.isProtected(scope)) { openBranch(); return }
-        unlockProtectedScope(scope, "Unlock branch · " + name) { openBranch() }
+        activateBranch(activeProfileId, name) { addTab(homePage) }
     }
 
     private fun configureBranchProtection(name: String) {
