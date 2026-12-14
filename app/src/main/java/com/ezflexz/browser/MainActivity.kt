@@ -929,12 +929,26 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun attachChromeReveal() {
-        if (!::chromeReveal.isInitialized) return
+        if (!::chromeReveal.isInitialized || !::top.isInitialized || !::host.isInitialized) return
         (chromeReveal.parent as? ViewGroup)?.removeView(chromeReveal)
-        host.addView(chromeReveal, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-            topMargin = dp(12); marginEnd = dp(12)
-        })
-        chromeReveal.visibility = if (chromeVisible) View.GONE else View.VISIBLE
+        if (chromeVisible) {
+            top.addView(chromeReveal, LinearLayout.LayoutParams(-2, dp(34)).apply {
+                gravity = Gravity.END
+                topMargin = dp(5)
+            })
+            chromeReveal.text = "⌄  HIDE BARS"
+            chromeReveal.contentDescription = "Hide browser bars"
+        } else {
+            host.addView(chromeReveal, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(12); marginEnd = dp(12)
+            })
+            chromeReveal.text = "⌃  SHOW BARS"
+            chromeReveal.contentDescription = "Show browser bars"
+        }
+        chromeReveal.visibility = if (chromeVisible) View.VISIBLE else View.VISIBLE
+        chromeReveal.setOnClickListener {
+            setChromeVisible(!chromeVisible, userInitiated = true)
+        }
     }
 
     private fun active(): WebView? = tabs.getOrNull(current)
@@ -2354,7 +2368,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         if (!::top.isInitialized || !::bottom.isInitialized || chromeVisible == visible) return
         chromeVisible = visible
-        if (::chromeReveal.isInitialized) chromeReveal.visibility = if (visible) View.GONE else View.VISIBLE
+        if (::chromeReveal.isInitialized) {
+            chromeReveal.visibility = View.VISIBLE
+            attachChromeReveal()
+        }
         top.animate().cancel()
         bottom.animate().cancel()
         if (visible) {
