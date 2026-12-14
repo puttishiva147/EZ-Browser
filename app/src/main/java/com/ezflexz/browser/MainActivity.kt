@@ -847,7 +847,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 start()
             }
         }
-        override fun onDraw(canvas: Canvas) {            super.onDraw(canvas)            val u = minOf(width, height).toFloat() / 24f
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val u = minOf(width, height).toFloat() / 24f
             canvas.save()
             canvas.translate(width / 2f - 12f * u, height / 2f - 12f * u)
             canvas.scale(u, u)
@@ -1685,7 +1687,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
         private fun stepPhysics(dt: Float) {
             val maxX = (width - bubbleSize).coerceAtLeast(0).toFloat()
-            val maxY = (height - bubbleSize).coerceAtLeast(0).toFloat()            for (i in 0 until childCount) {
+            val maxY = (height - bubbleSize).coerceAtLeast(0).toFloat()
+            for (i in 0 until childCount) {
                 px[i] += vx[i] * dt
                 py[i] += vy[i] * dt
                 if (px[i] < 0f) { px[i] = 0f; vx[i] = kotlin.math.abs(vx[i]) }
@@ -1694,7 +1697,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 if (py[i] > maxY) { py[i] = maxY; vy[i] = -kotlin.math.abs(vy[i]) }
             }
             val minDistance = bubbleSize * 0.88f
-            for (i in 0 until childCount) for (j in i + 1 until childCount) {                val dx = (px[j] + bubbleSize / 2f) - (px[i] + bubbleSize / 2f)
+            for (i in 0 until childCount) for (j in i + 1 until childCount) {
+                val dx = (px[j] + bubbleSize / 2f) - (px[i] + bubbleSize / 2f)
                 val dy = (py[j] + bubbleSize / 2f) - (py[i] + bubbleSize / 2f)
                 val distance = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(0.1f)
                 if (distance < minDistance) {
@@ -2534,7 +2538,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     Toast.makeText(this, "Select between 2 and 6 tabs", Toast.LENGTH_SHORT).show()
                 } else {
                     splitTabs.clear()
-                    splitTabs.addAll(chosen)                    splitFirst = splitTabs[0]
+                    splitTabs.addAll(chosen)
+                    splitFirst = splitTabs[0]
                     splitSecond = splitTabs[1]
                     splitMode = true
                     current = splitTabs.first()
