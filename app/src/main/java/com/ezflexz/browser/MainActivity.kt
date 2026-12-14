@@ -1203,9 +1203,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         host.removeAllViews()
         tabs.forEach { web -> (web.parent as? ViewGroup)?.removeView(web) }
         if (splitMode && splitTabs.size >= 2 && splitTabs.size <= 6 && splitTabs.all { it in tabs.indices } && splitTabs.distinct().size == splitTabs.size) {
-            val horizontal = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-            val split = LinearLayout(this).apply { orientation = if (horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; setBackgroundColor(background()) }
+            val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            val columns = if (landscape) 3 else 2
+            val split = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
+            var currentRow: LinearLayout? = null
             splitTabs.toList().forEachIndexed { paneNumber, index ->
+                if (paneNumber % columns == 0) {
+                    currentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(background()) }
+                    split.addView(currentRow, LinearLayout.LayoutParams(-1, 0, 1f))
+                }
                 val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(background()) }
                 val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(2), dp(6), dp(2)); background = rounded(panel(), 12f) }
                 val title = TextView(this).apply { text = tabs[index].title?.take(20) ?: tabs[index].url ?: "Tab ${index + 1}"; textSize = 10f; setTextColor(fg); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
@@ -1218,7 +1224,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 (page.parent as? ViewGroup)?.removeView(page)
                 shell.addView(toolbar)
                 shell.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
-                split.addView(shell, if (horizontal) LinearLayout.LayoutParams(0, -1, 1f) else LinearLayout.LayoutParams(-1, 0, 1f))
+                currentRow?.addView(shell, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
             }
             host.addView(split, FrameLayout.LayoutParams(-1, -1))
             attachChromeReveal()
