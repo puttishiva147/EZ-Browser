@@ -2307,8 +2307,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         scheduleNavigationAutoHide()
     }
     private fun scheduleNavigationAutoHide(){
+        // Keep the floating navigation available. It should not disappear on a timer.
         navigationAutoHideHandler.removeCallbacks(navigationAutoHideTask)
-        navigationAutoHideHandler.postDelayed(navigationAutoHideTask,20000L)
     }
 
     private fun setChromeVisible(visible: Boolean, userInitiated: Boolean = false) {
@@ -2341,12 +2341,16 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     top.alpha = 1f
                 }
             }.start()
-            bottom.animate().alpha(0f).setDuration(140).withEndAction {
-                if (!chromeVisible) {
-                    bottom.visibility = View.GONE
-                    bottom.alpha = 1f
-                }
-            }.start()
+            // Scrolling hides the top address/header chrome only.
+            // The bottom navigation is hidden only by the explicit Hide browser bars action.
+            if (userInitiated) {
+                bottom.animate().alpha(0f).setDuration(140).withEndAction {
+                    if (!chromeVisible) {
+                        bottom.visibility = View.GONE
+                        bottom.alpha = 1f
+                    }
+                }.start()
+            }
         }
     }
 
