@@ -4,10 +4,6 @@
 
 # EZ Browser
 
-<p align="center">
-  <a href="https://shiva-technologies-group.vercel.app/"><img src="https://img.shields.io/badge/Explore%20STG-Official%20Website-C9A96E?style=for-the-badge&labelColor=111111" alt="Explore Shiva Technologies Group" /></a>
-</p>
-
 **A focused Android browser for organised, flexible everyday browsing.**
 
 Native Android · Kotlin · Android WebView
@@ -206,9 +202,8 @@ EZflexz is the founder's public-facing technology and creative brand. EZflexz St
 ---
 
 <div align="center">
-  <img src="STG-logo.svg" alt="Shiva Technologies Group (STG) official wordmark" width="240" />
-  <p><strong>Developed &amp; Maintained by Shiva Technologies Group (STG)</strong></p>
-  <p>This project is part of the STG product portfolio. Its product identity, technical scope, licence, and third-party attributions remain as documented above.</p>
+  <a href="https://shiva-technologies-group.vercel.app/"><img src="STG-logo.svg" alt="Shiva Technologies Group" width="140" /></a>
+  <p><sub>Developed by Shiva Technologies Group (STG)</sub></p>
 </div>
 
 
