@@ -898,12 +898,18 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     val rect = android.graphics.RectF(1f, 1f, 23f, 23f)
                     p.style = Paint.Style.STROKE
                     canvas.drawRoundRect(rect, 6f, 6f, p)
-                    overlayCount?.let { count ->
-                        count.text = if (tabs.size > 9) "9+" else tabs.size.toString()
-                        count.setTextColor(tint)
-                        count.measure(MeasureSpec.makeMeasureSpec(dp(22), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(22), MeasureSpec.EXACTLY))
-                        count.layout(0, 0, dp(22), dp(22))
-                        count.draw(canvas)
+                    // Draw the tab badge directly on this canvas. A TextView must not be
+                    // manually measured/la[id] out and drawn while it has no parent LayoutParams:
+                    // Android 16 can crash in TextView.checkForRelayout() in that state.
+                    if (overlayCount != null) {
+                        val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = tint
+                            textAlign = Paint.Align.CENTER
+                            textSize = 8.5f
+                            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                            style = Paint.Style.FILL
+                        }
+                        canvas.drawText(if (tabs.size > 9) "9+" else tabs.size.toString(), 12f, 15.2f, badgePaint)
                     }
                 }
                 else -> {
