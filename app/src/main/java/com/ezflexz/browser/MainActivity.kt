@@ -28,6 +28,7 @@ import android.view.WindowInsets
 import android.window.OnBackInvokedCallback
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.webkit.WebViewCompat
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import androidx.webkit.ProfileStore
 import androidx.biometric.BiometricManager
@@ -88,6 +89,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val fileChooserRequestCode = 502
     private val webPermissionRequestCode = 501
     private var pendingBranchPhotoCallback: ((Uri) -> Unit)? = null
+    private var fullscreenCustomView: View? = null
+    private var fullscreenCustomViewCallback: WebChromeClient.CustomViewCallback? = null
     private val branchPhotoRequestCode = 605
 
     private data class BrowserPalette(
@@ -1039,8 +1042,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         web.settings.domStorageEnabled = true
         // OAuth and federated sign-in pages commonly rely on cross-site cookies.
         // Keep this enabled per WebView so identity-provider redirects can complete.
-        CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+        val profileCookies = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+            runCatching { WebViewCompat.getProfile(web)?.cookieManager }.getOrNull() else null
+        val activeCookies = profileCookies ?: CookieManager.getInstance()
+        activeCookies.setAcceptCookie(true)
+        activeCookies.setAcceptThirdPartyCookies(web, true)
+        // Use the Android WebView provider's Safe Browsing implementation when supported.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
+            runCatching { WebSettingsCompat.setSafeBrowsingEnabled(web.settings, true) }
+        }
         // Allow user-initiated target=_blank / window.open links to create real browser tabs.
         web.settings.setSupportMultipleWindows(true)
         web.settings.javaScriptCanOpenWindowsAutomatically = false
@@ -1088,6 +1098,25 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
         web.webChromeClient = object : WebChromeClient() {
+            override fun onCloseWindow(window: WebView?) {
+                val index = window?.let { tabs.indexOf(it) } ?: -1
+                if (index >= 0) runOnUiThread { closeTabAt(index) }
+            }
+            override fun onShowCustomView(view: View?, callback: WebChromeClient.CustomViewCallback?) {
+                if (view == null) { callback?.onCustomViewHidden(); return }
+                if (fullscreenCustomView != null) { callback?.onCustomViewHidden(); return }
+                fullscreenCustomView = view
+                fullscreenCustomViewCallback = callback
+                (window.decorView as? ViewGroup)?.addView(view, ViewGroup.LayoutParams(-1, -1))
+                window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+            }
+            override fun onHideCustomView() {
+                fullscreenCustomView?.let { (it.parent as? ViewGroup)?.removeView(it) }
+                fullscreenCustomView = null
+                fullscreenCustomViewCallback?.onCustomViewHidden()
+                fullscreenCustomViewCallback = null
+                window.decorView.systemUiVisibility = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) View.SYSTEM_UI_FLAG_LAYOUT_STABLE else (View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+            }
             override fun onCreateWindow(
                 view: WebView?,
                 isDialog: Boolean,
@@ -3352,6 +3381,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun handleSystemBack() {
+        if (fullscreenCustomView != null) {
+            fullscreenCustomView?.let { (it.parent as? ViewGroup)?.removeView(it) }
+            fullscreenCustomView = null
+            fullscreenCustomViewCallback?.onCustomViewHidden()
+            fullscreenCustomViewCallback = null
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            return
+        }
         val web = active()
         when {
             web?.canGoBack() == true -> web.goBack()
