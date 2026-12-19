@@ -3328,7 +3328,18 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         AlertDialog.Builder(this).setTitle("Privacy & data").setItems(choices) { _, i ->
             when (i) {
                 0 -> { prefs.edit().remove("history").apply(); Toast.makeText(this,"Browsing history cleared",Toast.LENGTH_SHORT).show() }
-                1 -> { CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); Toast.makeText(this,"Cookies cleared",Toast.LENGTH_SHORT).show() }
+                1 -> {
+                    val currentWeb = active()
+                    val profile = if (currentWeb != null && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+                        runCatching { WebViewCompat.getProfile(currentWeb) }.getOrNull() else null
+                    val cookies = profile?.cookieManager ?: CookieManager.getInstance()
+                    val storage = profile?.webStorage ?: WebStorage.getInstance()
+                    storage.deleteAllData()
+                    cookies.removeAllCookies {
+                        cookies.flush()
+                        runOnUiThread { Toast.makeText(this, "Cookies and site storage cleared for this browsing profile", Toast.LENGTH_SHORT).show() }
+                    }
+                }
                 2 -> { tabs.forEach { it.clearCache(true) }; Toast.makeText(this,"Cache cleared",Toast.LENGTH_SHORT).show() }
                 3 -> addTab(homePage,true)
             }
