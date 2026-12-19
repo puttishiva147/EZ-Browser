@@ -1,3 +1,8 @@
+## 1.2.22
+
+- Fixed a reproducible Android 16 crash in the bottom navigation tab-count badge. The custom navigation glyph now draws the count directly on its Canvas instead of manually drawing a detached TextView with null LayoutParams.
+- Version bumped to 1.2.22 (versionCode 30).
+
 ## 1.2.21
 
 - Guarded Android Autofill integration behind Android 8.0 (API 26) to preserve compatibility with the declared API 23 minimum.
