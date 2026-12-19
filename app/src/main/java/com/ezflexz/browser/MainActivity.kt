@@ -2328,6 +2328,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                                     val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                                     clipboard.setPrimaryClip(ClipData.newPlainText("EZ Browser recovery code", recoveryCode))
                                     Toast.makeText(this, "Recovery code copied", Toast.LENGTH_SHORT).show()
+                                    afterSave()
                                 }
                                 .setPositiveButton("I've saved it") { _, _ ->
                                     Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show()
