@@ -127,6 +127,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         profileStore = BrowserProfileStore(this)
+        cleanupAbandonedPrivateProfiles()
         activeProfileId = profileStore.activeId()
         prefs = if (activeProfileId == "personal") getSharedPreferences("ezflexz_browser", Context.MODE_PRIVATE) else getSharedPreferences("ezflexz_browser_profile_$activeProfileId", Context.MODE_PRIVATE)
         chromeManuallyHidden = prefs.getBoolean("chrome_manually_hidden", false)
@@ -573,6 +574,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             .putString(branchTabsKey(activeWorkspace, "state"), array.toString())
             .putInt(branchTabsKey(activeWorkspace, "current"), persistedCurrent.coerceAtLeast(0))
             .apply()
+    }
+
+    private fun cleanupAbandonedPrivateProfiles() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
+        runCatching {
+            ProfileStore.getInstance().allProfileNames
+                .filter { it.startsWith("ezflexz_private_") }
+                .forEach { name -> runCatching { ProfileStore.getInstance().deleteProfile(name) } }
+        }
     }
 
     private fun destroyBrowserWebView(web: WebView) {
