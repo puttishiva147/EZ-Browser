@@ -2,6 +2,10 @@
 
 Notable changes to EZ Browser.
 
+## 1.2.16 (version code 24)
+- Clear cookies and website storage using the active WebView profile instead of always clearing only the default profile.
+
+
 ## 1.2.15 (version code 23)
 - Display the one-time BranchGuard recovery code after protection setup instead of silently discarding it.
 - Add a recovery-code unlock path; a successful recovery code is consumed.
