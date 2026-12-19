@@ -2094,6 +2094,54 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             actions.addView(cancel, LinearLayout.LayoutParams(0, dp(48), 1f))
             actions.addView(unlock, LinearLayout.LayoutParams(0, dp(48), 1f))
             panel.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            panel.addView(TextView(this).apply {
+                text = "USE RECOVERY CODE"
+                textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+                setTextColor(Color.WHITE); setPadding(dp(12), dp(16), dp(12), dp(8))
+                setOnClickListener {
+                    val recoveryInput = EditText(this@MainActivity).apply {
+                        hint = "Enter one-time recovery code"
+                        setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+                        inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                        setSingleLine(true)
+                    }
+                    AlertDialog.Builder(this@MainActivity).setTitle("Recover protected space")
+                        .setMessage("The recovery code can unlock this space once and will then be consumed.")
+                        .setView(recoveryInput)
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Verify", null)
+                        .create().also { recoveryDialog ->
+                            recoveryDialog.setOnShowListener {
+                                recoveryDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                                    val code = recoveryInput.text.toString().trim()
+                                    if (code.isBlank()) {
+                                        recoveryInput.error = "Enter your recovery code"
+                                        return@setOnClickListener
+                                    }
+                                    recoveryDialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                                    Thread {
+                                        val result = runCatching { branchGuard.verifyRecovery(scope, code) }
+                                            .getOrElse { BranchGuardStore.VerifyResult.NotConfigured }
+                                        runOnUiThread {
+                                            if (isFinishing || isDestroyed) return@runOnUiThread
+                                            if (result is BranchGuardStore.VerifyResult.Success) {
+                                                recoveryDialog.dismiss()
+                                                dialog.dismiss()
+                                                onUnlocked()
+                                            } else {
+                                                recoveryDialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                                                Toast.makeText(this@MainActivity,
+                                                    if (result is BranchGuardStore.VerifyResult.LockedOut) "Recovery is temporarily locked. Try later." else "Recovery code is invalid or already used.",
+                                                    Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    }.start()
+                                }
+                            }
+                            recoveryDialog.show()
+                        }
+                }
+            }, LinearLayout.LayoutParams(-1, dp(40)))
             dialog.setContentView(panel)
             dialog.show()
             dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
@@ -2257,8 +2305,37 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         else -> runCatching {
                             if (passwordMode) branchGuard.configurePassword(scope, value, useBiometric, requireBoth)
                             else branchGuard.configure(scope, value, digits, useBiometric, requireBoth)
-                        }.onSuccess { Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show(); afterSave() }
-                            .onFailure { Toast.makeText(this, "Could not save protection", Toast.LENGTH_LONG).show() }
+                        }.onSuccess { recoveryCode ->
+                            val recoveryView = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(22), dp(8), dp(22), dp(4))
+                                addView(TextView(this@MainActivity).apply {
+                                    text = recoveryCode
+                                    textSize = 16f; typeface = Typeface.MONOSPACE
+                                    setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                                    setTextIsSelectable(true)
+                                    setPadding(dp(12), dp(18), dp(12), dp(18))
+                                    background = rounded(Color.parseColor("#252525"), 14f)
+                                }, LinearLayout.LayoutParams(-1, -2))
+                                addView(TextView(this@MainActivity).apply {
+                                    text = "Save this one-time recovery code somewhere safe. It will be shown only once and can replace your PIN/password and biometric check if you lose access."
+                                    textSize = 11f; setTextColor(Color.LTGRAY); setPadding(0, dp(12), 0, 0)
+                                })
+                            }
+                            AlertDialog.Builder(this).setTitle("Save your recovery code")
+                                .setView(recoveryView)
+                                .setNeutralButton("Copy") { _, _ ->
+                                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("EZ Browser recovery code", recoveryCode))
+                                    Toast.makeText(this, "Recovery code copied", Toast.LENGTH_SHORT).show()
+                                }
+                                .setPositiveButton("I've saved it") { _, _ ->
+                                    Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show()
+                                    afterSave()
+                                }
+                                .setCancelable(false)
+                                .show()
+                        }.onFailure { Toast.makeText(this, "Could not save protection", Toast.LENGTH_LONG).show() }
                     }
                 }.setNegativeButton("Cancel", null).show()
         }.setNegativeButton("Cancel", null).show()
