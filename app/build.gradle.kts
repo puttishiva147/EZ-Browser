@@ -9,8 +9,8 @@ android {
         applicationId = "com.ezflexz.browser"
         minSdk = 23
         targetSdk = 35
-        versionCode = 29
-        versionName = "1.2.21"
+        versionCode = 30
+        versionName = "1.2.22"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
