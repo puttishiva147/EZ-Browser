@@ -1,3 +1,9 @@
+## 1.2.21
+
+- Guarded Android Autofill integration behind Android 8.0 (API 26) to preserve compatibility with the declared API 23 minimum.
+- Corrected the README version metadata to match the app configuration.
+- Rebuilt the APK through GitHub Actions.
+
 ## 1.2.20
 
 - Add optional voice search through Android speech recognition.
