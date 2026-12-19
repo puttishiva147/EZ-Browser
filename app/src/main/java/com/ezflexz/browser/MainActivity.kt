@@ -92,6 +92,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private var fullscreenCustomView: View? = null
     private var fullscreenCustomViewCallback: WebChromeClient.CustomViewCallback? = null
     private val branchPhotoRequestCode = 605
+    private val voiceSearchRequestCode = 606
 
     private data class BrowserPalette(
         val name: String, val background: Int, val panel: Int, val surface: Int,
@@ -1040,6 +1041,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         web.settings.javaScriptEnabled = prefs.getBoolean("javascript", true)
         web.settings.domStorageEnabled = true
+        // Delegate credential suggestions to the Android Autofill service where supported.
+        web.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
         // OAuth and federated sign-in pages commonly rely on cross-site cookies.
         // Keep this enabled per WebView so identity-provider redirects can complete.
         val profileCookies = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
@@ -1073,6 +1076,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 if (parsed.scheme == "ezflexz" && parsed.host == "home") { view?.loadDataWithBaseURL("https://ezflexz.local/",homeHtml(),"text/html","UTF-8",null); return true }
                 if (parsed.scheme == "http" || parsed.scheme == "https") return false
                 return try { startActivity(Intent(Intent.ACTION_VIEW, parsed)); true } catch (_: Exception) { true }
+            }
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                if (!prefs.getBoolean("ad_block_enabled", false)) return super.shouldInterceptRequest(view, request)
+                val host = request?.url?.host?.lowercase() ?: return super.shouldInterceptRequest(view, request)
+                val blockedHosts = listOf("doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com", "adnxs.com", "adsrvr.org", "taboola.com", "outbrain.com", "scorecardresearch.com")
+                if (blockedHosts.any { host == it || host.endsWith("." + it) }) return WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+                return super.shouldInterceptRequest(view, request)
             }
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { if(view==active()){address.setText(if(url?.startsWith("data:")==true) "" else url ?: "");progressBar.progress=5} }
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -1248,6 +1258,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     @Deprecated("Deprecated in Android API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == voiceSearchRequestCode) {
+            if (resultCode == RESULT_OK) {
+                val spoken = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                if (!spoken.isNullOrBlank()) navigate(spoken)
+            }
+            return
+        }
         if (requestCode == branchPhotoRequestCode) {
             val selected = if (resultCode == RESULT_OK) data?.data else null
             if (selected != null) {
@@ -2599,6 +2616,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         item("Branches","Switch workspace and branch locks",R.drawable.ic_branch){workspaceDialog()}
         section("PAGE TOOLS")
         item("Find in page","Search this website",R.drawable.ic_search){findOnPage()}
+        item("Reader mode","Extract the page text into a clean reading view",R.drawable.ic_visibility){readerMode()}
+        item("Translate page","Open this page in Google Translate",R.drawable.ic_search){translateCurrentPage()}
+        item("Voice search","Speak a search query",R.drawable.ic_search){startVoiceSearch()}
         item("Share page","Send the current page",R.drawable.ic_share){active()?.url?.let{startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,it),"Share page"))}}
         item("Desktop site",if(isDesktop)"Currently enabled" else "Currently disabled",R.drawable.ic_visibility){setDesktopMode(!isDesktop)}
         section("PREFERENCES")
@@ -2676,6 +2696,49 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         AlertDialog.Builder(this).setTitle("Find in page").setView(input).setPositiveButton("Find") { _, _ ->
             active()?.findAllAsync(input.text.toString())
         }.setNegativeButton("Close", null).show()
+    }
+
+    private fun startVoiceSearch() {
+        val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Speak what you want to search")
+        }
+        try { startActivityForResult(intent, voiceSearchRequestCode) }
+        catch (_: Exception) { Toast.makeText(this, "No voice recognition service is available", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun translateCurrentPage() {
+        val url = active()?.url
+        if (url.isNullOrBlank() || !(url.startsWith("https://") || url.startsWith("http://"))) {
+            Toast.makeText(this, "Open a website first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        addTab("https://translate.google.com/translate?sl=auto&tl=en&u=" + Uri.encode(url))
+    }
+
+    private fun readerMode() {
+        val web = active() ?: return
+        val url = web.url
+        if (url.isNullOrBlank() || !(url.startsWith("https://") || url.startsWith("http://"))) {
+            Toast.makeText(this, "Open an article or webpage first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val script = """(function(){var e=document.querySelector('article')||document.querySelector('main')||document.body;return JSON.stringify({title:document.title||'Reader mode',text:(e.innerText||e.textContent||'').trim()});})()"""
+        web.evaluateJavascript(script) { raw ->
+            val payload = runCatching { org.json.JSONTokener(raw ?: "null").nextValue() as? String }.getOrNull()
+            val data = runCatching { org.json.JSONObject(payload ?: "") }.getOrNull()
+            val title = data?.optString("title", "Reader mode") ?: "Reader mode"
+            val body = data?.optString("text", "")?.take(180000) ?: ""
+            if (body.isBlank()) {
+                Toast.makeText(this, "This page did not expose readable text", Toast.LENGTH_SHORT).show()
+                return@evaluateJavascript
+            }
+            val safeTitle = android.text.Html.escapeHtml(title)
+            val safeBody = android.text.Html.escapeHtml(body)
+            val html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>$safeTitle</title><style>body{max-width:720px;margin:36px auto;padding:0 22px;background:#101010;color:#eee;font:18px/1.75 Georgia,serif}h1{font:bold 28px/1.25 Arial,sans-serif;margin-bottom:28px}p{white-space:pre-wrap}</style></head><body><h1>$safeTitle</h1><p>$safeBody</p></body></html>"
+            web.loadDataWithBaseURL(url, html, "text/html", "UTF-8", url)
+            Toast.makeText(this, "Reader view opened. Use Back to return.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun showSaved(key: String, title: String) {
@@ -3319,6 +3382,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         row(browsing, "JavaScript", "Enable scripts for websites in new tabs", if (prefs.getBoolean("javascript", true)) "On" else "Off") {
             val enabled = !prefs.getBoolean("javascript", true)
             prefs.edit().putBoolean("javascript", enabled).apply()
+            dialog.dismiss(); settingsDialog()
+        }
+        row(browsing, "Ad and tracker filtering", "Basic blocklist for known ad domains; some websites may be affected", if (prefs.getBoolean("ad_block_enabled", false)) "On" else "Off") {
+            prefs.edit().putBoolean("ad_block_enabled", !prefs.getBoolean("ad_block_enabled", false)).apply()
             dialog.dismiss(); settingsDialog()
         }
 
