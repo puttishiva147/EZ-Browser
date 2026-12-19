@@ -1037,6 +1037,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         web.settings.javaScriptEnabled = prefs.getBoolean("javascript", true)
         web.settings.domStorageEnabled = true
+        // OAuth and federated sign-in pages commonly rely on cross-site cookies.
+        // Keep this enabled per WebView so identity-provider redirects can complete.
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
         // Allow user-initiated target=_blank / window.open links to create real browser tabs.
         web.settings.setSupportMultipleWindows(true)
         web.settings.javaScriptCanOpenWindowsAutomatically = false
