@@ -998,8 +998,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 activeWorkspace.equals("Personal", true) -> profileId("personal")
                 else -> profileId(activeWorkspace)
             }
-            if (webProfile != null) try { WebViewCompat.setProfile(web, webProfile) }
-            catch (_: Exception) { Toast.makeText(this, "Could not open isolated profile session", Toast.LENGTH_LONG).show() }
+            if (webProfile != null) {
+                try {
+                    WebViewCompat.setProfile(web, webProfile)
+                } catch (_: Exception) {
+                    // Never continue with the default WebView profile after isolation fails:
+                    // that could silently expose another branch's cookies and signed-in sessions.
+                    runCatching { web.destroy() }
+                    Toast.makeText(this, "Could not create an isolated session. Tab was not opened to protect your account data.", Toast.LENGTH_LONG).show()
+                    return
+                }
+            }
         }
         web.setBackgroundColor(background())
         web.setOnScrollChangeListener { _, _, y, _, oldY ->
