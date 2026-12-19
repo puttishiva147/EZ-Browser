@@ -2,6 +2,11 @@
 
 Notable changes to EZ Browser.
 
+## 1.2.15 (version code 23)
+- Display the one-time BranchGuard recovery code after protection setup instead of silently discarding it.
+- Add a recovery-code unlock path; a successful recovery code is consumed.
+
+
 ## 1.2.14 (version code 22)
 - Clean up abandoned disposable private profiles on the next launch after an unexpected process termination.
 
