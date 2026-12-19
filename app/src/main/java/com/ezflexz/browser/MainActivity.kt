@@ -549,31 +549,51 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
+    private fun branchTabsKey(branch: String, suffix: String) =
+        "branch_tabs_${branch.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_")}_$suffix"
+
     private fun persistProfileTabs() {
         val array = org.json.JSONArray()
         tabs.forEachIndexed { index, web ->
             if (tabPrivate.getOrNull(index) != true) {
                 val url = if (tabHome.getOrNull(index) == true) "ezflexz://home" else web.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
-                if (url != null) array.put(org.json.JSONObject().put("url",url).put("home",tabHome.getOrNull(index)==true))
+                if (url != null) array.put(org.json.JSONObject().put("url", url).put("home", tabHome.getOrNull(index) == true))
             }
         }
-        prefs.edit().putString("open_tabs_state",array.toString())
-            .putInt("open_tabs_current",current.coerceAtLeast(0)).apply()
+        prefs.edit()
+            .putString(branchTabsKey(activeWorkspace, "state"), array.toString())
+            .putInt(branchTabsKey(activeWorkspace, "current"), current.coerceAtLeast(0))
+            .apply()
+    }
+
+    private fun discardCurrentBranchWebViews() {
+        host.removeAllViews()
+        tabs.toList().forEach { web ->
+            runCatching { web.stopLoading() }
+            runCatching { web.onPause() }
+            runCatching { web.destroy() }
+        }
+        tabs.clear()
+        tabPrivate.clear()
+        tabHome.clear()
+        tabGuardIds.clear()
+        current = 0
+        splitMode = false
     }
 
     private fun restoreProfileTabs() {
-        val raw = prefs.getString("open_tabs_state",null)
+        val raw = prefs.getString(branchTabsKey(activeWorkspace, "state"), null)
         if (raw.isNullOrBlank()) { addTab("ezflexz://home"); return }
         val saved = runCatching { org.json.JSONArray(raw) }.getOrNull()
-        if (saved == null || saved.length()==0) { addTab("ezflexz://home"); return }
-        val limit=minOf(saved.length(),MAX_TABS)
+        if (saved == null || saved.length() == 0) { addTab("ezflexz://home"); return }
+        val limit = minOf(saved.length(), MAX_TABS)
         for (i in 0 until limit) {
-            val item=saved.optJSONObject(i) ?: continue
-            val url=item.optString("url","ezflexz://home")
-            if (url=="ezflexz://home" || url.startsWith("https://") || url.startsWith("http://")) addTab(url)
+            val item = saved.optJSONObject(i) ?: continue
+            val url = item.optString("url", "ezflexz://home")
+            if (url == "ezflexz://home" || url.startsWith("https://") || url.startsWith("http://")) addTab(url)
         }
         if (tabs.isEmpty()) addTab("ezflexz://home")
-        current=prefs.getInt("open_tabs_current",0).coerceIn(0,tabs.lastIndex)
+        current = prefs.getInt(branchTabsKey(activeWorkspace, "current"), 0).coerceIn(0, tabs.lastIndex)
         showActive()
     }
 
@@ -2737,9 +2757,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         val scope = scopedBranch(name)
         fun openBranch() {
+            if (activeWorkspace.equals(name, true)) return
+            persistProfileTabs()
+            discardCurrentBranchWebViews()
             activeWorkspace = name
             prefs.edit().putString("workspace_active", name).apply()
-            addTab(homePage)
+            restoreProfileTabs()
+            setChromeVisible(!chromeManuallyHidden, userInitiated = false)
         }
         if (!branchGuard.isProtected(scope)) { openBranch(); return }
         unlockProtectedScope(scope, "Unlock branch · " + name) { openBranch() }
