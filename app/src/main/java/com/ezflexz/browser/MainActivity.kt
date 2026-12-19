@@ -2791,23 +2791,29 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             .setPositiveButton("OK", null).show()
     }
 
-    private fun switchWorkspace(name: String) {
+    private fun activateWorkspace(name: String, afterSwitch: () -> Unit = {}) {
         if (!name.equals("Personal", true) && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             showProfileIsolationMessage()
             return
         }
-        val scope = scopedBranch(name)
         fun openBranch() {
-            if (activeWorkspace.equals(name, true)) return
-            persistProfileTabs()
-            discardCurrentBranchWebViews()
-            activeWorkspace = name
-            prefs.edit().putString("workspace_active", name).apply()
-            restoreProfileTabs()
-            setChromeVisible(!chromeManuallyHidden, userInitiated = false)
+            if (!activeWorkspace.equals(name, true)) {
+                persistProfileTabs()
+                discardCurrentBranchWebViews()
+                activeWorkspace = name
+                prefs.edit().putString("workspace_active", name).apply()
+                restoreProfileTabs()
+                setChromeVisible(!chromeManuallyHidden, userInitiated = false)
+            }
+            afterSwitch()
         }
-        if (!branchGuard.isProtected(scope)) { openBranch(); return }
-        unlockProtectedScope(scope, "Unlock branch · " + name) { openBranch() }
+        val scope = scopedBranch(name)
+        if (!branchGuard.isProtected(scope)) openBranch()
+        else unlockProtectedScope(scope, "Unlock branch · " + name) { openBranch() }
+    }
+
+    private fun switchWorkspace(name: String) {
+        activateWorkspace(name)
     }
 
     private fun configureBranchProtection(name: String) {
@@ -2815,9 +2821,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         fun configure() {
             configureProtection(scope, "Protect branch · " + name, "Branch protection saved") {
                 if (activeWorkspace.equals(name, true) && !name.equals("Personal", true)) {
-                    activeWorkspace = "Personal"
-                    prefs.edit().putString("workspace_active", activeWorkspace).apply()
-                    addTab(homePage)
+                    activateWorkspace("Personal") { addTab(homePage) }
                 }
             }
         }
@@ -2849,8 +2853,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     Toast.makeText(this, "Choose another workspace name", Toast.LENGTH_SHORT).show()
                 } else {
                     val names = workspaceNames(); names.add(name)
-                    prefs.edit().putStringSet("workspaces", names).putString("workspace_active", name).apply()
-                    activeWorkspace = name; addTab(homePage)
+                    prefs.edit().putStringSet("workspaces", names).apply()
+                    activateWorkspace(name) { addTab(homePage) }
                 }
             }.setNegativeButton("Cancel", null).show()
     }
@@ -2861,15 +2865,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             showProfileIsolationMessage()
             return
         }
-        fun open() {
-            activeWorkspace = name
-            prefs.edit().putString("workspace_active", name).apply()
+        activateWorkspace(name) {
             addTab("ezflexz://home")
             workspaceDashboard(name)
         }
-        val scope = scopedBranch(name)
-        if (!branchGuard.isProtected(scope)) open()
-        else unlockProtectedScope(scope, "Unlock workspace · " + name) { open() }
     }
 
     private fun workspaceDashboard(name: String) {
@@ -3036,14 +3035,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun openWorkspaceResource(name: String, url: String) {
-        fun open() {
-            activeWorkspace = name
-            prefs.edit().putString("workspace_active", name).apply()
-            addTab(url)
-        }
-        val scope = scopedBranch(name)
-        if (!branchGuard.isProtected(scope)) open()
-        else unlockProtectedScope(scope, "Unlock workspace · " + name) { open() }
+        activateWorkspace(name) { addTab(url) }
     }
 
     private fun settingsDialog() {
