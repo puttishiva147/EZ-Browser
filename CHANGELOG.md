@@ -2,6 +2,9 @@
 
 Notable changes to EZ Browser.
 
+## 1.2.14 (version code 22)
+- Clean up abandoned disposable private profiles on the next launch after an unexpected process termination.
+
 ## 1.2.13 (version code 21)
 - Isolated private tabs in disposable AndroidX WebKit profiles; private tabs are refused when the WebView provider cannot isolate them.
 - Delete ephemeral private profiles when their WebViews are destroyed.
