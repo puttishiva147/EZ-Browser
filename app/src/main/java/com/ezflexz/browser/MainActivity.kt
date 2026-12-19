@@ -1109,8 +1109,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             .setTitle("Website permission request")
                             .setMessage(origin + " wants access to your " + labels.joinToString(" and ") + ". Allow only if you trust this website.")
                             .setPositiveButton("Continue") { _, _ ->
-                                if (androidPermissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) request.grant(requested)
-                                else requestPermissions(androidPermissions.toTypedArray(), webPermissionRequestCode)
+                                val allowedResources = requested.filter { resource ->
+                                    (resource == PermissionRequest.RESOURCE_VIDEO_CAPTURE && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) ||
+                                    (resource == PermissionRequest.RESOURCE_AUDIO_CAPTURE && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                                }.toTypedArray()
+                                if (androidPermissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
+                                    if (allowedResources.isNotEmpty()) request.grant(allowedResources) else request.deny()
+                                    if (pendingWebPermission == request) pendingWebPermission = null
+                                } else requestPermissions(androidPermissions.toTypedArray(), webPermissionRequestCode)
                             }
                             .setNegativeButton("Deny") { _, _ -> pendingWebPermission = null; request.deny() }
                             .setOnCancelListener { pendingWebPermission = null; request.deny() }
@@ -1198,7 +1204,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val request = pendingWebPermission ?: return
             pendingWebPermission = null
             val allGranted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
-            if (allGranted) request.grant(request.resources) else request.deny()
+            val safeResources = (request.resources ?: emptyArray()).filter { resource ->
+                (resource == PermissionRequest.RESOURCE_VIDEO_CAPTURE && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) ||
+                (resource == PermissionRequest.RESOURCE_AUDIO_CAPTURE && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+            }.toTypedArray()
+            if (allGranted && safeResources.isNotEmpty()) request.grant(safeResources) else request.deny()
         }
     }
 
