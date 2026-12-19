@@ -53,3 +53,7 @@ Notable changes to EZ Browser.
 
 ## 1.2.0
 - Version currently declared in the Android Gradle configuration.
+
+## 1.2.18 (version code 26)
+- Enabled third-party cookies per WebView to improve federated sign-in and OAuth redirect compatibility on websites.
+- Google may still block sign-in flows embedded in WebViews; those sites require a supported external-browser or native identity flow.
