@@ -1100,15 +1100,31 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         web.setDownloadListener { downloadUrl, userAgent, disposition, mime, _ ->
             try {
-                val request = DownloadManager.Request(Uri.parse(downloadUrl))
-                    .setMimeType(mime)
-                    .addRequestHeader("User-Agent", userAgent)
-                    .setTitle(URLUtil.guessFileName(downloadUrl, disposition, mime))
+                val uri = Uri.parse(downloadUrl)
+                require(uri.scheme == "https" || uri.scheme == "http")
+                val fileName = URLUtil.guessFileName(downloadUrl, disposition, mime)
+                    .replace("/", "_").replace("\\\\", "_").take(180).ifBlank { "download" }
+                val request = DownloadManager.Request(uri)
+                    .setMimeType(mime?.takeIf { it.isNotBlank() } ?: "application/octet-stream")
+                    .addRequestHeader("User-Agent", userAgent ?: web.settings.userAgentString)
+                    .addRequestHeader("Accept", "*/*")
+                    .setTitle(fileName)
+                    .setDescription("Downloading from EZ Browser")
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, URLUtil.guessFileName(downloadUrl, disposition, mime))
+                    .setAllowedOverMetered(true)
+                    .setAllowedOverRoaming(false)
+                    .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
+                CookieManager.getInstance().getCookie(downloadUrl)?.takeIf { it.isNotBlank() }?.let {
+                    request.addRequestHeader("Cookie", it)
+                }
+                web.url?.takeIf { it.startsWith("http") }?.let {
+                    request.addRequestHeader("Referer", it)
+                }
                 (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-                Toast.makeText(this, "Download started", Toast.LENGTH_SHORT).show()
-            } catch (_: Exception) { Toast.makeText(this, "Download could not start", Toast.LENGTH_SHORT).show() }
+                Toast.makeText(this, "Download started: $fileName", Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                Toast.makeText(this, "Download could not start: ${error.message ?: "check connection and storage"}", Toast.LENGTH_LONG).show()
+            }
         }
         tabs.add(web); tabPrivate.add(incognito); tabHome.add(url == "ezflexz://home"); tabGuardIds.add(UUID.randomUUID().toString()); current = tabs.lastIndex
         showActive()
@@ -2559,6 +2575,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             Toast.makeText(this, "Separate browser profiles are not supported by this WebView", Toast.LENGTH_LONG).show()
             return
         }
+        persistProfileTabs()
         host.removeAllViews()
         tabs.forEach { runCatching { it.onPause() } }
         profileTabStates[activeProfileId] = ProfileTabs(tabs.toList(),tabPrivate.toList(),tabHome.toList(),tabGuardIds.toList(),current)
