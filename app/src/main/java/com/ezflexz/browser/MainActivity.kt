@@ -29,6 +29,7 @@ import android.window.OnBackInvokedCallback
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import androidx.webkit.ProfileStore
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -60,6 +61,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val tabPrivate = mutableListOf<Boolean>()
     private val tabHome = mutableListOf<Boolean>()
     private val tabGuardIds = mutableListOf<String>()
+    private val ephemeralProfiles = mutableMapOf<WebView, String>()
     private lateinit var branchGuard: BranchGuardStore
     private lateinit var workspaceRepository: WorkspaceRepository
     private var current = 0
@@ -247,10 +249,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     private fun openSelectedBranchHome() {
-        tabs.toList().forEach { web ->
-            try { web.stopLoading() } catch (_: Exception) { }
-            try { web.destroy() } catch (_: Exception) { }
-        }
+        tabs.toList().forEach { web -> destroyBrowserWebView(web) }
         tabs.clear(); tabPrivate.clear(); tabHome.clear(); tabGuardIds.clear()
         current = 0; splitMode = false
         prefs.edit().putLong("branch_last_selected_at", System.currentTimeMillis()).apply()
@@ -576,13 +575,20 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             .apply()
     }
 
+    private fun destroyBrowserWebView(web: WebView) {
+        runCatching { web.stopLoading() }
+        runCatching { web.onPause() }
+        runCatching { web.destroy() }
+        ephemeralProfiles.remove(web)?.let { profileName ->
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                runCatching { ProfileStore.getInstance().deleteProfile(profileName) }
+            }
+        }
+    }
+
     private fun discardCurrentBranchWebViews() {
         host.removeAllViews()
-        tabs.toList().forEach { web ->
-            runCatching { web.stopLoading() }
-            runCatching { web.onPause() }
-            runCatching { web.destroy() }
-        }
+        tabs.toList().forEach { web -> destroyBrowserWebView(web) }
         tabs.clear()
         tabPrivate.clear()
         tabHome.clear()
@@ -984,6 +990,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             showTabs()
             return
         }
+        if (incognito && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            Toast.makeText(this, "Private tabs require Android System WebView multi-profile support. Update WebView to use a genuinely isolated private session.", Toast.LENGTH_LONG).show()
+            return
+        }
         if (!incognito && !activeWorkspace.equals("Personal", true) && !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             AlertDialog.Builder(this).setTitle("Branch isolation unavailable")
                 .setMessage("This Android System WebView does not support separate browser profiles. EZ Browser will return to Personal rather than silently sharing cookies or website sessions.")
@@ -992,8 +1002,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             prefs.edit().putString("workspace_active", activeWorkspace).apply()
         }
         val web = WebView(this)
-        if (!incognito && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            val webProfile = when {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            val ephemeralName = if (incognito) "ezflexz_private_" + UUID.randomUUID().toString().replace("-", "") else null
+            val webProfile = ephemeralName ?: when {
                 activeWorkspace.equals("Personal", true) && activeProfileId == "personal" -> null
                 activeWorkspace.equals("Personal", true) -> profileId("personal")
                 else -> profileId(activeWorkspace)
@@ -1001,9 +1012,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             if (webProfile != null) {
                 try {
                     WebViewCompat.setProfile(web, webProfile)
+                    if (ephemeralName != null) ephemeralProfiles[web] = ephemeralName
                 } catch (_: Exception) {
-                    // Never continue with the default WebView profile after isolation fails:
-                    // that could silently expose another branch's cookies and signed-in sessions.
                     runCatching { web.destroy() }
                     Toast.makeText(this, "Could not create an isolated session. Tab was not opened to protect your account data.", Toast.LENGTH_LONG).show()
                     return
@@ -1170,7 +1180,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     .setAllowedOverMetered(true)
                     .setAllowedOverRoaming(false)
                     .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
-                CookieManager.getInstance().getCookie(downloadUrl)?.takeIf { it.isNotBlank() }?.let {
+                val sessionCookies = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                    runCatching { WebViewCompat.getProfile(web)?.cookieManager?.getCookie(downloadUrl) }.getOrNull()
+                } else CookieManager.getInstance().getCookie(downloadUrl)
+                sessionCookies?.takeIf { it.isNotBlank() }?.let {
                     request.addRequestHeader("Cookie", it)
                 }
                 web.url?.takeIf { it.startsWith("http") }?.let {
@@ -2260,7 +2273,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             recentlyClosedTabs.add(it)
             if (recentlyClosedTabs.size > 10) recentlyClosedTabs.removeAt(0)
         }
-        web.stopLoading(); (web.parent as? ViewGroup)?.removeView(web); web.destroy()
+        (web.parent as? ViewGroup)?.removeView(web); destroyBrowserWebView(web)
         tabs.removeAt(index); tabPrivate.removeAt(index); tabHome.removeAt(index); tabGuardIds.removeAt(index)
         if (tabs.isEmpty()) addTab("ezflexz://home") else {
             current = when { current > index -> current - 1; current == index -> (index - 1).coerceAtLeast(0); else -> current }
@@ -3264,10 +3277,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             try { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) } catch (_: Exception) { }
         }
         val allProfileTabs = profileTabStates.values.flatMap { it.tabs }
-        (tabs.toList() + allProfileTabs).distinct().forEach { web ->
-            try { web.stopLoading() } catch (_: Exception) { }
-            try { web.destroy() } catch (_: Exception) { }
-        }
+        (tabs.toList() + allProfileTabs).distinct().forEach { web -> destroyBrowserWebView(web) }
         profileTabStates.clear()
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
