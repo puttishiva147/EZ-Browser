@@ -2,6 +2,16 @@
 
 Notable changes to EZ Browser.
 
+## 1.2.13 (version code 21)
+- Isolated private tabs in disposable AndroidX WebKit profiles; private tabs are refused when the WebView provider cannot isolate them.
+- Delete ephemeral private profiles when their WebViews are destroyed.
+- Use the originating WebView profile's cookies for downloads, preventing cross-branch session mix-ups.
+- Add user-initiated popup links as browser tabs and persist tab closures immediately.
+- Fail closed when branch profile assignment fails rather than continuing with the default session.
+- Save branch-specific tab URLs and selected-tab state after completed navigation, including tab guard identifiers.
+- Improve website file chooser and camera/microphone permission handling.
+
+
 ## Unreleased
 - Added a compact EZflexz-branded Explore All Apps chip beside the native home search bar, opening AppKart in a browser tab.
 - Added persistent 20-minute timestamp cooldown after opening or dismissing the chip, plus a Settings opt-out at the bottom of the page.
