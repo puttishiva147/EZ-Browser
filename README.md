@@ -46,7 +46,7 @@ The repository is under active development. Features and security limitations ar
 ## Security and implementation notes
 
 - EZ Browser uses Android WebView for website rendering. Website security and compatibility therefore depend partly on the installed Android System WebView provider and Android version.
-- Private tabs use disposable AndroidX WebKit profiles when the installed WebView provider supports multi-profile sessions. The profile is deleted when the private tab is closed or the app process exits. On providers without this capability, private tabs are unavailable rather than silently sharing the normal session. This does **not** provide anonymity or protection from network-level tracking.
+- Private tabs use disposable AndroidX WebKit profiles when the installed WebView provider supports multi-profile sessions. The profile is deleted when the private tab is closed, or cleaned up on the next app launch after an unexpected process termination. On providers without this capability, private tabs are unavailable rather than silently sharing the normal session. This does **not** provide anonymity or protection from network-level tracking.
 - Branch and tab protection controls restrict access within the app; they do not make a website account or its server-side data private.
 - Biometric authentication depends on device hardware and Android biometric enrolment. Availability can vary by device.
 - WebView multi-profile behavior depends on AndroidX WebKit and the installed WebView provider.
@@ -138,8 +138,8 @@ Current values declared in `app/build.gradle.kts`:
 |---|---|
 | Application ID | `com.ezflexz.browser` |
 | Namespace | `com.ezflexz.browser` |
-| Version name | `1.2.13` |
-| Version code | `21` |
+| Version name | `1.2.14` |
+| Version code | `22` |
 | Minimum SDK | `23` |
 | Compile SDK | `35` |
 | Target SDK | `35` |
