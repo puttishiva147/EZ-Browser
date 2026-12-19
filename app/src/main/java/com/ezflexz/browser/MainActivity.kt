@@ -1042,7 +1042,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         web.settings.javaScriptEnabled = prefs.getBoolean("javascript", true)
         web.settings.domStorageEnabled = true
         // Delegate credential suggestions to the Android Autofill service where supported.
-        web.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            web.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
+        }
         // OAuth and federated sign-in pages commonly rely on cross-site cookies.
         // Keep this enabled per WebView so identity-provider redirects can complete.
         val profileCookies = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
