@@ -138,8 +138,8 @@ Current values declared in `app/build.gradle.kts`:
 |---|---|
 | Application ID | `com.ezflexz.browser` |
 | Namespace | `com.ezflexz.browser` |
-| Version name | `1.2.16` |
-| Version code | `24` |
+| Version name | `1.2.17` |
+| Version code | `25` |
 | Minimum SDK | `23` |
 | Compile SDK | `35` |
 | Target SDK | `35` |
