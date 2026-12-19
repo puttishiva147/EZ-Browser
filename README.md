@@ -33,25 +33,25 @@ The repository is under active development. Features and security limitations ar
 |---|---|
 | Web navigation | Address and search handling, back/forward navigation, reload and page loading progress |
 | Start page | Personalised home screen, pinned shortcuts, notes and recently visited pages |
-| Tabs | Multiple tabs, tab switcher, close actions and recently closed tab restoration while the process remains active |
-| Browsing spaces | Personal, Work and custom branches with separate workspace settings and saved resources |
+| Tabs | Up to six tabs, tab switcher, user-initiated popup tabs, close actions and URL-based tab recovery |
+| Browsing spaces | Personal, Work and custom branches with separate WebView profiles, workspace settings and saved resources |
 | BranchGuard | Local branch and tab protection using PIN and supported biometric authentication |
 | Split view | View two open pages together |
 | EZ Side Panel | Quick access to browser tools and saved items |
 | Bookmarks & history | Locally stored bookmark and browsing-history entries |
-| Downloads | Android DownloadManager integration |
+| Downloads | Android DownloadManager integration with the active WebView profile's session cookies where available |
 | Page controls | Desktop-site mode, find in page and website permission prompts |
 | Appearance | Dark interface and AMOLED display option |
 
 ## Security and implementation notes
 
 - EZ Browser uses Android WebView for website rendering. Website security and compatibility therefore depend partly on the installed Android System WebView provider and Android version.
-- Private tabs currently disable WebView cache. This alone does **not** guarantee complete isolation of cookies, local storage, identifiers or network activity. Private browsing should not be treated as anonymity.
+- Private tabs use disposable AndroidX WebKit profiles when the installed WebView provider supports multi-profile sessions. The profile is deleted when the private tab is closed or the app process exits. On providers without this capability, private tabs are unavailable rather than silently sharing the normal session. This does **not** provide anonymity or protection from network-level tracking.
 - Branch and tab protection controls restrict access within the app; they do not make a website account or its server-side data private.
 - Biometric authentication depends on device hardware and Android biometric enrolment. Availability can vary by device.
 - WebView multi-profile behavior depends on AndroidX WebKit and the installed WebView provider.
 - Split view currently supports two pages.
-- Recently closed tabs are held in memory and may not survive process termination.
+- Tab recovery stores eligible non-private tab URLs and the selected tab locally. It does not restore form contents, scroll positions or every in-page state.
 - The project has not undergone an independent security audit.
 
 ## Technology
@@ -138,8 +138,8 @@ Current values declared in `app/build.gradle.kts`:
 |---|---|
 | Application ID | `com.ezflexz.browser` |
 | Namespace | `com.ezflexz.browser` |
-| Version name | `1.2.7` |
-| Version code | `15` |
+| Version name | `1.2.13` |
+| Version code | `21` |
 | Minimum SDK | `23` |
 | Compile SDK | `35` |
 | Target SDK | `35` |
@@ -149,12 +149,12 @@ Current values declared in `app/build.gradle.kts`:
 
 Planned work is tracked separately from implemented functionality. Current areas for improvement include:
 
-- [ ] Persistent tab restoration and tab groups
+- [ ] Rich tab groups and restoration of form contents, scroll positions and in-page state
 - [ ] Tab search and richer tab previews
 - [ ] Expanded multi-pane layouts
-- [ ] Stronger, testable private-session isolation
+- [ ] Device-tested private-session lifecycle and storage-erasure verification
 - [ ] Per-site permission management and revocation
-- [ ] More complete download management
+- [ ] More complete download management, including per-item pause/resume and retry
 - [ ] Search suggestions and optional voice search
 - [ ] Consistent accessibility and responsive-layout testing
 - [ ] Automated unit and instrumentation tests
