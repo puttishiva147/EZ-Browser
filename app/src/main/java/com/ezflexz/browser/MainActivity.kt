@@ -1182,6 +1182,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
                 val sessionCookies = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
                     runCatching { WebViewCompat.getProfile(web)?.cookieManager?.getCookie(downloadUrl) }.getOrNull()
+                        ?: CookieManager.getInstance().getCookie(downloadUrl)
                 } else CookieManager.getInstance().getCookie(downloadUrl)
                 sessionCookies?.takeIf { it.isNotBlank() }?.let {
                     request.addRequestHeader("Cookie", it)
