@@ -45,6 +45,11 @@ The repository is under active development. Features and security limitations ar
 
 ## Security and implementation notes
 
+- Optional ad filtering blocks requests to a small built-in list of known advertising/tracking hosts. It is not comprehensive and may affect some websites.
+- Reader mode extracts text from the page article/main/body element; complex pages may produce incomplete output.
+- Translation opens the current URL through Google Translate. Availability is controlled by Google.
+- Password saving and passkey support depend on Android/WebView and the device's Autofill or credential provider; EZ Browser does not implement its own encrypted password vault or independent passkey manager.
+
 - EZ Browser uses Android WebView for website rendering. Website security and compatibility therefore depend partly on the installed Android System WebView provider and Android version.
 - Private tabs use disposable AndroidX WebKit profiles when the installed WebView provider supports multi-profile sessions. The profile is deleted when the private tab is closed, or cleaned up on the next app launch after an unexpected process termination. On providers without this capability, private tabs are unavailable rather than silently sharing the normal session. This does **not** provide anonymity or protection from network-level tracking.
 - Branch and tab protection controls restrict access within the app; they do not make a website account or its server-side data private.
@@ -138,7 +143,7 @@ Current values declared in `app/build.gradle.kts`:
 |---|---|
 | Application ID | `com.ezflexz.browser` |
 | Namespace | `com.ezflexz.browser` |
-| Version name | `1.2.19` |
+| Version name | `1.2.20` |
 | Version code | `27` |
 | Minimum SDK | `23` |
 | Compile SDK | `35` |
@@ -155,7 +160,10 @@ Planned work is tracked separately from implemented functionality. Current areas
 - [ ] Device-tested private-session lifecycle and storage-erasure verification
 - [ ] Per-site permission management and revocation
 - [ ] More complete download management, including per-item pause/resume and retry
-- [ ] Search suggestions and optional voice search
+- [x] Optional voice search via Android speech recognition
+- [x] Basic reader view and Google Translate hand-off
+- [x] Optional lightweight known-ad-domain filtering
+- [ ] Search suggestions
 - [ ] Consistent accessibility and responsive-layout testing
 - [ ] Automated unit and instrumentation tests
 - [ ] Gradle wrapper and reproducible release signing
