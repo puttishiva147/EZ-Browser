@@ -1,3 +1,11 @@
+## 1.2.20
+
+- Add optional voice search through Android speech recognition.
+- Add basic reader view for extracting readable page text.
+- Add Google Translate hand-off for the current webpage.
+- Add optional lightweight filtering for a small list of known advertising/tracker domains.
+- Mark WebView for Android system Autofill integration where supported.
+
 ## 1.2.19
 
 - Enable Android WebView Safe Browsing when the installed provider exposes the feature.
