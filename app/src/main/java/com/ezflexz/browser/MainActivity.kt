@@ -554,15 +554,25 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private fun persistProfileTabs() {
         val array = org.json.JSONArray()
+        var persistedCurrent = 0
+        var persistedIndex = 0
         tabs.forEachIndexed { index, web ->
             if (tabPrivate.getOrNull(index) != true) {
-                val url = if (tabHome.getOrNull(index) == true) "ezflexz://home" else web.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
-                if (url != null) array.put(org.json.JSONObject().put("url", url).put("home", tabHome.getOrNull(index) == true))
+                val isHome = tabHome.getOrNull(index) == true
+                val url = if (isHome) "ezflexz://home" else web.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                if (url != null) {
+                    if (index == current) persistedCurrent = persistedIndex
+                    array.put(org.json.JSONObject()
+                        .put("url", url)
+                        .put("home", isHome)
+                        .put("guard", tabGuardIds.getOrNull(index) ?: ""))
+                    persistedIndex++
+                }
             }
         }
         prefs.edit()
             .putString(branchTabsKey(activeWorkspace, "state"), array.toString())
-            .putInt(branchTabsKey(activeWorkspace, "current"), current.coerceAtLeast(0))
+            .putInt(branchTabsKey(activeWorkspace, "current"), persistedCurrent.coerceAtLeast(0))
             .apply()
     }
 
@@ -590,7 +600,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         for (i in 0 until limit) {
             val item = saved.optJSONObject(i) ?: continue
             val url = item.optString("url", "ezflexz://home")
-            if (url == "ezflexz://home" || url.startsWith("https://") || url.startsWith("http://")) addTab(url)
+            if (url == "ezflexz://home" || url.startsWith("https://") || url.startsWith("http://")) {
+                addTab(url)
+                val savedGuard = item.optString("guard", "")
+                if (savedGuard.isNotBlank() && tabGuardIds.isNotEmpty()) tabGuardIds[tabGuardIds.lastIndex] = savedGuard
+            }
         }
         if (tabs.isEmpty()) addTab("ezflexz://home")
         current = prefs.getInt(branchTabsKey(activeWorkspace, "current"), 0).coerceIn(0, tabs.lastIndex)
@@ -1023,6 +1037,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     val h = prefs.getStringSet("history", emptySet())?.toMutableSet() ?: mutableSetOf()
                     h.add(url)
                     prefs.edit().putStringSet("history", h).apply()
+                    // Persist after every completed navigation, not only lifecycle callbacks.
+                    // This protects the last stable page when Android reclaims the process.
+                    persistProfileTabs()
                 }
             }
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -1049,12 +1066,19 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             ): Boolean {
                 pendingFileCallback?.onReceiveValue(null)
                 pendingFileCallback = filePathCallback
-                val chooser = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = fileChooserParams?.acceptTypes
-                        ?.firstOrNull { it.isNotBlank() && !it.startsWith(".") }
-                        ?.substringBefore(';') ?: "*/*"
-                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                val chooser = try {
+                    fileChooserParams?.createIntent()?.apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                    } ?: Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }
+                } catch (_: Exception) {
+                    Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }
                 }
                 return try {
                     startActivityForResult(Intent.createChooser(chooser, "Choose file"), fileChooserRequestCode)
@@ -3142,11 +3166,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
 
         val privacy = group("Privacy & data", "Review stored browsing data and privacy options.")
-        row(privacy, "Permissions", "Website camera and microphone requests", "Manage") {
+        row(privacy, "Permissions", "Manage EZ Browser camera, microphone and file access", "Manage") {
             dialog.dismiss()
-            AlertDialog.Builder(this).setTitle("Website permissions")
-                .setMessage("Camera and microphone access is requested by websites when needed. Android will ask you to allow or deny each request.")
-                .setPositiveButton("OK", null).show()
+            val settingsIntent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", packageName, null)
+            }
+            try { startActivity(settingsIntent) }
+            catch (_: Exception) {
+                AlertDialog.Builder(this).setTitle("App permissions")
+                    .setMessage("Open Android Settings → Apps → EZ Browser → Permissions to review camera and microphone access. Websites still require a separate in-browser approval.")
+                    .setPositiveButton("OK", null).show()
+            }
         }
         content.addView(TextView(this).apply {
             text = "EZ Browser · Settings"; textSize = 10f; setTextColor(muted)
