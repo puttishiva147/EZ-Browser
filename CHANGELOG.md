@@ -2,6 +2,10 @@
 
 Notable changes to EZ Browser.
 
+## 1.2.17 (version code 25)
+- Ensure copying the one-time BranchGuard recovery code also completes the protection setup flow.
+
+
 ## 1.2.16 (version code 24)
 - Clear cookies and website storage using the active WebView profile instead of always clearing only the default profile.
 
