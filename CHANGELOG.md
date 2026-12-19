@@ -1,3 +1,10 @@
+## 1.2.19
+
+- Enable Android WebView Safe Browsing when the installed provider exposes the feature.
+- Configure third-party cookies through the active WebView profile's cookie manager, rather than always using the default profile.
+- Handle website popup-window close callbacks so script-created tabs can close cleanly.
+- Support HTML5 fullscreen custom views (including fullscreen video) and exit fullscreen with the system Back action.
+
 # Changelog
 
 Notable changes to EZ Browser.
