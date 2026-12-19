@@ -1008,6 +1008,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         web.settings.javaScriptEnabled = prefs.getBoolean("javascript", true)
         web.settings.domStorageEnabled = true
+        // Allow user-initiated target=_blank / window.open links to create real browser tabs.
+        web.settings.setSupportMultipleWindows(true)
+        web.settings.javaScriptCanOpenWindowsAutomatically = false
         web.settings.loadsImagesAutomatically = true
         web.settings.allowFileAccess = false
         web.settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -1052,6 +1055,20 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             }
         }
         web.webChromeClient = object : WebChromeClient() {
+            override fun onCreateWindow(
+                view: WebView?,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: android.os.Message?
+            ): Boolean {
+                if (!isUserGesture || tabs.size >= MAX_TABS || resultMsg == null) return false
+                addTab("about:blank")
+                val popupWebView = active() ?: return false
+                val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                transport.webView = popupWebView
+                resultMsg.sendToTarget()
+                return true
+            }
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 pageProgress = newProgress
                 if (view == active()) progressBar.progress = newProgress
@@ -2240,6 +2257,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             current = when { current > index -> current - 1; current == index -> (index - 1).coerceAtLeast(0); else -> current }
             showActive(); updateTabCount()
         }
+        persistProfileTabs()
     }
 
     private fun closeCurrentTab() { closeTabAt(current) }
