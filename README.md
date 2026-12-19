@@ -138,7 +138,7 @@ Current values declared in `app/build.gradle.kts`:
 |---|---|
 | Application ID | `com.ezflexz.browser` |
 | Namespace | `com.ezflexz.browser` |
-| Version name | `1.2.17` |
+| Version name | `1.2.18` |
 | Version code | `25` |
 | Minimum SDK | `23` |
 | Compile SDK | `35` |
@@ -209,3 +209,6 @@ EZflexz is the founder's public-facing technology and creative brand. EZflexz St
 
 ## Repository standards
 [Contributing guidelines](CONTRIBUTING.md) · [Security policy](SECURITY.md)
+
+
+Website sign-in compatibility: EZ Browser enables third-party cookies per WebView for federated login flows. Some identity providers, including Google in certain embedded WebView flows, may still require a supported external-browser or native sign-in flow.
