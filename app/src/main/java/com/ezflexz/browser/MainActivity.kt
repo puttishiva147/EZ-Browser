@@ -295,7 +295,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setPadding(0, dp(10), 0, dp(10))
             addView(branchRows, FrameLayout.LayoutParams(-2, -2))
         }
-        page.addView(branchScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        page.addView(branchScroll, LinearLayout.LayoutParams(-1, -2))
         val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, 0) }
         val add = TextView(this).apply { text = "+ NEW BRANCH"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; background = rounded(Color.parseColor("#242424"), 15f); setPadding(dp(12), dp(15), dp(12), dp(15)) }
         val go = TextView(this).apply { text = "CONTINUE"; textSize = 10f; setTextColor(Color.BLACK); gravity = Gravity.CENTER; background = rounded(Color.WHITE, 15f); setPadding(dp(12), dp(15), dp(12), dp(15)) }
@@ -357,7 +357,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     text = "✎"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                     background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#303030")); setStroke(dp(1), Color.BLACK) }
                     contentDescription = "Edit " + meta.optString("name", branch) + " profile"
-                    setOnClickListener { showEditBranchProfile(chosenProfile, branch); renderBranches() }
+                    setOnClickListener { showEditBranchProfile(chosenProfile, branch) { renderBranches() } }
                 }
                 avatarFrame.addView(edit, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.TOP or Gravity.END))
                 tile.addView(avatarFrame, LinearLayout.LayoutParams(dp(82), dp(82)))
@@ -442,7 +442,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         dialog.window?.setLayout(-1, -1)
     }
 
-    private fun showEditBranchProfile(profileId: String, branch: String) {
+    private fun showEditBranchProfile(profileId: String, branch: String, onSaved: (() -> Unit)? = null) {
         val meta = branchMeta(profileId, branch)
         var photoUri = meta.optString("photo")
         val dialog = android.app.Dialog(this)
@@ -527,21 +527,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             } else {
                 val isActiveBranch = profileId == activeProfileId && activeWorkspace.equals(branch, true)
                 saveBranchMeta(profileId, branch, clean, "◈", bio.text.toString(), photoUri)
-                if (!clean.equals(branch, true)) {
-                    val store = branchMetaStore(profileId)
-                    val names = (store.getStringSet("workspaces", setOf("Personal", "Work")) ?: setOf("Personal", "Work")).toMutableSet()
-                    names.remove(branch); names.add(clean)
-                    store.edit().putStringSet("workspaces", names).apply()
-                    val all = runCatching { org.json.JSONObject(store.getString("branch_metadata", "{}") ?: "{}") }.getOrDefault(org.json.JSONObject())
-                    all.remove(branch.lowercase())
-                    all.put(clean.lowercase(), org.json.JSONObject().put("name", clean).put("avatar", "◈").put("bio", bio.text.toString().take(120)).put("photo", photoUri))
-                    store.edit().putString("branch_metadata", all.toString()).apply()
-                    if (isActiveBranch) {
-                        activeWorkspace = clean
-                        prefs.edit().putString("workspace_active", clean).apply()
-                    }
-                }
+                // Keep the branch key/identity stable. The edited title is display metadata,
+                // not a request to create or rename a workspace entry.
                 dialog.dismiss()
+                onSaved?.invoke()
                 if (isActiveBranch && tabs.getOrNull(current)?.let { tabHome.getOrNull(current) == true } == true) {
                     showActive()
                 } else if (isActiveBranch) {
