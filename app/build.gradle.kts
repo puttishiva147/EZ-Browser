@@ -41,7 +41,7 @@ val hasPersistentDebugSigning = !persistentDebugStoreFile.isNullOrBlank() &&
     !persistentDebugStorePassword.isNullOrBlank() &&
     !persistentDebugKeyAlias.isNullOrBlank() &&
     !persistentDebugKeyPassword.isNullOrBlank() &&
-    file(persistentDebugStoreFile).isFile
+    file(persistentDebugStoreFile!!).isFile
 
 android {
     if (hasPersistentDebugSigning) {
